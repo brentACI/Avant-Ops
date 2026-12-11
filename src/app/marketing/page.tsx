@@ -1,3 +1,4 @@
+import { ReopenWeekButton } from "@/components/ReopenWeekButton";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -132,7 +133,7 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
                 {rows
                   .filter((r) => weekMonth(String(r.weekStart)) === m.month)
                   .map((r) => (
-                    <HistoryRow key={String(r.weekStart)} r={r} mdNow={mdNow} isAdmin={isAdmin} />
+                    <HistoryRow key={String(r.weekStart)} r={r} mdNow={mdNow} isAdmin={isAdmin} canEdit={canEdit} />
                   ))}
               </tbody>
             ))}
@@ -185,7 +186,7 @@ function RollingSummary({ r, month }: { r: Rolling | null; month?: MonthTotal })
   );
 }
 
-function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: boolean }) {
+function HistoryRow({ r, mdNow, isAdmin, canEdit }: { r: Values; mdNow: number; isAdmin: boolean; canEdit: boolean }) {
   const d = derive(r, mdNow);
   const start = String(r.weekStart);
   const roas = num(r.roas);
@@ -221,6 +222,7 @@ function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: 
                 values={Object.fromEntries([...ENTERED_FIELDS.map((f) => f.key), "notes"].map((k) => [k, r[k] == null ? "" : String(r[k])]))}
               />
             )}
+            {canEdit && <ReopenWeekButton weekStart={start} title={`week ${isoWeek(start).week}`} />}
           </span>
         ) : (
           <span className="pill">Draft</span>

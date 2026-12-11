@@ -49,7 +49,7 @@ export async function saveWeek(form: FormData): Promise<void> {
     await db.ensureTables([marketingWeekly]);
     const { rows, settings } = await loadMarketing(db);
     const existing = rows.find((r) => r.values.weekStart === weekStart);
-    if (existing?.values.submittedAt) return back(`${weekLabel(weekStart)} is already submitted. An admin can reopen it.`, "error");
+    if (existing?.values.submittedAt) return back(`${weekLabel(weekStart)} is already submitted. Reopen it from the history table first.`, "error");
     try {
       Object.assign(changes, await shopifyWeek(weekStart, settings));
     } catch (e) {
@@ -125,4 +125,27 @@ export async function editWeek(_prev: EditResult | null, form: FormData): Promis
   }
   refresh();
   return { ok: true, message: `Saved ${weekLabel(weekStart)}.` };
+}
+
+/**
+ * Reopens a submitted week (Brent, 2026-12-11: Marketing may reopen, with a warning). The week goes
+ * back to Draft so it can be corrected and submitted again; the old submission stays in the Change Log.
+ */
+export async function reopenWeek(_prev: EditResult | null, form: FormData): Promise<EditResult> {
+  const user = await getCurrentUser("marketing.edit");
+  if (!user) return { ok: false, message: "You don't have access to change marketing weeks." };
+  if (form.get("confirm") !== "yes") return { ok: false, message: "Confirm first." };
+  const weekStart = String(form.get("weekStart") ?? "");
+  const db = getDb();
+  try {
+    const { rows } = await loadMarketing(db);
+    const existing = rows.find((r) => r.values.weekStart === weekStart);
+    if (!existing) return { ok: false, message: "That week isn't in the list." };
+    if (!existing.values.submittedAt) return { ok: true, message: "That week is already open." };
+    await saveRecord(db, user.email, marketingWeekly, existing, { submittedAt: null, submittedBy: null });
+  } catch (e) {
+    return { ok: false, message: msg(e) };
+  }
+  refresh();
+  return { ok: true, message: `${weekLabel(weekStart)} is open again. Fix it above and submit it again.` };
 }
