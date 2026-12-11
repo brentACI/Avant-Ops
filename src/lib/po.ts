@@ -117,3 +117,36 @@ export function buildPoLines(opts: {
       };
     });
 }
+
+/**
+ * The supplier block on a printed PO: name, "Attn:", one "email | phone" line,
+ * then the address. Vendor addresses were often pasted with the company name,
+ * contact, email and phone already in them, so lines that only repeat what's
+ * shown above are dropped.
+ */
+export function supplierLines(v: Values): { name: string; lines: string[] } {
+  const name = String(v.name ?? "").trim();
+  const contact = String(v.contactName ?? "").trim();
+  const email = String(v.email ?? "").trim();
+  const phone = String(v.phone ?? "").trim();
+  const digits = (s: string) => s.replace(/\D/g, "");
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const lines: string[] = [];
+  if (contact) lines.push(`Attn: ${contact}`);
+  const reach = [email, phone].filter(Boolean).join(" | ");
+  if (reach) lines.push(reach);
+  const phoneDigits = digits(phone).slice(-8);
+  for (const raw of String(v.addressEnglish ?? "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (name && norm(line) === norm(name)) continue; // repeats the company name
+    // A line made only of the email and/or phone we already show.
+    const rest = line
+      .replace(email ? new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig") : /$^/, "")
+      .replace(/[+\d][\d\s().-]{6,}\d/g, (m) => (phoneDigits && digits(m).endsWith(phoneDigits) ? "" : m))
+      .replace(/[|,;\s]/g, "");
+    if (!rest && (email || phoneDigits)) continue;
+    lines.push(line);
+  }
+  return { name, lines };
+}

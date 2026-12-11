@@ -45,6 +45,9 @@ export function demoSheet(): MemorySheet {
     { key: "company.name", value: "Avant Climbing Innovations" },
     { key: "company.address", value: "123 Example St\nBend, OR 97701\nUSA" },
     { key: "warehouse.us", value: "OTW Warehouse\n456 Example Ave\nReno, NV 89502\nUSA" },
+    { key: "company.billTo", value: "Avant Climbing Innovations LLC\n123 Example St\nBend, OR 97701\nUnited States" },
+    { key: "po.terms", value: "Please confirm the order and ship date within 3 business days." },
+    { key: "po.requirements", value: "Inspection Sample Requirements\n• Each PO batch must include 5 inspection samples sent to the US Design Office.\n\nCase Labeling\n• One SKU per case carton.\n• Label each case with the provided Case Label." },
     { key: "warehouse.nl", value: "NL Warehouse\nVoorbeeldstraat 1\n1234 AB Amsterdam\nNetherlands" },
   ];
   const n = [

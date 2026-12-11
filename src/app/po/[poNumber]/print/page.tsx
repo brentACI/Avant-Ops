@@ -5,7 +5,7 @@ import { poLines, vendors } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { readSettings } from "@/lib/records";
-import { fmtMoney, fmtNum, lineTotals, sumTotals } from "@/lib/po";
+import { fmtMoney, fmtNum, lineTotals, sumTotals, supplierLines } from "@/lib/po";
 import { todayIso } from "@/lib/forms";
 import { PrintButton } from "@/components/PrintButton";
 import { SheetError } from "@/components/SheetError";
@@ -58,7 +58,10 @@ async function Doc({
   const dated = mine.map((l) => String(l.dateCreated ?? "")).sort()[0] || todayIso();
   const arrival = mine.map((l) => lineTotals(l).expectedArrival ?? "").sort().pop() || "";
   const methods = [...new Set(mine.map((l) => String(l.shippingMethod ?? "")).filter(Boolean))].join(", ");
-  const title = rfq ? "Request for Quote" : "Purchase Order";
+  const supplier = supplierLines({ ...vendor, name: vendorName });
+  // Per-destination quantity columns only when the order is split.
+  const split = shipTo.length > 1;
+  const pages = settings["po.requirements"] ? 2 : 1;
   const missing = <span className="warn no-print">Add this in Settings</span>;
 
   return (
@@ -68,54 +71,61 @@ async function Doc({
         <Link href={`?type=${rfq ? "po" : "rfq"}`} className="button secondary">Switch to {rfq ? "PO" : "RFQ"}</Link>
         <PrintButton />
       </div>
-      <article className="doc">
-        <header className="doc-head">
+      <article className="doc po-doc po-sheet">
+        <header className="po-head">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/avant-logo.png" alt={settings["company.name"]} />
-          <div className="doc-title">
-            <h1>{title}</h1>
-            <p><strong>{rfq ? "RFQ" : "PO"} #{poNumber}</strong></p>
-            <p>{formatDate(dated)}</p>
+          <div className="po-kind">{rfq ? "Request for quote" : "Purchase order"}</div>
+          <div className="po-id">
+            <strong>#{rfq ? "RFQ" : "PO"}{poNumber}</strong>
+            <span>{formatDate(dated)}</span>
           </div>
         </header>
-        <section className="doc-cols">
-          <div>
-            <h3>Supplier</h3>
-            <p>
-              <strong>{vendorName}</strong>
-              {vendor.contactName ? `\nAttn: ${vendor.contactName}` : ""}
-              {vendor.email ? `\n${vendor.email}` : ""}
-              {vendor.phone ? `\n${vendor.phone}` : ""}
-              {vendor.addressEnglish ? `\n${vendor.addressEnglish}` : ""}
-            </p>
-          </div>
-          {shipTo.map((s) => (
-            <div key={s.label}>
-              <h3>Ship to: {s.label}</h3>
-              <p>{s.address || missing}</p>
-            </div>
-          ))}
-          {!rfq && (
-            <div>
-              <h3>Bill to</h3>
-              <p>{settings["company.billTo"] || missing}</p>
-            </div>
-          )}
-        </section>
-        <section className="doc-cols doc-facts">
-          {!rfq && <div><h3>Payment terms</h3><p>{String(vendor.paymentTerms ?? "") || "—"}</p></div>}
-          <div><h3>Shipping method</h3><p>{methods || "—"}</p></div>
-          {!rfq && <div><h3>Expected arrival</h3><p>{arrival ? formatDate(arrival) : "—"}</p></div>}
-        </section>
-        <table className="grid">
+
+        <table className="po-box">
           <thead>
             <tr>
-              <th>SKU</th><th>Product</th><th>Barcode</th><th>Case ID</th><th className="num">Case qty</th>
-              {has("usQty") && <th className="num">US</th>}
-              {has("nlQty") && <th className="num">EU (NL)</th>}
-              {has("officeQty") && <th className="num">Office</th>}
-              <th className="num">Total units</th>
-              {!rfq && <><th className="num">Unit cost</th><th className="num">Line total</th></>}
+              <th className="po-supplier">Supplier</th>
+              {shipTo.map((s) => <th key={s.label}>Ship to: {s.label}</th>)}
+              {!rfq && <th>Bill to</th>}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                {supplier.name}
+                {supplier.lines.map((l, i) => <div key={i}>{l}</div>)}
+              </td>
+              {shipTo.map((s) => <td key={s.label}>{s.address || missing}</td>)}
+              {!rfq && <td>{settings["company.billTo"] || missing}</td>}
+            </tr>
+          </tbody>
+          <thead>
+            <tr>
+              <th className="po-supplier">{rfq ? "" : "Payment terms"}</th>
+              <th colSpan={Math.max(1, shipTo.length)}>Shipping method</th>
+              {!rfq && <th>Expected arrival</th>}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>{rfq ? "" : String(vendor.paymentTerms ?? "") || "—"}</td>
+              <td colSpan={Math.max(1, shipTo.length)}><strong>{methods || "—"}</strong></td>
+              {!rfq && <td>{arrival ? formatDate(arrival) : "—"}</td>}
+            </tr>
+          </tbody>
+        </table>
+
+        <table className="po-lines">
+          <thead>
+            <tr>
+              <th>SKU</th><th>Product name</th><th>Barcode</th>
+              {split && has("usQty") && <th className="num">US qty</th>}
+              {split && has("nlQty") && <th className="num">EU qty</th>}
+              {split && has("officeQty") && <th className="num">Office qty</th>}
+              <th className="num">{split ? "Total qty" : "Unit qty"}</th>
+              <th>Case ID</th><th className="num">Case qty</th>
+              {!rfq && <><th className="num">Unit cost</th><th className="num">Item total (USD)</th></>}
             </tr>
           </thead>
           <tbody>
@@ -123,52 +133,52 @@ async function Doc({
               const t = lineTotals(l);
               return (
                 <tr key={String(l.lineId)}>
-                  <td>{l.sku}</td><td>{l.productName}</td><td>{l.unitBarcode}</td><td>{l.caseIdBarcode}</td><td className="num">{fmtNum(l.caseQty)}</td>
-                  {has("usQty") && <td className="num">{fmtNum(l.usQty)}</td>}
-                  {has("nlQty") && <td className="num">{fmtNum(l.nlQty)}</td>}
-                  {has("officeQty") && <td className="num">{fmtNum(l.officeQty)}</td>}
+                  <td>{l.sku}</td><td>{l.productName}</td><td>{l.unitBarcode}</td>
+                  {split && has("usQty") && <td className="num">{fmtNum(l.usQty)}</td>}
+                  {split && has("nlQty") && <td className="num">{fmtNum(l.nlQty)}</td>}
+                  {split && has("officeQty") && <td className="num">{fmtNum(l.officeQty)}</td>}
                   <td className="num">{fmtNum(t.orderQty)}</td>
+                  <td>{l.caseIdBarcode}</td><td className="num">{fmtNum(l.caseQty)}</td>
                   {!rfq && <><td className="num">{fmtMoney(l.unitCost)}</td><td className="num">{fmtMoney(t.subtotal)}</td></>}
                 </tr>
               );
             })}
           </tbody>
         </table>
-        <section className="doc-bottom">
-          <div className="doc-notes">
-            <h3>Notes to supplier</h3>
-            <p>
-              {rfq ? "Please quote unit price, tooling or mold fees, production lead time and shipping options for the quantities above.\n" : ""}
-              {settings["po.terms"]}
-              {settings["po.requirements"] ? "\nSee page 2: PO Requirements." : ""}
-            </p>
+
+        <div className="po-bottom">
+          <div className="po-notes">
+            <div className="po-label">Notes to supplier:</div>
+            {rfq ? "Please quote unit price, tooling or mold fees, production lead time and shipping options for the quantities above.\n" : ""}
+            {settings["po.terms"]}
+            {settings["po.requirements"] ? `${settings["po.terms"] ? "\n" : ""}See page 2 for Avant PO Requirements.` : ""}
           </div>
-          <table className="doc-totals">
+          <table className="po-totals">
             <tbody>
               {rfq ? (
-                <tr><th>Total units</th><td>{fmtNum(totals.orderQty)}</td></tr>
+                <tr className="grand"><th>Total units</th><td>{fmtNum(totals.orderQty)}</td></tr>
               ) : (
                 <>
                   <tr><th>Subtotal</th><td>{fmtMoney(totals.subtotal)}</td></tr>
-                  <tr><th>Shipping</th><td>{fmtMoney(shipping)}</td></tr>
+                  <tr><th>Shipping cost</th><td>{fmtMoney(shipping)}</td></tr>
                   <tr className="grand"><th>Total</th><td>{fmtMoney(totals.landed)}</td></tr>
                 </>
               )}
             </tbody>
           </table>
-        </section>
-        <footer className="doc-footer">
-          {settings["company.name"]}
-          {settings["company.address"] ? ` · ${settings["company.address"].replace(/\n+/g, ", ")}` : ""}
-          {settings["company.email"] ? ` · ${settings["company.email"]}` : ""}
-        </footer>
-        {settings["po.requirements"] && (
+        </div>
+
+        <PoFooter settings={settings} page={1} pages={pages} />
+      </article>
+      {settings["po.requirements"] && (
+        <article className="doc po-doc po-sheet">
           <section className="doc-page2">
-            <h2>PO Requirements</h2>
+            <h2>PO Requirements · {settings["company.name"]}</h2>
             <p className="doc-terms">{settings["po.requirements"]}</p>
           </section>
-        )}
-      </article>
+          <PoFooter settings={settings} page={2} pages={pages} />
+        </article>
+      )}
     </>
   );
 }
@@ -177,4 +187,21 @@ async function Doc({
 function formatDate(iso: string): string {
   const d = new Date(`${iso}T12:00:00Z`);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+}
+
+/** Company line on the left, "Page N of M" on the right, at the foot of each printed page. */
+function PoFooter({ settings, page, pages }: { settings: Record<string, string>; page: number; pages: number }) {
+  return (
+    <footer className="po-footer">
+      <div>
+        {settings["company.name"]}
+        {settings["company.address"] ? ` · ${settings["company.address"].replace(/\n+/g, ", ")}` : ""}
+        {settings["company.email"] ? <><br />{settings["company.email"]}</> : null}
+      </div>
+      <div className="po-footer-right">
+        Page {page} of {pages}
+        {page === 1 && pages > 1 ? <><br />See page 2: PO Requirements</> : null}
+      </div>
+    </footer>
+  );
 }

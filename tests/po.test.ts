@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, lineTotals, sumTotals } from "@/lib/po";
+import { addDays, lineTotals, sumTotals, supplierLines } from "@/lib/po";
 import { changeLogRows } from "@/lib/changelog";
 import { poLines } from "@/schema/db";
 
@@ -29,6 +29,25 @@ describe("change log", () => {
     expect(rows).toEqual([
       { timestamp: "2026-12-11T00:00:00.000Z", user: "a@avantclimbing.com", table: "PO Lines", recordId: "83-1", field: "US Warehouse Qty", oldValue: "", newValue: "5" },
       { timestamp: "2026-12-11T00:00:00.000Z", user: "a@avantclimbing.com", table: "PO Lines", recordId: "83-1", field: "Status", oldValue: "Draft", newValue: "Ordered" },
+    ]);
+  });
+});
+
+describe("supplierLines", () => {
+  it("drops address lines that only repeat the name, email or phone", () => {
+    const r = supplierLines({
+      name: "Dongguan Gowell Arts & Crafts Co., Ltd.",
+      contactName: "Jason Lai - Alibaba",
+      email: "jason@dghubin.com",
+      phone: "86 137 1196 0014",
+      addressEnglish: "Dongguan Gowell Arts & Crafts Co., Ltd.\nATTN: Jason Lai, Room 501 Waiyun BLDG\nNo. 17-19 Guantai Rd, Nancheng District\nDongguan City, Guangdong Province 523011, China\n+86 13711960014 | jason@dghubin.com",
+    });
+    expect(r.lines).toEqual([
+      "Attn: Jason Lai - Alibaba",
+      "jason@dghubin.com | 86 137 1196 0014",
+      "ATTN: Jason Lai, Room 501 Waiyun BLDG",
+      "No. 17-19 Guantai Rd, Nancheng District",
+      "Dongguan City, Guangdong Province 523011, China",
     ]);
   });
 });
