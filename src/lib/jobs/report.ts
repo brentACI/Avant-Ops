@@ -111,7 +111,7 @@ export async function monthlyReportJob(db: SheetsDb, shopify: ShopifyClient, now
   const s = (await readSettings(db)).values;
   const wholesaleIds = await fetchCustomerIdsWithTag(shopify, s["shopify.wholesaleTag"]);
   const data = await buildMonthlyReport({ db, shopify, month, wholesaleIds, categories: s["report.categories"], tz, now });
-  return `Monthly report for ${monthLabel(month)} drafted: retail $${data.retail.sales}, ${data.products.length} products. Add the key takeaways and mark it final on Finance → Monthly report.`;
+  return `Monthly report for ${monthLabel(month)} drafted: retail $${data.retail.sales}, wholesale $${data.wholesale.sales}. Add the key takeaways and mark it final on Finance → Monthly report.`;
 }
 
 /** True once last month's report exists (draft or final), so the morning run stops building it. */

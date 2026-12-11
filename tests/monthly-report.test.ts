@@ -67,7 +67,7 @@ describe("monthly report", () => {
     expect(categoryOf("Constructive Gear", "2000", rules)).toBe("Other"); // "trs" inside a word doesn't count
   });
 
-  it("summarizes retail only, with gross profit share and the US/EU split", () => {
+  it("splits retail and wholesale, and counts both in products, regions and categories", () => {
     const s = summarizeMonth({
       month: "2026-11",
       totals: NOV.map(totalOf),
@@ -77,16 +77,18 @@ describe("monthly report", () => {
       categories: parseCategories("LRS = lrs"),
       tz: TZ,
     });
-    expect(s.retail).toEqual({ sales: 270, orders: 3, units: 7, gp: 195 });
-    expect(s.wholesaleSales).toBe(650);
-    expect(s.regions.us).toEqual({ sales: 135, orders: 1 });
+    expect(s.retail).toEqual({ sales: 270, orders: 3 });
+    expect(s.wholesale).toEqual({ sales: 650, orders: 1 });
+    expect(s.total).toEqual({ sales: 920, orders: 4, units: 107, gp: 845 });
+    expect(s.regions.us).toEqual({ sales: 785, orders: 2 });
     expect(s.regions.eu).toEqual({ sales: 75, orders: 1 });
     expect(s.regions.other).toEqual({ sales: 60, orders: 1 });
     const lrs = s.products.find((p) => p.name === "LRS Chest Harness")!;
     expect(lrs).toMatchObject({ units: 3, sales: 180, cogs: 60, gp: 120, usUnits: 2, otherUnits: 1, category: "LRS" });
-    expect(lrs.gpShare).toBeCloseTo(120 / 195);
+    expect(lrs.gpShare).toBeCloseTo(120 / 845);
+    expect(s.products[0]).toMatchObject({ name: "Soft-Cinch", units: 100, sales: 650 });
     expect(s.products.find((p) => p.name === "Quick-Fire Cam Release")!.missingCogs).toBe(true);
-    expect(s.categories[0]).toMatchObject({ name: "LRS", gp: 120 });
+    expect(s.categories.find((c) => c.name === "LRS")).toMatchObject({ gp: 120, units: 3 });
   });
 
   it("lines up 12 months against last year", () => {
@@ -116,6 +118,7 @@ describe("monthly report", () => {
     const data = await buildMonthlyReport({ db, shopify, month: "2026-11", wholesaleIds: new Set([W]), categories: "LRS = lrs", tz: TZ, now: new Date("2026-12-02T12:00:00Z") });
     expect(data.retail.sales).toBe(270);
     expect(data.byMonth.at(-2)).toEqual({ month: "2026-10", sales: 60, lastYear: 0 });
+    expect(data.wholesaleByMonth.at(-1)).toEqual({ month: "2026-11", sales: 650, lastYear: 0 });
     expect(ranges[0]).toContain("created_at:>=2024-11-30"); // 24 months back, a day of slack
     let saved = await readMonthlyReports(db);
     expect(saved[0]).toMatchObject({ month: "2026-11", status: "Draft" });
@@ -134,7 +137,7 @@ describe("monthly report", () => {
     expect(parseTakeaways({ takeaways: ["- EU grew — a lot", "US flat"] })).toBe("- EU grew, a lot\n- US flat");
     expect(() => parseTakeaways({})).toThrow();
     const s = summarizeMonth({ month: "2026-11", totals: NOV.map(totalOf), orders: NOV, wholesaleIds: new Set([W]), cogsBySku: new Map(), categories: [], tz: TZ });
-    const data = { ...s, byMonth: trailingYear("2026-11", new Map([["2026-11", 270]]), "2024-12"), generatedAt: "" };
+    const data = { ...s, byMonth: trailingYear("2026-11", new Map([["2026-11", 270]]), "2024-12"), wholesaleByMonth: trailingYear("2026-11", new Map([["2026-11", 650]]), "2024-12"), generatedAt: "" };
     expect(takeawaysPrompt(data)).toMatch(/^MONTHLY REPORT for November 2026/);
     const html = monthlyEmailHtml(data, "- <b>Big</b> month", "https://hq.example");
     expect(html).toContain("&lt;b&gt;Big&lt;/b&gt; month");

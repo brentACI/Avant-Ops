@@ -1,8 +1,9 @@
 /**
- * The monthly report (roadmap 21): last month's retail (webstore) sales by product with gross profit,
- * the US / EU split, top categories, and 12 months of retail sales against the year before.
+ * The monthly report (roadmap 21): last month's sales by product with gross profit, the US / EU split
+ * and top categories (retail and wholesale together), plus 12 months of retail sales and of wholesale
+ * sales against the year before.
  * Built as a Draft, Brent edits the key takeaways (Claude can draft them), then Mark final freezes
- * the numbers and emails it. Retail = every order except wholesale-tagged customers.
+ * the numbers and emails it. Retail = every order except wholesale-tagged customers; wholesale = theirs.
  */
 import { monthlyReports, products as productsTable } from "@/schema/db";
 import type { SheetsDb } from "./sheets";
@@ -33,13 +34,17 @@ export interface MonthlyRegion {
 
 export interface MonthlyData {
   month: string;
-  retail: { sales: number; orders: number; units: number; gp: number };
-  wholesaleSales: number;
+  retail: MonthlyRegion;
+  wholesale: MonthlyRegion;
+  /** Retail and wholesale together (regions, products and categories are too). */
+  total: { sales: number; orders: number; units: number; gp: number };
   regions: { us: MonthlyRegion; eu: MonthlyRegion; other: MonthlyRegion };
   products: MonthlyProduct[];
   categories: { name: string; units: number; sales: number; gp: number; gpShare: number }[];
   /** The 12 months ending with this one: retail sales and the same month a year before. */
   byMonth: { month: string; sales: number; lastYear: number | null }[];
+  /** The same for wholesale. */
+  wholesaleByMonth: { month: string; sales: number; lastYear: number | null }[];
   generatedAt: string;
 }
 
@@ -138,15 +143,16 @@ const regionOf = (country: string | null | undefined): "us" | "eu" | "other" => 
   return c === "US" ? "us" : EU_COUNTRY_CODES.has(c) ? "eu" : "other";
 };
 
-/** Retail sales (subtotal after discounts, before shipping and tax) per month. */
-export function retailByMonth(orders: OrderTotal[], wholesaleIds: Set<string>, tz: string): Map<string, number> {
-  const out = new Map<string, number>();
+/** Retail and wholesale sales (subtotal after discounts, before shipping and tax) per month. */
+export function salesByMonth(orders: OrderTotal[], wholesaleIds: Set<string>, tz: string): { retail: Map<string, number>; wholesale: Map<string, number> } {
+  const retail = new Map<string, number>();
+  const wholesale = new Map<string, number>();
   for (const o of orders) {
-    if (o.customer?.id && wholesaleIds.has(o.customer.id)) continue;
+    const out = o.customer?.id && wholesaleIds.has(o.customer.id) ? wholesale : retail;
     const m = dateInZone(new Date(o.createdAt), tz).slice(0, 7);
     out.set(m, (out.get(m) ?? 0) + money(o.subtotalPriceSet?.shopMoney?.amount));
   }
-  return out;
+  return { retail, wholesale };
 }
 
 /** The month's totals, regions, products and categories. */
@@ -158,20 +164,20 @@ export function summarizeMonth(input: {
   cogsBySku: Map<string, number>;
   categories: CategoryRule[];
   tz: string;
-}): Omit<MonthlyData, "byMonth" | "generatedAt"> {
+}): Omit<MonthlyData, "byMonth" | "wholesaleByMonth" | "generatedAt"> {
   const { month, wholesaleIds, cogsBySku, categories, tz } = input;
   const inMonth = (createdAt: string) => dateInZone(new Date(createdAt), tz).slice(0, 7) === month;
   const isWholesale = (c: { id: string } | null) => !!c?.id && wholesaleIds.has(c.id);
 
   const regions = { us: { sales: 0, orders: 0 }, eu: { sales: 0, orders: 0 }, other: { sales: 0, orders: 0 } };
-  let wholesaleSales = 0;
+  const retail = { sales: 0, orders: 0 };
+  const wholesale = { sales: 0, orders: 0 };
   for (const o of input.totals) {
     if (!inMonth(o.createdAt)) continue;
     const amount = money(o.subtotalPriceSet?.shopMoney?.amount);
-    if (isWholesale(o.customer)) {
-      wholesaleSales += amount;
-      continue;
-    }
+    const kind = isWholesale(o.customer) ? wholesale : retail;
+    kind.sales += amount;
+    kind.orders += 1;
     const r = regions[regionOf(o.shippingAddress?.countryCodeV2)];
     r.sales += amount;
     r.orders += 1;
@@ -179,7 +185,7 @@ export function summarizeMonth(input: {
 
   const byName = new Map<string, MonthlyProduct>();
   for (const o of input.orders) {
-    if (!inMonth(o.createdAt) || isWholesale(o.customer)) continue;
+    if (!inMonth(o.createdAt)) continue;
     const region = regionOf(o.shippingAddress?.countryCodeV2);
     for (const li of o.lineItems?.nodes ?? []) {
       const name = li.variant?.product?.title || li.name || "Unknown product";
@@ -215,16 +221,16 @@ export function summarizeMonth(input: {
   }
   const categoriesOut = [...cats.values()].map((c) => ({ ...c, sales: round2(c.sales), gp: round2(c.gp) })).sort((a, b) => b.gp - a.gp);
 
-  const salesTotal = regions.us.sales + regions.eu.sales + regions.other.sales;
   return {
     month,
-    retail: {
-      sales: round2(salesTotal),
-      orders: regions.us.orders + regions.eu.orders + regions.other.orders,
+    retail: { sales: round2(retail.sales), orders: retail.orders },
+    wholesale: { sales: round2(wholesale.sales), orders: wholesale.orders },
+    total: {
+      sales: round2(retail.sales + wholesale.sales),
+      orders: retail.orders + wholesale.orders,
       units: products.reduce((s, p) => s + p.units, 0),
       gp: round2(products.reduce((s, p) => s + p.gp, 0)),
     },
-    wholesaleSales: round2(wholesaleSales),
     regions: {
       us: { sales: round2(regions.us.sales), orders: regions.us.orders },
       eu: { sales: round2(regions.eu.sales), orders: regions.eu.orders },
@@ -263,6 +269,8 @@ export function toSaved(r: SheetRecord): SavedMonthly {
   let data: MonthlyData | null = null;
   try {
     data = r.values.data ? (JSON.parse(String(r.values.data)) as MonthlyData) : null;
+    // Built before wholesale was added (2026-12-11): treat as not built, so Refresh rebuilds it.
+    if (data && (!data.total || !data.wholesaleByMonth)) data = null;
   } catch {
     data = null;
   }
@@ -276,7 +284,7 @@ export async function readMonthlyReports(db: SheetsDb): Promise<SavedMonthly[]> 
 
 /**
  * Builds (or rebuilds) a month's Draft from Shopify. Months already saved in other reports reuse their
- * stored retail total, so only the gap is read from Shopify. Refuses a Final month.
+ * stored retail and wholesale totals, so only the gap is read from Shopify. Refuses a Final month.
  */
 export async function buildMonthlyReport(opts: {
   db: SheetsDb;
@@ -295,16 +303,19 @@ export async function buildMonthlyReport(opts: {
   if (existing?.status === "Final") throw new Error(`${monthLabel(month)} is final. Its numbers are frozen.`);
 
   const earliest = shiftMonth(month, -23);
-  const known = new Map<string, number>();
+  const known = { retail: new Map<string, number>(), wholesale: new Map<string, number>() };
+  const learn = (into: Map<string, number>, rows: MonthlyData["byMonth"]) => {
+    for (const b of rows) {
+      into.set(b.month, b.sales);
+      if (b.lastYear != null) into.set(shiftMonth(b.month, -12), b.lastYear);
+    }
+  };
   for (const r of saved) {
     if (r.month === month || !r.data) continue;
-    for (const b of r.data.byMonth ?? []) {
-      known.set(b.month, b.sales);
-      if (b.lastYear != null) known.set(shiftMonth(b.month, -12), b.lastYear);
-    }
-    known.set(r.month, r.data.retail.sales);
+    learn(known.retail, r.data.byMonth);
+    learn(known.wholesale, r.data.wholesaleByMonth);
   }
-  const missing = Array.from({ length: 23 }, (_, i) => shiftMonth(earliest, i)).filter((m) => !known.has(m));
+  const missing = Array.from({ length: 23 }, (_, i) => shiftMonth(earliest, i)).filter((m) => !known.retail.has(m) || !known.wholesale.has(m));
   const readFrom = missing.length ? missing[0] : month;
   const { from, to } = monthRange(month);
   // Order times are read in UTC by Shopify's search; a day either side, then trimmed by time zone.
@@ -320,12 +331,24 @@ export async function buildMonthlyReport(opts: {
     const c = Number(p.values.cogs);
     if (p.values.sku && Number.isFinite(c) && c > 0) cogsBySku.set(String(p.values.sku), c);
   }
-  const sales = new Map(known);
-  for (const [m, v] of retailByMonth(totals, opts.wholesaleIds, tz)) if (m >= readFrom && m <= month) sales.set(m, v);
+  const retailSales = new Map(known.retail);
+  const wholesaleSales = new Map(known.wholesale);
+  const read = salesByMonth(totals, opts.wholesaleIds, tz);
+  // Every month read from Shopify gets a value (0 if no orders), so it counts as known next time.
+  for (let m = readFrom; m <= month; m = shiftMonth(m, 1)) {
+    retailSales.set(m, round2(read.retail.get(m) ?? 0));
+    wholesaleSales.set(m, round2(read.wholesale.get(m) ?? 0));
+  }
 
   const summary = summarizeMonth({ month, totals, orders, wholesaleIds: opts.wholesaleIds, cogsBySku, categories: parseCategories(opts.categories), tz });
-  sales.set(month, summary.retail.sales);
-  const data: MonthlyData = { ...summary, byMonth: trailingYear(month, sales, earliest), generatedAt: (opts.now ?? new Date()).toISOString() };
+  retailSales.set(month, summary.retail.sales);
+  wholesaleSales.set(month, summary.wholesale.sales);
+  const data: MonthlyData = {
+    ...summary,
+    byMonth: trailingYear(month, retailSales, earliest),
+    wholesaleByMonth: trailingYear(month, wholesaleSales, earliest),
+    generatedAt: (opts.now ?? new Date()).toISOString(),
+  };
 
   const values = { status: "Draft", data: JSON.stringify(data), builtAt: data.generatedAt };
   if (existing) await db.updateFields(monthlyReports, existing.record, values);
@@ -339,21 +362,26 @@ export async function buildMonthlyReport(opts: {
 export const TAKEAWAYS_SYSTEM = `You write the "Key takeaways" slide of Avant Climbing's MONTHLY REPORT for Brent, the founder.
 Avant sells climbing gear (rope solo devices: TRS = top rope solo, LRS = lead rope solo; multipitch gear) from a US and an EU (NL) warehouse.
 Write 3 to 6 short bullets in Brent's plain, first-person-plural voice ("We…"). Lead with the most important change.
-Use only the numbers given. Compare with last month and the same month last year where they exist. Call out the top profit drivers, the US/EU split and anything unusual.
+Use only the numbers given. Compare retail and wholesale with last month and the same month last year where they exist. Call out the top profit drivers, the US/EU split and anything unusual.
 No em dashes. No hype. Answer ONLY with JSON: {"takeaways": ["…", "…"]}`;
 
 export function takeawaysPrompt(data: MonthlyData, previous?: { month: string; takeaways: string }): string {
   const prev = data.byMonth.at(-2);
   const now = data.byMonth.at(-1);
+  const wPrev = data.wholesaleByMonth.at(-2);
+  const wNow = data.wholesaleByMonth.at(-1);
   const lines = [
-    `MONTHLY REPORT for ${monthLabel(data.month)} (retail = webstore, wholesale excluded).`,
-    `Retail sales ${usd(data.retail.sales)} from ${data.retail.orders} orders, ${data.retail.units} units, gross profit ${usd(data.retail.gp)}.`,
-    prev ? `Last month (${monthLabel(prev.month)}): ${usd(prev.sales)}.` : "",
-    now?.lastYear != null ? `Same month last year: ${usd(now.lastYear)}.` : "No data for the same month last year.",
-    `US ${usd(data.regions.us.sales)} (${data.regions.us.orders} orders), EU ${usd(data.regions.eu.sales)} (${data.regions.eu.orders}), rest of world ${usd(data.regions.other.sales)} (${data.regions.other.orders}).`,
-    `Wholesale (not in retail): ${usd(data.wholesaleSales)}.`,
+    `MONTHLY REPORT for ${monthLabel(data.month)} (retail = webstore; wholesale = wholesale-tagged customers).`,
+    `Retail sales ${usd(data.retail.sales)} from ${data.retail.orders} orders.`,
+    prev ? `Retail last month (${monthLabel(prev.month)}): ${usd(prev.sales)}.` : "",
+    now?.lastYear != null ? `Retail same month last year: ${usd(now.lastYear)}.` : "No retail data for the same month last year.",
+    `Wholesale sales ${usd(data.wholesale.sales)} from ${data.wholesale.orders} orders.`,
+    wPrev ? `Wholesale last month: ${usd(wPrev.sales)}.` : "",
+    wNow?.lastYear != null ? `Wholesale same month last year: ${usd(wNow.lastYear)}.` : "",
+    `Together: ${usd(data.total.sales)}, ${data.total.units} units, gross profit ${usd(data.total.gp)}.`,
+    `By region (retail and wholesale together): US ${usd(data.regions.us.sales)} (${data.regions.us.orders} orders), EU ${usd(data.regions.eu.sales)} (${data.regions.eu.orders}), rest of world ${usd(data.regions.other.sales)} (${data.regions.other.orders}).`,
     "",
-    "Products (units, sales, gross profit share):",
+    "Products, retail and wholesale together (units, sales, gross profit share):",
     ...data.products.slice(0, 15).map((p) => `- ${p.name} [${p.category}]: ${p.units} units, ${usd(p.sales)}, ${(p.gpShare * 100).toFixed(1)}% of GP`),
     "",
     "Categories by gross profit:",
@@ -361,6 +389,9 @@ export function takeawaysPrompt(data: MonthlyData, previous?: { month: string; t
     "",
     "Retail sales by month (this year vs last year):",
     ...data.byMonth.map((b) => `- ${b.month}: ${usd(b.sales)}${b.lastYear != null ? ` vs ${usd(b.lastYear)}` : ""}`),
+    "",
+    "Wholesale sales by month (this year vs last year):",
+    ...data.wholesaleByMonth.map((b) => `- ${b.month}: ${usd(b.sales)}${b.lastYear != null ? ` vs ${usd(b.lastYear)}` : ""}`),
   ];
   if (previous?.takeaways) lines.push("", `Brent's takeaways for ${monthLabel(previous.month)}, for voice and continuity:`, previous.takeaways);
   return lines.filter((l) => l !== null).join("\n");
@@ -401,18 +432,28 @@ export function monthlyEmailHtml(data: MonthlyData, takeaways: string, appUrl?: 
   const tdr = 'style="padding:4px 8px;border-bottom:1px solid #ddd;font-size:13px;text-align:right"';
   const prev = data.byMonth.at(-2);
   const ly = data.byMonth.at(-1)?.lastYear;
-  const max = Math.max(1, ...data.byMonth.flatMap((b) => [b.sales, b.lastYear ?? 0]));
-  const bar = (v: number, color: string) => `<div style="height:8px;width:${Math.max(1, Math.round((v / max) * 260))}px;background:${color}"></div>`;
+  const wPrev = data.wholesaleByMonth.at(-2);
+  const wLy = data.wholesaleByMonth.at(-1)?.lastYear;
+  const tile = (label: string, value: string, first = false) =>
+    `<td style="padding:8px ${first ? "16px 8px 0" : "16px"}"><div style="font-size:12px;color:#555">${label}</div><div style="font-size:22px;font-weight:bold">${value}</div></td>`;
+  const monthTable = (rows: MonthlyData["byMonth"]) => {
+    const max = Math.max(1, ...rows.flatMap((b) => [b.sales, b.lastYear ?? 0]));
+    const bar = (v: number, color: string) => `<div style="height:8px;width:${Math.max(1, Math.round((v / max) * 260))}px;background:${color}"></div>`;
+    return `<table style="border-collapse:collapse"><tr><th ${th}>Month</th><th ${th}>This year</th><th ${th}>Last year</th><th ${th}></th></tr>
+${rows.map((b) => `<tr><td ${td}>${escapeHtml(monthLabel(b.month, "short"))}</td><td ${tdr}>${usd(b.sales)}</td><td ${tdr}>${b.lastYear == null ? "–" : usd(b.lastYear)}</td><td ${td}>${bar(b.sales, "#c3091f")}${b.lastYear == null ? "" : bar(b.lastYear, "#bbb")}</td></tr>`).join("")}
+</table>`;
+  };
   return `<div style="font-family:Arial,sans-serif;color:#222;max-width:680px">
 <h2 style="color:#930519;margin:0 0 4px">Avant Climbing: ${escapeHtml(monthLabel(data.month))} report</h2>
-<p style="margin:0 0 12px;color:#555">Retail (webstore) sales, wholesale excluded.</p>
-<table style="border-collapse:collapse;margin-bottom:16px"><tr>
-<td style="padding:8px 16px 8px 0"><div style="font-size:12px;color:#555">Retail sales</div><div style="font-size:22px;font-weight:bold">${usd(data.retail.sales)}</div></td>
-<td style="padding:8px 16px"><div style="font-size:12px;color:#555">vs last month</div><div style="font-size:22px;font-weight:bold">${change(data.retail.sales, prev?.sales)}</div></td>
-<td style="padding:8px 16px"><div style="font-size:12px;color:#555">vs last year</div><div style="font-size:22px;font-weight:bold">${change(data.retail.sales, ly)}</div></td>
-<td style="padding:8px 16px"><div style="font-size:12px;color:#555">Gross profit</div><div style="font-size:22px;font-weight:bold">${usd(data.retail.gp)}</div></td>
+<table style="border-collapse:collapse;margin-bottom:8px"><tr>
+${tile("Retail sales", usd(data.retail.sales), true)}${tile("vs last month", change(data.retail.sales, prev?.sales))}${tile("vs last year", change(data.retail.sales, ly))}
+</tr><tr>
+${tile("Wholesale sales", usd(data.wholesale.sales), true)}${tile("vs last month", change(data.wholesale.sales, wPrev?.sales))}${tile("vs last year", change(data.wholesale.sales, wLy))}
+</tr><tr>
+${tile("Total sales", usd(data.total.sales), true)}${tile("Gross profit", usd(data.total.gp))}
 </tr></table>
 ${takeaways.trim() ? `<h3 style="margin:12px 0 4px">Key takeaways</h3><ul style="margin:0 0 16px;padding-left:20px">${takeawayLines(takeaways).map((t) => `<li style="margin-bottom:4px">${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+<p style="margin:12px 0 4px;color:#555">Products, categories and regions are retail and wholesale together.</p>
 <h3 style="margin:12px 0 4px">Sales by product</h3>
 <table style="border-collapse:collapse;width:100%"><tr><th ${th}>Product</th><th ${th}>Units</th><th ${th}>Sales</th><th ${th}>GP share</th></tr>
 ${data.products.slice(0, 20).map((p) => `<tr><td ${td}>${escapeHtml(p.name)}</td><td ${tdr}>${p.units}</td><td ${tdr}>${usd(p.sales)}</td><td ${tdr}>${pctText(p.gpShare)}</td></tr>`).join("")}
@@ -428,9 +469,9 @@ ${data.categories.map((c) => `<tr><td ${td}>${escapeHtml(c.name)}</td><td ${tdr}
 <tr><td ${td}>Rest of world</td><td ${tdr}>${usd(data.regions.other.sales)}</td><td ${tdr}>${data.regions.other.orders}</td></tr>
 </table>
 <h3 style="margin:16px 0 4px">Retail sales by month</h3>
-<table style="border-collapse:collapse"><tr><th ${th}>Month</th><th ${th}>This year</th><th ${th}>Last year</th><th ${th}></th></tr>
-${data.byMonth.map((b) => `<tr><td ${td}>${escapeHtml(monthLabel(b.month, "short"))}</td><td ${tdr}>${usd(b.sales)}</td><td ${tdr}>${b.lastYear == null ? "–" : usd(b.lastYear)}</td><td ${td}>${bar(b.sales, "#c3091f")}${b.lastYear == null ? "" : bar(b.lastYear, "#bbb")}</td></tr>`).join("")}
-</table>
+${monthTable(data.byMonth)}
+<h3 style="margin:16px 0 4px">Wholesale sales by month</h3>
+${monthTable(data.wholesaleByMonth)}
 ${appUrl ? `<p style="margin-top:16px"><a href="${escapeHtml(appUrl)}/finance/monthly-report?month=${data.month}">Open in Avant HQ</a> (print it to PDF from there).</p>` : ""}
 </div>`;
 }
