@@ -4,10 +4,14 @@ import Link from "next/link";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { loadInventory } from "@/lib/inventory-data";
+import { latestDailyReport } from "@/lib/jobs/report";
+import { lowCoverAlerts, usd, type LowCover } from "@/lib/reports";
 import { computeKpis } from "@/lib/kpis";
 import { fmtMoney } from "@/lib/po";
 import { todayIso } from "@/lib/forms";
 import { SheetError } from "@/components/SheetError";
+
+const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
 
 const MODULES = [
   { href: "/inventory", title: "Inventory", text: "US and EU stock, ABC tiers, days of inventory and suggested orders, like the old Snapshot tabs." },
@@ -16,14 +20,17 @@ const MODULES = [
   { href: "/products", title: "Products", text: "Costs, barcodes, vendors and specs. COGS changes are logged automatically." },
   { href: "/vendors", title: "Vendors", text: "Contacts, addresses and payment terms used on POs." },
   { href: "/notes", title: "App Notes", text: "Brand standards, how-tos and reference info, searchable, in one place." },
-  { href: "/settings", title: "Settings", text: "Company details, ship-to addresses, PO terms and inventory rules." },
+  { href: "/settings", title: "Settings", text: "Company details, ship-to addresses, PO terms, inventory rules and report recipients." },
+  { href: "/admin/jobs", title: "Scheduled jobs", text: "The nightly Shopify sync and the daily and weekly report emails. Run any of them now." },
 ];
 
 export default function Home() {
   return (
     <section>
-      <h1>Avant Ops</h1>
-      <p className="muted">Operations for Avant Climbing Innovations, backed by the Avant Ops Database sheet.</p>
+      <Suspense fallback={<p className="muted">Loading the daily report…</p>}>
+        <DailyReportView />
+      </Suspense>
+      <h2 className="home-h">Inventory &amp; POs</h2>
       <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
         <HomeKpis />
       </Suspense>
@@ -85,7 +92,7 @@ async function HomeKpis() {
         <Link href="/inventory" className="kpi">
           <span className="kpi-label">Units sold, last 90 days</span>
           <strong className="kpi-value">{k.sales90.toLocaleString("en-US")}</strong>
-          <span className="kpi-note">{syncedAt ? `Shopify sync ${syncedAt}` : "US + EU"}</span>
+          <span className="kpi-note">{syncedAt ? `Shopify sync ${String(syncedAt).replace("T", " ").slice(0, 16)}${String(syncedAt).includes("T") ? " UTC" : ""}` : "US + EU"}</span>
         </Link>
         <Link href="/products" className={`kpi ${k.productGaps ? "alert" : "good"}`}>
           <span className="kpi-label">Active products missing data</span>
@@ -94,5 +101,122 @@ async function HomeKpis() {
         </Link>
       </div>
     </>
+  );
+}
+
+function fmtDay(date: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function LowCoverList({ title, items, threshold }: { title: string; items: LowCover[]; threshold: number }) {
+  return (
+    <div className="card">
+      <h3>{title}</h3>
+      {items.length ? (
+        <table className="grid compact">
+          <thead><tr><th>SKU</th><th>Product</th><th className="num">Days</th><th className="num">Avail</th><th className="num">On order</th><th className="num">90d sales</th></tr></thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.sku}>
+                <td>{i.sku}</td>
+                <td className="wrap">{i.name}</td>
+                <td className={`num ${i.days < 30 ? "fail" : ""}`}>~{i.days.toFixed(0)}</td>
+                <td className="num">{i.available}</td>
+                <td className="num">{i.incoming}</td>
+                <td className="num">{i.sales90}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="muted small">None. Every SKU with sales has at least {threshold} days of stock.</p>
+      )}
+    </div>
+  );
+}
+
+/** The daily email, on screen: same sections, same order. */
+async function DailyReportView() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  let report, low, threshold;
+  try {
+    const db = getDb();
+    const [r, inv] = await Promise.all([latestDailyReport(db), loadInventory(db)]);
+    report = r;
+    // Low stock is recomputed live, so it reflects the latest sync and today's POs.
+    threshold = Number(inv.settingValues["report.lowCoverDays"]) || 90;
+    low = lowCoverAlerts(inv.stock.map((x) => x.values), inv.poLines.map((x) => x.values), threshold);
+  } catch (e) {
+    return <SheetError error={e} />;
+  }
+  return (
+      <>
+        <div className="page-head">
+          <h1>Daily sales report{report ? <span className="muted"> · {fmtDay(report.date)}</span> : null}</h1>
+          <Link href="/admin/jobs" className="button secondary">Jobs &amp; emails</Link>
+        </div>
+        {report ? (
+          <>
+            <div className="kpis">
+              <div className={`kpi ${report.unfulfilledLate ? "alert" : "good"}`}>
+                <span className="kpi-label">Unfulfilled &gt; 2 business days</span>
+                <strong className="kpi-value">{report.unfulfilledLate}</strong>
+                <span className="kpi-note">Paid, open, created before {fmtDay(report.unfulfilledBefore)}</span>
+              </div>
+              <div className="kpi">
+                <span className="kpi-label">Retail · yesterday</span>
+                <strong className="kpi-value">{usd(report.retail.yesterday)}</strong>
+                <span className="kpi-note">{orders(report.retail.yesterdayOrders)}</span>
+              </div>
+              <div className="kpi">
+                <span className="kpi-label">Retail · last 7 days</span>
+                <strong className="kpi-value">{usd(report.retail.week)}</strong>
+                <span className="kpi-note">{fmtDay(report.weekStart)} – {fmtDay(report.date)} · {orders(report.retail.weekOrders)}</span>
+              </div>
+              <div className="kpi">
+                <span className="kpi-label">Wholesale · yesterday</span>
+                <strong className="kpi-value">{usd(report.wholesale.yesterday)}</strong>
+                <span className="kpi-note">{orders(report.wholesale.yesterdayOrders)}</span>
+              </div>
+              <div className="kpi">
+                <span className="kpi-label">Wholesale · last 7 days</span>
+                <strong className="kpi-value">{usd(report.wholesale.week)}</strong>
+                <span className="kpi-note">{orders(report.wholesale.weekOrders)}</span>
+              </div>
+            </div>
+            <div className="card">
+              <h3>Top 5 best sellers · last 7 days, retail only, by sales</h3>
+              {report.topSellers.length ? (
+                <table className="grid compact">
+                  <thead><tr><th>#</th><th>Product</th><th>SKU</th><th className="num">Sales</th><th className="num">Units</th></tr></thead>
+                  <tbody>
+                    {report.topSellers.map((p, i) => (
+                      <tr key={`${p.sku}|${p.name}`}>
+                        <td>{i + 1}</td>
+                        <td className="wrap">{p.name}</td>
+                        <td>{p.sku}</td>
+                        <td className="num">{usd(p.sales)}</td>
+                        <td className="num">{p.qty}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="muted small">No retail sales.</p>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="card muted">
+            No daily report yet. It runs every morning at 4 AM; to make one now, open{" "}
+            <Link className="po-link" href="/admin/jobs">Jobs &amp; emails</Link> and run the daily sales report.
+          </p>
+        )}
+        <div className="two-col">
+          <LowCoverList title={`US: SKUs with < ${threshold} days of stock`} items={low.us} threshold={threshold} />
+          <LowCoverList title={`NL: SKUs with < ${threshold} days of stock`} items={low.nl} threshold={threshold} />
+        </div>
+      </>
   );
 }

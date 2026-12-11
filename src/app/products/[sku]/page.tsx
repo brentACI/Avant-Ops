@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { cogsHistory, PRODUCT_EDITABLE_FIELDS, products, vendors } from "@/schema/db";
+import { changeLog, cogsHistory, PRODUCT_EDITABLE_FIELDS, products, vendors } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { fieldDefs } from "@/lib/fields";
@@ -24,10 +24,15 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
   if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
   const sku = decodeURIComponent((await params).sku);
 
-  let all, vendorRows, history;
+  let all, vendorRows, history, log;
   try {
     const db = getDb();
-    [all, vendorRows, history] = await Promise.all([db.readTable(products), db.readTable(vendors), db.readTable(cogsHistory)]);
+    [all, vendorRows, history, log] = await Promise.all([
+      db.readTable(products),
+      db.readTable(vendors),
+      db.readTable(cogsHistory),
+      db.readTable(changeLog),
+    ]);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -35,11 +40,17 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
   if (!product) return <p className="error">No product with SKU {sku}.</p>;
   const vendorNames = vendorRows.map((r) => String(r.values.name));
   const cogs = history.filter((r) => r.values.sku === sku).reverse();
+  // Every change to this product, from the Change Log: edits here and pushes to Shopify.
+  const changes = log
+    .filter((r) => (r.values.table === products.name || r.values.table === "Shopify") && r.values.recordId === sku)
+    .filter((r) => !["Last Updated", "Updated By"].includes(String(r.values.field)))
+    .reverse()
+    .slice(0, 100);
 
   return (
     <>
       <h1>{sku} · {String(product.values.name ?? "")}</h1>
-      <p className="muted small">Changing COGS also adds a row to COGS History. Every change is in the Change Log.</p>
+      <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
         mode="edit"
         table="products"
@@ -66,6 +77,25 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
         </table>
       ) : (
         <p className="muted">No COGS changes recorded.</p>
+      )}
+      <h2>History</h2>
+      {changes.length ? (
+        <table className="grid">
+          <thead><tr><th>When (UTC)</th><th>Field</th><th>Old</th><th>New</th><th>By</th></tr></thead>
+          <tbody>
+            {changes.map((r) => (
+              <tr key={r.rowNumber}>
+                <td>{String(r.values.timestamp ?? "").replace("T", " ").slice(0, 16)}</td>
+                <td>{r.values.table === "Shopify" ? `Shopify: ${r.values.field}` : r.values.field}</td>
+                <td className="wrap small">{r.values.oldValue}</td>
+                <td className="wrap small">{r.values.newValue}</td>
+                <td className="small">{r.values.user}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="muted">No changes recorded since the import.</p>
       )}
     </>
   );

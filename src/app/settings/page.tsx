@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { SETTING_DEFS } from "@/schema/db";
+import { SETTING_DEFS, SETTING_GROUPS } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { readSettings } from "@/lib/records";
@@ -13,7 +13,7 @@ export default function SettingsPage() {
   return (
     <section>
       <h1>Settings</h1>
-      <p className="muted">Company details and ship-to addresses printed on POs and RFQs, and the inventory rules.</p>
+      <p className="muted">Grouped by what they control. Changes are saved to the Settings tab and logged in the Change Log.</p>
       <Suspense fallback={<p className="muted">Loading settings…</p>}>
         <Settings />
       </Suspense>
@@ -30,6 +30,15 @@ async function Settings() {
   } catch (e) {
     return <SheetError error={e} />;
   }
-  const defs = SETTING_DEFS.map((d) => ({ key: d.key, label: d.label, multiline: /address|terms|billTo|requirements/.test(d.key) || d.key.startsWith("warehouse.") }));
-  return <SettingsForm defs={defs} values={values} />;
+  const groups = SETTING_GROUPS.map((g) => ({
+    id: g.id,
+    title: g.title,
+    text: g.text,
+    defs: SETTING_DEFS.filter((d) => d.group === g.id).map((d) => ({
+      key: d.key,
+      label: d.label,
+      multiline: /address|terms|billTo|requirements/.test(d.key) || d.key.startsWith("warehouse."),
+    })),
+  }));
+  return <SettingsForm groups={groups} values={values} />;
 }

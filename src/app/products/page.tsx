@@ -14,7 +14,10 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
     <section>
       <div className="page-head">
         <h1>Products</h1>
-        <Link href="/products/new" className="button">New product</Link>
+        <span className="head-actions">
+          <Link href="/products/shopify-costs" className="button secondary">COGS vs Shopify</Link>
+          <Link href="/products/new" className="button">New product</Link>
+        </span>
       </div>
       <Suspense fallback={<p className="muted">Loading products…</p>}>
         <ProductList searchParams={searchParams} />

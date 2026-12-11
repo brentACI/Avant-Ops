@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bundled scheduled-jobs script (npm run build:jobs).
+    "dist/**",
   ]),
 ]);
 

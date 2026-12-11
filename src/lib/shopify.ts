@@ -1,0 +1,364 @@
+/**
+ * Shopify Admin GraphQL client. Same behaviour as the old Apps Script
+ * `shopifyGraphQL()`: retries on 429/5xx and THROTTLED, and paces itself when
+ * the query-cost bucket runs low.
+ *
+ * Credentials come from the environment, never from code or the sheets:
+ * - SHOPIFY_STORE: the myshopify.com domain (default avantclimbing.myshopify.com)
+ * - SHOPIFY_ACCESS_TOKEN: Admin API token (shpat_…), stored in Secret Manager
+ *   and exposed to Cloud Run as an env var (docs/SETUP.md §6).
+ */
+export const SHOPIFY_API_VERSION = "2026-10";
+
+export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{
+  status: number;
+  headers: { get(name: string): string | null };
+  text(): Promise<string>;
+}>;
+
+export interface ShopifyClient {
+  graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T>;
+}
+
+export class ShopifyNotConfiguredError extends Error {
+  constructor() {
+    super("Shopify isn't connected yet: SHOPIFY_ACCESS_TOKEN is not set. See docs/SETUP.md §6.");
+  }
+}
+
+interface Cost {
+  requestedQueryCost?: number;
+  throttleStatus?: { maximumAvailable?: number; currentlyAvailable?: number; restoreRate?: number };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function shopifyConfigured(): boolean {
+  return !!process.env.SHOPIFY_ACCESS_TOKEN;
+}
+
+export function createShopifyClient(opts?: { store?: string; token?: string; fetch?: Fetch; sleep?: (ms: number) => Promise<void> }): ShopifyClient {
+  const store = opts?.store ?? process.env.SHOPIFY_STORE ?? "avantclimbing.myshopify.com";
+  const token = opts?.token ?? process.env.SHOPIFY_ACCESS_TOKEN;
+  if (!token) throw new ShopifyNotConfiguredError();
+  const doFetch: Fetch = opts?.fetch ?? (fetch as unknown as Fetch);
+  const wait = opts?.sleep ?? sleep;
+  const url = `https://${store}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`;
+
+  return {
+    async graphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+      const maxAttempts = 8;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const res = await doFetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
+          body: JSON.stringify({ query, variables }),
+        });
+        if (res.status === 429) {
+          const retryAfter = Number(res.headers.get("retry-after"));
+          await wait((retryAfter || attempt * 2) * 1000);
+          continue;
+        }
+        if (res.status >= 500) {
+          await wait(2 ** attempt * 1000);
+          continue;
+        }
+        const text = await res.text();
+        let json: { data?: T; errors?: { message?: string; extensions?: { code?: string } }[] | string; extensions?: { cost?: Cost } };
+        try {
+          json = JSON.parse(text);
+        } catch {
+          throw new Error(`Shopify returned invalid JSON (HTTP ${res.status}).`);
+        }
+        if (res.status === 401 || res.status === 403) {
+          throw new Error(`Shopify refused the token (HTTP ${res.status}). Check SHOPIFY_ACCESS_TOKEN and its scopes.`);
+        }
+        const cost = json.extensions?.cost;
+        const throttle = cost?.throttleStatus;
+        if (json.errors) {
+          const errors = Array.isArray(json.errors) ? json.errors : [{ message: String(json.errors) }];
+          const throttled = errors.some((e) => e.extensions?.code === "THROTTLED" || /throttled/i.test(e.message ?? ""));
+          if (throttled && attempt < maxAttempts) {
+            let ms = Math.min(2 ** attempt * 1000, 30000);
+            if (throttle?.restoreRate) {
+              const needed = (cost?.requestedQueryCost ?? 500) - (throttle.currentlyAvailable ?? 0);
+              if (needed > 0) ms = Math.max(ms, Math.ceil((needed / throttle.restoreRate) * 1000) + 500);
+            }
+            await wait(ms);
+            continue;
+          }
+          throw new Error(`Shopify GraphQL errors: ${errors.map((e) => e.message).join("; ")}`);
+        }
+        if (!json.data) throw new Error(`Shopify returned no data (HTTP ${res.status}).`);
+        if (throttle?.restoreRate) {
+          const buffer = Math.max(cost?.requestedQueryCost ?? 0, (throttle.maximumAvailable ?? 0) * 0.15);
+          if ((throttle.currentlyAvailable ?? 0) < buffer) {
+            await wait(Math.ceil(((buffer - (throttle.currentlyAvailable ?? 0)) / throttle.restoreRate) * 1000) + 250);
+          }
+        }
+        return json.data;
+      }
+      throw new Error(`Shopify request failed after ${maxAttempts} attempts (rate limits or server errors).`);
+    },
+  };
+}
+
+interface Page<N> {
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+  nodes: N[];
+}
+
+/** Runs a paginated query. `pick` returns the connection from the response. */
+export async function paginate<N, R>(
+  client: ShopifyClient,
+  query: string,
+  variables: Record<string, unknown>,
+  pick: (data: R) => Page<N> | null | undefined,
+): Promise<N[]> {
+  const out: N[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const data: R = await client.graphql<R>(query, { ...variables, cursor });
+    const page = pick(data);
+    if (!page) break;
+    out.push(...page.nodes);
+    if (!page.pageInfo.hasNextPage) break;
+    cursor = page.pageInfo.endCursor;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Queries ported from the old scripts.
+
+export async function locationIdByName(client: ShopifyClient, name: string): Promise<string | null> {
+  const data = await client.graphql<{ locations: { nodes: { id: string; name: string }[] } }>(
+    `{ locations(first: 50, includeLegacy: true) { nodes { id name } } }`,
+  );
+  return data.locations.nodes.find((l) => l.name === name)?.id ?? null;
+}
+
+export interface InventoryItemRow {
+  sku: string;
+  title: string;
+  status: string;
+  usAvailable: number;
+  nlAvailable: number;
+  updatedAt: string | null;
+}
+
+interface Level {
+  updatedAt: string | null;
+  quantities: { name: string; quantity: number }[];
+}
+
+/** Available stock at the two warehouses for every inventory item with a SKU. */
+export async function fetchInventory(client: ShopifyClient, usId: string, nlId: string): Promise<InventoryItemRow[]> {
+  const nodes = await paginate<
+    { sku: string | null; variant: { product: { title: string; status: string } | null } | null; usLevel: Level | null; nlLevel: Level | null },
+    { inventoryItems: Page<never> }
+  >(
+    client,
+    `query($cursor: String, $usId: ID!, $nlId: ID!) {
+      inventoryItems(first: 75, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          sku
+          variant { product { title status } }
+          usLevel: inventoryLevel(locationId: $usId) { updatedAt quantities(names: ["available"]) { name quantity } }
+          nlLevel: inventoryLevel(locationId: $nlId) { updatedAt quantities(names: ["available"]) { name quantity } }
+        }
+      }
+    }`,
+    { usId, nlId },
+    (d) => d.inventoryItems,
+  );
+  const qty = (l: Level | null) => l?.quantities.find((q) => q.name === "available")?.quantity ?? 0;
+  return nodes
+    .filter((n) => n.sku)
+    .map((n) => {
+      const raw = n.variant?.product?.status ?? "";
+      const dates = [n.usLevel?.updatedAt, n.nlLevel?.updatedAt].filter((d): d is string => !!d).sort();
+      return {
+        sku: String(n.sku).trim(),
+        title: n.variant?.product?.title ?? "",
+        status: raw ? raw[0] + raw.slice(1).toLowerCase() : "",
+        usAvailable: qty(n.usLevel),
+        nlAvailable: qty(n.nlLevel),
+        updatedAt: dates.pop() ?? null,
+      };
+    });
+}
+
+export interface SalesBySku {
+  us: Record<string, number>;
+  nl: Record<string, number>;
+  other: Record<string, number>;
+}
+
+/**
+ * Units shipped per SKU in the last `days` days, bucketed by the warehouse that
+ * fulfilled each line (not the destination). Same rules as the old script:
+ * only SUCCESS fulfillments, cancelled orders skipped, refunds not subtracted.
+ */
+export async function fetchFulfilledSales(client: ShopifyClient, usId: string, nlId: string, since: Date): Promise<SalesBySku> {
+  const orders = await paginate<
+    {
+      cancelledAt: string | null;
+      fulfillments: { status: string; location: { id: string } | null; fulfillmentLineItems: { nodes: { quantity: number; lineItem: { sku: string | null } }[] } }[];
+    },
+    { orders: Page<never> }
+  >(
+    client,
+    `query($cursor: String, $query: String!) {
+      orders(first: 50, after: $cursor, query: $query) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          cancelledAt
+          fulfillments(first: 50) {
+            status
+            location { id }
+            fulfillmentLineItems(first: 100) { nodes { quantity lineItem { sku } } }
+          }
+        }
+      }
+    }`,
+    { query: `created_at:>=${since.toISOString()}` },
+    (d) => d.orders,
+  );
+  return bucketFulfilledSales(orders, usId, nlId);
+}
+
+export function bucketFulfilledSales(
+  orders: {
+    cancelledAt: string | null;
+    fulfillments: { status: string; location: { id: string } | null; fulfillmentLineItems: { nodes: { quantity: number; lineItem: { sku: string | null } }[] } }[];
+  }[],
+  usId: string,
+  nlId: string,
+): SalesBySku {
+  const out: SalesBySku = { us: {}, nl: {}, other: {} };
+  for (const o of orders) {
+    if (o.cancelledAt) continue;
+    for (const f of o.fulfillments) {
+      if (f.status !== "SUCCESS") continue;
+      const bucket = f.location?.id === usId ? out.us : f.location?.id === nlId ? out.nl : out.other;
+      for (const li of f.fulfillmentLineItems.nodes) {
+        const sku = li.lineItem?.sku;
+        if (!sku) continue;
+        bucket[sku] = (bucket[sku] ?? 0) + (li.quantity || 0);
+      }
+    }
+  }
+  return out;
+}
+
+export interface ShopifyOrder {
+  createdAt: string;
+  totalPriceSet: { shopMoney: { amount: string } };
+  customer: { id: string } | null;
+  shippingAddress: { countryCodeV2: string | null } | null;
+  lineItems: {
+    nodes: {
+      name: string;
+      quantity: number;
+      discountedTotalSet: { shopMoney: { amount: string } };
+      variant: { sku: string | null; product: { title: string } | null } | null;
+    }[];
+  };
+}
+
+/** Orders created in a date range (YYYY-MM-DD, store time zone), with what the reports need. */
+export async function fetchOrders(client: ShopifyClient, fromDate: string, toDate: string): Promise<ShopifyOrder[]> {
+  return paginate<ShopifyOrder, { orders: Page<never> }>(
+    client,
+    `query($cursor: String, $query: String!) {
+      orders(first: 100, after: $cursor, query: $query, sortKey: CREATED_AT, reverse: true) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          createdAt
+          totalPriceSet { shopMoney { amount } }
+          customer { id }
+          shippingAddress { countryCodeV2 }
+          lineItems(first: 100) {
+            nodes { name quantity discountedTotalSet { shopMoney { amount } } variant { sku product { title } } }
+          }
+        }
+      }
+    }`,
+    { query: `created_at:>=${fromDate} created_at:<=${toDate}` },
+    (d) => d.orders,
+  );
+}
+
+/** IDs of customers with the wholesale tag (their orders count as wholesale, not retail). */
+export async function fetchCustomerIdsWithTag(client: ShopifyClient, tag: string): Promise<Set<string>> {
+  const nodes = await paginate<{ id: string }, { customers: Page<never> }>(
+    client,
+    `query($cursor: String, $query: String!) {
+      customers(first: 100, after: $cursor, query: $query) { pageInfo { hasNextPage endCursor } nodes { id } }
+    }`,
+    { query: `tag:'${tag.replace(/'/g, "")}'` },
+    (d) => d.customers,
+  );
+  return new Set(nodes.map((n) => n.id));
+}
+
+/** Paid, open, unfulfilled orders created before `beforeDate` (YYYY-MM-DD). */
+export async function countUnfulfilledBefore(client: ShopifyClient, beforeDate: string): Promise<number> {
+  const nodes = await paginate<{ id: string }, { orders: Page<never> }>(
+    client,
+    `query($cursor: String, $query: String!) {
+      orders(first: 250, after: $cursor, query: $query) { pageInfo { hasNextPage endCursor } nodes { id } }
+    }`,
+    { query: `fulfillment_status:unfulfilled financial_status:paid status:open created_at:<${beforeDate}` },
+    (d) => d.orders,
+  );
+  return nodes.length;
+}
+
+export interface VariantCost {
+  sku: string;
+  inventoryItemId: string;
+  cost: number | null;
+}
+
+/** Every variant's unit cost, keyed by SKU (a SKU can appear on more than one variant). */
+export async function fetchVariantCosts(client: ShopifyClient): Promise<Map<string, VariantCost[]>> {
+  const nodes = await paginate<
+    { sku: string | null; inventoryItem: { id: string; unitCost: { amount: string } | null } | null },
+    { productVariants: Page<never> }
+  >(
+    client,
+    `query($cursor: String) {
+      productVariants(first: 250, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { sku inventoryItem { id unitCost { amount } } }
+      }
+    }`,
+    {},
+    (d) => d.productVariants,
+  );
+  const map = new Map<string, VariantCost[]>();
+  for (const n of nodes) {
+    const sku = (n.sku ?? "").trim();
+    if (!sku || !n.inventoryItem) continue;
+    const amt = n.inventoryItem.unitCost ? Number(n.inventoryItem.unitCost.amount) : NaN;
+    const list = map.get(sku) ?? [];
+    list.push({ sku, inventoryItemId: n.inventoryItem.id, cost: Number.isFinite(amt) ? amt : null });
+    map.set(sku, list);
+  }
+  return map;
+}
+
+/** Sets an inventory item's unit cost. Returns Shopify's error message, or null on success. */
+export async function setUnitCost(client: ShopifyClient, inventoryItemId: string, cost: number): Promise<string | null> {
+  const data = await client.graphql<{ inventoryItemUpdate: { userErrors: { message: string }[] } }>(
+    `mutation($id: ID!, $input: InventoryItemInput!) {
+      inventoryItemUpdate(id: $id, input: $input) { inventoryItem { id } userErrors { message } }
+    }`,
+    { id: inventoryItemId, input: { cost: Math.round(cost * 100) / 100 } },
+  );
+  const errs = data.inventoryItemUpdate.userErrors;
+  return errs.length ? errs.map((e) => e.message).join("; ") : null;
+}
