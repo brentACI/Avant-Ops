@@ -733,3 +733,6 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 @media print { .undo-toast { display: none; } }
 .home-sub { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 0; font-weight: 600; }
 .sample-delivered { color: #1e6b31; }
+/* A tenth menu item (Finance) still fits on one line on laptop widths. */
+@media (min-width: 761px) and (max-width: 1440px) { .topbar { column-gap: 16px; } .topbar nav { gap: 0; } .topbar nav a { padding: 6px 8px; font-size: 15px; } }
+@media (min-width: 761px) and (max-width: 1320px) { .topbar nav a { padding: 6px 6px; font-size: 14px; } .askbar input, .askbar input:focus { width: 104px; } }

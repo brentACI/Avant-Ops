@@ -236,7 +236,7 @@ export const SETTING_DEFS = [
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
 
-export const ROLES = ["Admin", "Purchasing & product", "Customer service", "Marketing", "Sales"] as const;
+export const ROLES = ["Admin", "Purchasing & product", "Customer service", "Marketing", "Sales", "Finance"] as const;
 export type Role = (typeof ROLES)[number];
 
 /**

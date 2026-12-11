@@ -307,12 +307,25 @@ Alibaba has no buyer API for orders, messages or payments, so Alibaba chats stay
 Assurance for new or risky vendors. WeChat: personal accounts can't be read by apps; WeCom can, with
 setup and a paid archive. Email stays the channel for commitments (prices, dates, tracking).
 
-### 24. Finance tab and role (added 2026-12-11)
+### 24. Finance tab and role (added 2026-12-11; first pass shipped)
 
-- A **Finance** role and tab: the monthly finance checklist, PO payments due, VAT export, costs.
-- **Paying POs with Wise:** the app queues each PO's deposit and balance as a Wise transfer (CNY to
-  Chinese businesses works; batch payments) for Brent to approve and release in Wise. The app never
-  sends money by itself. Paid amounts and fees land on the PO for landed cost.
+**Shipped (first pass):** a **Finance** role and menu item. Finance role defaults: Finance Edit, and View
+on POs, Inventory, Products, Vendors, Sales report and Team Notes (no desk, marketing or wholesale).
+- **Overview:** the monthly finance checklist(s) from Team Notes (monthly notes assigned to Finance or
+  with a finance title), open POs with their landed total, and the EU VAT export (now open to Finance).
+- **Invoices & payments:** ordered, not-yet-received POs per PO (goods, shipping, landed, expected).
+
+**Next:**
+- **Invoices from email:** Claude reads invoices that arrive by email (3PL NL monthly fulfillment,
+  vendors, freight), saves each as an invoice row (vendor, number, date, amount, currency, due date,
+  PDF), and matches it to its PO, or to the month's NL orders for 3PL NL.
+- **Draft Wise transfers:** each approved invoice, and each PO deposit or balance, becomes a draft Wise
+  transfer (CNY to Chinese businesses works; batch payments) that Brent approves and releases in Wise.
+  The app never sends money by itself.
+- **Paid on the PO:** deposit and balance (amount, date, fees) saved on the PO, so "POs to pay" shows
+  exactly what's owed and landed cost includes payment fees.
+- Later: monthly close helpers from the checklist (Shopify payout and fees entry, accrued EU
+  fulfillment, inventory value vs books).
 
 ### Later
 
