@@ -262,6 +262,39 @@ export class SheetsDb {
     await this.transport.appendValues(id, `${tab}!A${table.headerRow}`, rows);
   }
 
+  /**
+   * Replaces every data row of a table in one write. Only for tables the app
+   * owns outright and rebuilds from another source (the nightly Shopify sync).
+   * Like every write it re-reads the header row first and places values by
+   * header text; rows left over from a longer previous version are blanked.
+   */
+  async replaceRows(table: TableSchema, records: Record<string, CellValue>[]): Promise<void> {
+    for (const r of records) {
+      for (const col of table.columns) {
+        const invalid = validateValue(col, r[col.key] ?? null);
+        if (invalid) throw new Error(`${table.name}: ${invalid}`);
+      }
+    }
+    const id = spreadsheetId(table.spreadsheet);
+    const tab = quoteTab(table.tab);
+    const [header = [], ...old] = await this.transport.getValues(id, `${tab}!A${table.headerRow}:ZZ`);
+    const columns = resolveColumns(table, header);
+    const width = Math.max(header.length, ...[...columns.values()].map((i) => i + 1));
+    const rows: CellValue[][] = records.map((r) => {
+      const row: CellValue[] = Array(width).fill("");
+      for (const col of table.columns) row[columns.get(col.key)!] = r[col.key] ?? "";
+      return row;
+    });
+    while (rows.length < old.length) rows.push(Array(width).fill(""));
+    if (!rows.length) return;
+    await this.transport.batchUpdateValues(id, [
+      {
+        range: `${tab}!A${table.headerRow + 1}:${columnLetter(width)}${table.headerRow + rows.length}`,
+        values: rows,
+      },
+    ]);
+  }
+
   /** Writes one field of one row. See updateFields. */
   async updateField(table: TableSchema, record: SheetRecord, key: string, value: CellValue): Promise<void> {
     await this.updateFields(table, record, { [key]: value });

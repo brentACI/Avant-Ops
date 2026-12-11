@@ -154,25 +154,40 @@ export const settings: TableSchema = {
  * The settings the app knows about, with defaults used until a value is saved.
  * Shown and edited on /settings.
  */
+export const SETTING_GROUPS = [
+  { id: "company", title: "Company", text: "Printed in the PO header and footer." },
+  { id: "shipTo", title: "Ship-to addresses", text: "The three places a PO can ship to." },
+  { id: "po", title: "PO printing", text: "Printed on every PO and RFQ." },
+  { id: "inventory", title: "Inventory rules", text: "ABC tiers and suggested orders on the Inventory page." },
+  { id: "reports", title: "Automated reports", text: "Who gets the emailed reports, and what they flag." },
+  { id: "shopify", title: "Shopify", text: "How the nightly sync and the reports read Shopify." },
+] as const;
+
 export const SETTING_DEFS = [
-  { key: "company.name", label: "Company name (PO header)", default: "Avant Climbing Innovations" },
-  { key: "company.address", label: "Company address (PO footer)", default: "" },
-  { key: "company.email", label: "Company email (PO footer)", default: "" },
-  { key: "company.billTo", label: "Bill to (printed on every PO)", default: "" },
-  { key: "warehouse.us", label: "Ship to: US warehouse", default: "" },
-  { key: "warehouse.nl", label: "Ship to: EU warehouse (NL)", default: "" },
-  { key: "warehouse.office", label: "Ship to: US design office", default: "" },
-  { key: "po.terms", label: "Notes to supplier (printed on every PO and RFQ)", default: "" },
-  { key: "po.requirements", label: "PO Requirements (printed as page 2 of every PO and RFQ)", default: "" },
-  { key: "inventory.cycleA", label: "Inventory: days of stock to order for A-tier SKUs", default: "60" },
-  { key: "inventory.cycleB", label: "Inventory: days of stock to order for B-tier SKUs", default: "90" },
-  { key: "inventory.cycleC", label: "Inventory: days of stock to order for C-tier SKUs", default: "180" },
-  { key: "inventory.safetyDays", label: "Inventory: safety stock (days of sales)", default: "15" },
-  { key: "inventory.orderWindowDays", label: "Inventory: suggest an order when it's due within this many days", default: "30" },
-  { key: "inventory.roundTo", label: "Inventory: round suggested orders up to this many units (unless a SKU sets its own)", default: "25" },
-  { key: "inventory.seaLeadDays", label: "Inventory: lead times of this many days or more ship by Sea, shorter by Air", default: "90" },
-  { key: "inventory.tierA", label: "Inventory: A tier = top share of 90-day sales (0.8 = 80%)", default: "0.8" },
-  { key: "inventory.tierB", label: "Inventory: B tier = up to this share of 90-day sales (0.95 = 95%)", default: "0.95" },
+  { key: "company.name", group: "company", label: "Company name", default: "Avant Climbing Innovations" },
+  { key: "company.address", group: "company", label: "Company address (PO footer)", default: "" },
+  { key: "company.email", group: "company", label: "Company email (PO footer)", default: "" },
+  { key: "company.billTo", group: "company", label: "Bill to", default: "" },
+  { key: "warehouse.us", group: "shipTo", label: "US warehouse", default: "" },
+  { key: "warehouse.nl", group: "shipTo", label: "EU warehouse (NL)", default: "" },
+  { key: "warehouse.office", group: "shipTo", label: "US design office", default: "" },
+  { key: "po.terms", group: "po", label: "Notes to supplier", default: "" },
+  { key: "po.requirements", group: "po", label: "PO Requirements (page 2)", default: "" },
+  { key: "inventory.cycleA", group: "inventory", label: "Days of stock to order for A-tier SKUs", default: "60" },
+  { key: "inventory.cycleB", group: "inventory", label: "Days of stock to order for B-tier SKUs", default: "90" },
+  { key: "inventory.cycleC", group: "inventory", label: "Days of stock to order for C-tier SKUs", default: "180" },
+  { key: "inventory.safetyDays", group: "inventory", label: "Safety stock (days of sales)", default: "15" },
+  { key: "inventory.orderWindowDays", group: "inventory", label: "Suggest an order when it's due within this many days", default: "30" },
+  { key: "inventory.roundTo", group: "inventory", label: "Round suggested orders up to this many units (unless a SKU sets its own)", default: "25" },
+  { key: "inventory.seaLeadDays", group: "inventory", label: "Lead times of this many days or more ship by Sea, shorter by Air", default: "90" },
+  { key: "inventory.tierA", group: "inventory", label: "A tier = top share of 90-day sales (0.8 = 80%)", default: "0.8" },
+  { key: "inventory.tierB", group: "inventory", label: "B tier = up to this share of 90-day sales (0.95 = 95%)", default: "0.95" },
+  { key: "report.dailyTo", group: "reports", label: "Daily sales report: send to (comma-separated emails)", default: "" },
+  { key: "report.weeklyTo", group: "reports", label: "Weekly retail report: send to (comma-separated emails)", default: "" },
+  { key: "report.lowCoverDays", group: "reports", label: "Daily report: list SKUs with fewer than this many days of stock", default: "90" },
+  { key: "shopify.usLocation", group: "shopify", label: "US warehouse location name in Shopify", default: "OTW Warehouse" },
+  { key: "shopify.nlLocation", group: "shopify", label: "EU warehouse location name in Shopify", default: "NL Warehouse" },
+  { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tag that marks wholesale (B2B) orders", default: "wholesale" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
 
@@ -238,5 +253,80 @@ export const notes: TableSchema = {
 };
 export const NOTE_EDITABLE_FIELDS = ["title", "category", "body"] as const;
 
+/**
+ * Stock and 90-day sales per SKU from Shopify. Replaced in full by the nightly
+ * sync (src/lib/jobs/sync-inventory.ts); never edited by hand or by a screen.
+ * Replaces the "Inventory Sync" tab of the old Inventory Snapshot sheet.
+ */
+export const shopifyInventory: TableSchema = {
+  name: "Shopify Inventory",
+  spreadsheet: "db",
+  tab: "Shopify Inventory",
+  headerRow: 1,
+  identity: ["sku"],
+  columns: [
+    { key: "sku", header: "SKU", type: "string", required: true },
+    { key: "name", header: "Product Name", type: "string" },
+    { key: "status", header: "Shopify Status", type: "string" },
+    { key: "usAvailable", header: "US Available", type: "number" },
+    { key: "nlAvailable", header: "NL Available", type: "number" },
+    { key: "usSales90", header: "US Fulfilled 90 Day Sales", type: "number" },
+    { key: "nlSales90", header: "NL Fulfilled 90 Day Sales", type: "number" },
+    { key: "otherSales90", header: "Other Fulfilled 90 Day Sales", type: "number" },
+    { key: "updatedAt", header: "Stock Updated At", type: "string" },
+    { key: "syncedAt", header: "Synced At", type: "string" },
+  ],
+};
+
+/**
+ * Saved results of the daily and weekly sales reports, one row per report.
+ * The home screen shows the latest daily one; the email is built from the same data.
+ * `data` is the report as JSON (see src/lib/reports.ts).
+ */
+export const reports: TableSchema = {
+  name: "Reports",
+  spreadsheet: "db",
+  tab: "Reports",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Report ID", type: "string", required: true },
+    { key: "kind", header: "Kind", type: "string", required: true },
+    { key: "period", header: "Period", type: "string" },
+    { key: "createdAt", header: "Created At", type: "string", required: true },
+    { key: "emailedTo", header: "Emailed To", type: "string" },
+    { key: "data", header: "Data (JSON)", type: "string" },
+  ],
+};
+
+/** Every scheduled or manual job run: what ran, when, how it went. Append only. */
+export const jobRuns: TableSchema = {
+  name: "Job Runs",
+  spreadsheet: "db",
+  tab: "Job Runs",
+  headerRow: 1,
+  identity: ["startedAt", "job"],
+  columns: [
+    { key: "startedAt", header: "Started At", type: "string", required: true },
+    { key: "job", header: "Job", type: "string", required: true },
+    { key: "trigger", header: "Trigger", type: "string" },
+    { key: "status", header: "Status", type: "string", required: true },
+    { key: "seconds", header: "Seconds", type: "number" },
+    { key: "summary", header: "Summary", type: "string" },
+  ],
+};
+
 /** Every DB table, in tab order. */
-export const DB_TABLES = [products, vendors, poLines, inventoryInputs, notes, cogsHistory, settings, changeLog] as const;
+export const DB_TABLES = [
+  products,
+  vendors,
+  poLines,
+  inventoryInputs,
+  shopifyInventory,
+  reports,
+  notes,
+  cogsHistory,
+  settings,
+  changeLog,
+  jobRuns,
+] as const;

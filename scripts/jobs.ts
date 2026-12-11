@@ -1,0 +1,27 @@
+/**
+ * Entry point for the Cloud Run job `avant-ops-jobs`. Cloud Scheduler starts
+ * the job with one argument, the job name, e.g. `node jobs.cjs daily-report`.
+ * Bundled by `npm run build:jobs` into dist/jobs.cjs (see Dockerfile).
+ */
+import { isJobName, JOBS, runJob } from "@/lib/jobs";
+import { GmailMailer } from "@/lib/mail";
+import { SheetsDb } from "@/lib/sheets";
+import { createShopifyClient } from "@/lib/shopify";
+
+async function main() {
+  const name = process.argv[2] ?? process.env.JOB ?? "";
+  if (!isJobName(name)) {
+    console.error(`Usage: node jobs.cjs <${Object.keys(JOBS).join("|")}>`);
+    process.exit(2);
+  }
+  const noMail = process.argv.includes("--no-email");
+  const { ok, summary } = await runJob(
+    name,
+    { db: new SheetsDb(), shopify: () => createShopifyClient(), mailer: noMail ? null : new GmailMailer() },
+    "schedule",
+  );
+  console.log(JSON.stringify({ severity: ok ? "INFO" : "ERROR", job: name, message: summary }));
+  process.exit(ok ? 0 : 1);
+}
+
+main();

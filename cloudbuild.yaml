@@ -1,0 +1,34 @@
+# Build on every push to main: build the image once, deploy the web app, and
+# point the scheduled-jobs Cloud Run job at the same image so both stay in step.
+# Used by the Cloud Build trigger (docs/SETUP.md §8).
+substitutions:
+  _REGION: us-west1
+  _SERVICE: avant-ops
+  _JOB: avant-ops-jobs
+  _IMAGE: us-west1-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/avant-ops/avant-ops:${COMMIT_SHA}
+options:
+  logging: CLOUD_LOGGING_ONLY
+  dynamicSubstitutions: true
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}", "."]
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_IMAGE}"]
+  - id: deploy-app
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ["run", "deploy", "${_SERVICE}", "--image", "${_IMAGE}", "--region", "${_REGION}", "--quiet"]
+  - id: update-jobs
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        if gcloud run jobs describe ${_JOB} --region ${_REGION} >/dev/null 2>&1; then
+          gcloud run jobs update ${_JOB} --image ${_IMAGE} --region ${_REGION} --quiet
+        else
+          echo "No ${_JOB} job yet (docs/SETUP.md §8); skipping."
+        fi
+images: ["${_IMAGE}"]

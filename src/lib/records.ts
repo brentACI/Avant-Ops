@@ -2,7 +2,7 @@
  * Saving and creating records with a Change Log entry. Every screen that writes
  * goes through here so the log is never skipped.
  */
-import { changeLog, cogsHistory, products, settings, SETTING_DEFS } from "@/schema/db";
+import { changeLog, cogsHistory, products, settings, SETTING_DEFS, SETTING_GROUPS } from "@/schema/db";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 import { changeLogRows, logChanges } from "./changelog";
 import { validateValue } from "./schema";
@@ -100,7 +100,7 @@ export async function setSetting(
   if (existing) {
     await saveRecord(db, email, settings, existing, { value }, { value: expected });
   } else {
-    await db.appendRows(settings, [{ key, value, description: def.label }]);
+    await db.appendRows(settings, [{ key, value, description: `${SETTING_GROUPS.find((g) => g.id === def.group)?.title ?? ""}: ${def.label}` }]);
     await logChanges(db, email, settings, key, { value: def.default }, { value });
   }
 }

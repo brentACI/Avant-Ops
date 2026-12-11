@@ -1,0 +1,132 @@
+/**
+ * A pretend Shopify store for demo mode (`npm run dev:demo`) and tests. It
+ * answers the handful of queries in src/lib/shopify.ts from in-memory data.
+ */
+import type { ShopifyClient, ShopifyOrder } from "./shopify";
+import { dateInZone } from "./reports";
+
+export interface DemoStore {
+  locations: { id: string; name: string }[];
+  items: { sku: string; title: string; status: string; inventoryItemId: string; cost: number | null; us: number; nl: number }[];
+  fulfilled: { sku: string; qty: number; locationId: string; createdAt: string }[];
+  orders: ShopifyOrder[];
+  wholesaleCustomers: string[];
+  unfulfilledLate: number;
+}
+
+const page = <T,>(nodes: T[]) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+
+function order(createdAt: string, customer: string | null, country: string, lines: [string, string, number, number][]): ShopifyOrder {
+  const total = lines.reduce((s, l) => s + l[3], 0);
+  return {
+    createdAt,
+    totalPriceSet: { shopMoney: { amount: total.toFixed(2) } },
+    customer: customer ? { id: customer } : null,
+    shippingAddress: { countryCodeV2: country },
+    lineItems: {
+      nodes: lines.map(([sku, title, qty, amount]) => ({
+        name: title,
+        quantity: qty,
+        discountedTotalSet: { shopMoney: { amount: amount.toFixed(2) } },
+        variant: { sku, product: { title } },
+      })),
+    },
+  };
+}
+
+/** Sample store, with dates relative to `now` so the demo always has "yesterday". */
+export function demoStore(now = new Date()): DemoStore {
+  // Noon, Pacific time, n days before today (Pacific), so "yesterday" is always yesterday.
+  const day = (n: number) => `${dateInZone(new Date(now.getTime() - n * 86400_000), "America/Los_Angeles")}T20:00:00Z`;
+  const us = "gid://shopify/Location/1";
+  const nl = "gid://shopify/Location/2";
+  const W = "gid://shopify/Customer/900";
+  return {
+    locations: [
+      { id: us, name: "OTW Warehouse" },
+      { id: nl, name: "NL Warehouse" },
+    ],
+    items: [
+      { sku: "1001", title: "Quick-Fire Cam Release (3 Pack)", status: "ACTIVE", inventoryItemId: "gid://shopify/InventoryItem/1001", cost: 1.27, us: 97, nl: 109 },
+      { sku: "1002", title: "Soft-Cinch Backfeed Preventer (5 Pack)", status: "ACTIVE", inventoryItemId: "gid://shopify/InventoryItem/1002", cost: 0.85, us: 818, nl: 640 },
+      { sku: "1004", title: "LRS Chest Harness", status: "ACTIVE", inventoryItemId: "gid://shopify/InventoryItem/1004", cost: null, us: 150, nl: 76 },
+      { sku: "1016", title: "Rip Strip Rope Protector", status: "ACTIVE", inventoryItemId: "gid://shopify/InventoryItem/1016", cost: 3.35, us: 565, nl: 120 },
+      { sku: "1025", title: "Rip-Strip HD Rope Protector", status: "ACTIVE", inventoryItemId: "gid://shopify/InventoryItem/1025", cost: 4.2, us: 518, nl: 90 },
+    ],
+    fulfilled: [
+      { sku: "1001", qty: 146, locationId: us, createdAt: day(30) },
+      { sku: "1001", qty: 134, locationId: nl, createdAt: day(30) },
+      { sku: "1002", qty: 368, locationId: us, createdAt: day(20) },
+      { sku: "1002", qty: 293, locationId: nl, createdAt: day(20) },
+      { sku: "1004", qty: 211, locationId: us, createdAt: day(10) },
+      { sku: "1004", qty: 137, locationId: nl, createdAt: day(10) },
+      { sku: "1016", qty: 826, locationId: us, createdAt: day(40) },
+      { sku: "1016", qty: 300, locationId: nl, createdAt: day(40) },
+      { sku: "1025", qty: 287, locationId: us, createdAt: day(50) },
+      { sku: "1025", qty: 160, locationId: nl, createdAt: day(50) },
+    ],
+    orders: [
+      order(day(1), null, "US", [["1004", "LRS Chest Harness", 2, 119.9], ["1001", "Quick-Fire Cam Release (3 Pack)", 1, 14.95]]),
+      order(day(1), null, "DE", [["1016", "Rip Strip Rope Protector", 3, 74.85]]),
+      order(day(1), W, "US", [["1002", "Soft-Cinch Backfeed Preventer (5 Pack)", 100, 650]]),
+      order(day(3), null, "US", [["1025", "Rip-Strip HD Rope Protector", 2, 59.9]]),
+      order(day(5), null, "NL", [["1004", "LRS Chest Harness", 1, 59.95], ["1016", "Rip Strip Rope Protector", 1, 24.95]]),
+      order(day(6), null, "CA", [["1001", "Quick-Fire Cam Release (3 Pack)", 4, 59.8]]),
+      order(day(9), null, "US", [["1004", "LRS Chest Harness", 1, 59.95]]),
+      order(day(10), null, "US", [["1016", "Rip Strip Rope Protector", 2, 49.9]]),
+    ],
+    wholesaleCustomers: [W],
+    unfulfilledLate: 2,
+  };
+}
+
+/** A ShopifyClient backed by a DemoStore. Records unit-cost updates in `store.items`. */
+export function demoShopify(store: DemoStore = demoStore()): ShopifyClient & { store: DemoStore } {
+  return {
+    store,
+    async graphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+      const q = query.replace(/\s+/g, " ");
+      let data: unknown;
+      if (q.includes("locations(")) {
+        data = { locations: { nodes: store.locations } };
+      } else if (q.includes("inventoryItems(")) {
+        const level = (n: number) => ({ updatedAt: "2026-12-10T18:19:35Z", quantities: [{ name: "available", quantity: n }] });
+        data = {
+          inventoryItems: page(
+            store.items.map((i) => ({ sku: i.sku, variant: { product: { title: i.title, status: i.status } }, usLevel: level(i.us), nlLevel: level(i.nl) })),
+          ),
+        };
+      } else if (q.includes("fulfillments(")) {
+        data = {
+          orders: page(
+            store.fulfilled.map((f) => ({
+              cancelledAt: null,
+              fulfillments: [{ status: "SUCCESS", location: { id: f.locationId }, fulfillmentLineItems: { nodes: [{ quantity: f.qty, lineItem: { sku: f.sku } }] } }],
+            })),
+          ),
+        };
+      } else if (q.includes("fulfillment_status") || String(variables.query ?? "").includes("fulfillment_status")) {
+        data = { orders: page(Array.from({ length: store.unfulfilledLate }, (_, i) => ({ id: `gid://shopify/Order/${i}` }))) };
+      } else if (q.includes("orders(")) {
+        const m = String(variables.query ?? "").match(/created_at:>=(\S+) created_at:<=(\S+)/);
+        const inRange = (o: ShopifyOrder) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) <= m[2]);
+        data = { orders: page(store.orders.filter(inRange)) };
+      } else if (q.includes("customers(")) {
+        data = { customers: page(store.wholesaleCustomers.map((id) => ({ id }))) };
+      } else if (q.includes("productVariants(")) {
+        data = {
+          productVariants: page(
+            store.items.map((i) => ({ sku: i.sku, inventoryItem: { id: i.inventoryItemId, unitCost: i.cost === null ? null : { amount: String(i.cost) } } })),
+          ),
+        };
+      } else if (q.includes("inventoryItemUpdate")) {
+        const item = store.items.find((i) => i.inventoryItemId === variables.id);
+        if (item) item.cost = Number((variables.input as { cost: number }).cost);
+        data = { inventoryItemUpdate: { inventoryItem: { id: variables.id }, userErrors: item ? [] : [{ message: "Not found" }] } };
+      } else {
+        throw new Error(`Demo Shopify doesn't know this query: ${q.slice(0, 80)}`);
+      }
+      return data as T;
+    },
+  };
+}

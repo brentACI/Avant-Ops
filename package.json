@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
-    "dev:demo": "DEMO_DATA=1 DEV_USER_EMAIL=demo@avantclimbing.com next dev"
+    "dev:demo": "DEMO_DATA=1 DEV_USER_EMAIL=demo@avantclimbing.com next dev",
+    "build:jobs": "esbuild scripts/jobs.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/jobs.cjs --log-level=warning"
   },
   "dependencies": {
     "google-auth-library": "^11.4.0",
@@ -21,6 +22,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "typescript": "^5",

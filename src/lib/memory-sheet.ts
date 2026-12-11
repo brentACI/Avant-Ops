@@ -11,7 +11,7 @@ export class MemorySheet implements SheetsTransport {
   constructor(public tabs: Record<string, CellValue[][]> = {}) {}
 
   private parse(range: string) {
-    const m = range.match(/^'((?:[^']|'')+)'!([A-Z]+)(\d+)(?::ZZ(\d+)?)?$/);
+    const m = range.match(/^'((?:[^']|'')+)'!([A-Z]+)(\d+)(?::[A-Z]+(\d+)?)?$/);
     if (!m) throw new Error(`FakeSheet can't parse range ${range}`);
     return { tab: m[1].replace(/''/g, "'"), col: m[2], start: Number(m[3]), end: m[4] ? Number(m[4]) : undefined };
   }

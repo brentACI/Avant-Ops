@@ -52,7 +52,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
   );
   const rules = (
     <p className="muted small">
-      Shopify stock and 90-day sales from the Inventory Sync sheet{syncedAt ? ` (last synced ${syncedAt})` : ""}; open POs
+      Shopify stock and 90-day sales {data.source === "app" ? "from the nightly Shopify sync" : "from the old Inventory Sync sheet"}{syncedAt ? ` (last synced ${syncedAt})` : ""}; open POs
       from this app. ABC: top {Math.round(settings.tierA * 100)}% of sales A, to {Math.round(settings.tierB * 100)}% B,
       rest C. Suggested order once it&apos;s due within {settings.orderWindowDays} days: lead time + {settings.cycle.A}/
       {settings.cycle.B}/{settings.cycle.C} days (A/B/C) + {settings.safetyDays} safety days of sales, minus available,

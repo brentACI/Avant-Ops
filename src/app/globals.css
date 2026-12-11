@@ -150,3 +150,20 @@ a.kpi:hover { border-color: var(--red-2); }
 .grid td.fail { font-weight: 600; }
 .grid.inventory input[type="number"] { width: 70px; }
 .muted-inline { color: var(--muted); font-weight: 400; }
+
+/* Settings: one card per group */
+.settings-toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 16px; }
+.settings-toc a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
+.settings-toc a:hover { border-color: var(--red-2); color: var(--red-2); }
+.settings-group { margin: 0 0 16px; padding: 16px 18px; border-left: 4px solid var(--red); scroll-margin-top: 80px; }
+.settings-group legend { float: left; width: 100%; padding: 0; font-size: 1.05rem; font-weight: 600; color: var(--red-3); }
+.settings-group legend + p { clear: both; margin: 2px 0 12px; }
+.settings-group .fields { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.sticky-save { position: sticky; bottom: 0; background: var(--bg, #fafaf8); padding: 10px 0; border-top: 1px solid var(--line); }
+.job-run { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.job-run p { margin: 0; white-space: normal; max-width: 360px; }
+.head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.home-h { margin-top: 24px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; }
+.card h3 { margin: 0 0 8px; font-size: 14px; color: var(--red-3); }
+.grid.compact th, .grid.compact td { padding: 4px 8px; font-size: 13px; }
