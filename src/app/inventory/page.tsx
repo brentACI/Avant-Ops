@@ -49,12 +49,36 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
   }
   const { rows, settings, syncedAt, inputsBySku } = data;
 
+  // Both warehouses at a glance on every view, so landing on one never hides the other.
+  const due = { us: rows.filter((r) => r.us.suggested > 0), nl: rows.filter((r) => r.nl.suggested > 0) };
+  const risk = { us: rows.filter((r) => atStockoutRisk(r.us, r.leadTimeDays, settings)), nl: rows.filter((r) => atStockoutRisk(r.nl, r.leadTimeDays, settings)) };
+  const anyDue = due.us.length + due.nl.length;
   const tabs = (
-    <nav className="filters" aria-label="View">
-      {views.map((v) => (
-        <Link key={v.key} href={`/inventory?view=${v.key}`} className={v.key === view ? "active" : ""}>{v.label}</Link>
-      ))}
-    </nav>
+    <>
+      <div className="wh-summary">
+        {(["us", "nl"] as const).map((w) => {
+          const bad = due[w].length + risk[w].length > 0;
+          return (
+            <Link key={w} href={`/inventory?view=${w}`} className={`kpi ${bad ? "alert" : "good"}${view === w ? " current" : ""}`}>
+              <span className="kpi-label">{w === "us" ? "US warehouse" : "EU warehouse (NL)"}</span>
+              <strong className="kpi-value">{due[w].length ? `${due[w].length} to order` : "Nothing to order"}</strong>
+              <span className="kpi-note">{risk[w].length ? `${risk[w].length} at stockout risk` : "No stockout risk"} · due within {settings.orderWindowDays} days</span>
+            </Link>
+          );
+        })}
+      </div>
+      <nav className="filters" aria-label="View">
+        {views.map((v) => {
+          const n = v.key === "order" ? anyDue : due[v.key].length;
+          return (
+            <Link key={v.key} href={`/inventory?view=${v.key}`} className={v.key === view ? "active" : ""}>
+              {v.label}
+              {n > 0 && <span className="nav-badge tab-badge" title={`${n} SKUs to order`}>{n}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
   const rules = (
     <p className="muted small">
@@ -132,13 +156,13 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
     };
   };
   const count = (t: string) => rows.filter((r) => r[region].tier === t).length;
-  const toOrder = rows.filter((r) => r[region].suggested > 0);
+  const toOrder = due[region];
 
   return (
     <>
       {tabs}
       <div className="kpis">
-        <Kpi label="SKUs to order now" value={toOrder.length} note={`${toOrder.filter((r) => r[region].tier === "A").length} are A tier`} tone={toOrder.length ? "alert" : undefined} />
+        <Kpi label={`SKUs to order now (due within ${settings.orderWindowDays} days)`} value={toOrder.length} note={`${toOrder.filter((r) => r[region].tier === "A").length} are A tier`} tone={toOrder.length ? "alert" : undefined} />
         <Kpi label="Units to order" value={toOrder.reduce((s, r) => s + r[region].suggested, 0).toLocaleString("en-US")} />
         <Kpi label="Stockout risk" value={rows.filter((r) => atStockoutRisk(r[region], r.leadTimeDays, settings)).length} note={stockoutRule(settings)} />
         <Kpi label="Units on open POs" value={rows.reduce((s, r) => s + r[region].openPo, 0).toLocaleString("en-US")} />

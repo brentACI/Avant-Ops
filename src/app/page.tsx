@@ -144,7 +144,7 @@ async function HomeKpis() {
         {k && purch && <Link href={user.can("po.edit") ? "/inventory?view=order" : "/inventory"} className={`kpi ${k.skusToOrder ? "alert" : "good"}`}>
           <span className="kpi-label">SKUs to order now</span>
           <strong className="kpi-value">{k.skusToOrder}</strong>
-          <span className="kpi-note">{k.aSkusToOrder} A tier</span>
+          <span className="kpi-note">US {k.usToOrder} · EU {k.nlToOrder} · due within {k.orderWindowDays ?? 30} days · {k.aSkusToOrder} A tier</span>
         </Link>}
         {k && purch && <Link href="/inventory" className={`kpi ${k.stockoutRisk.length ? "alert" : "good"}`}>
           <span className="kpi-label">Stockout risk</span>

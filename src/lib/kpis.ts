@@ -13,6 +13,9 @@ export interface Kpis {
   overduePos: string[];
   skusToOrder: number;
   aSkusToOrder: number;
+  usToOrder: number;
+  nlToOrder: number;
+  orderWindowDays?: number;
   stockoutRisk: string[];
   /** How the risk is judged, in words (from Settings). */
   stockoutRule: string;
@@ -27,7 +30,7 @@ export function computeKpis(
   rows: InventoryRow[],
   products: Values[],
   today: string,
-  settings: Pick<InventorySettings, "stockoutRiskDays">,
+  settings: Pick<InventorySettings, "stockoutRiskDays"> & Partial<Pick<InventorySettings, "orderWindowDays">>,
 ): Kpis {
   const open = poLines.filter((l) => OPEN_PO_STATUSES.includes(String(l.status)));
   const totals = open.map(lineTotals);
@@ -49,6 +52,9 @@ export function computeKpis(
     openPoUnits: totals.reduce((s, t) => s + t.orderQty, 0),
     overduePos: [...overdue].sort((a, b) => Number(a) - Number(b)),
     skusToOrder: toOrder.length,
+    usToOrder: rows.filter((r) => r.us.suggested > 0).length,
+    nlToOrder: rows.filter((r) => r.nl.suggested > 0).length,
+    orderWindowDays: settings.orderWindowDays,
     aSkusToOrder: toOrder.filter((r) => (r.us.suggested > 0 && r.us.tier === "A") || (r.nl.suggested > 0 && r.nl.tier === "A")).length,
     stockoutRisk: risk.map((r) => r.sku),
     stockoutRule: stockoutRule(settings),
