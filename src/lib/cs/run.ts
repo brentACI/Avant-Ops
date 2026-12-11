@@ -10,7 +10,7 @@ import { logChanges } from "../changelog";
 import type { CsMail } from "./gmail";
 import type { FileStore } from "../files";
 import { readCsSettings, readTickets, saveTicket } from "./store";
-import { signerFor, signReply } from "./signature";
+import { signerFor, signReply, stripSignature } from "./signature";
 import { adminOrderUrl, cancelOrder, checkOpen, DeskError, editOrder, isAmbiguous, zeroDollarOrder } from "./shopify-ops";
 import { isPlaceholder, type Ticket, type TicketAction } from "./types";
 
@@ -83,7 +83,7 @@ async function log(deps: DeskDeps, email: string, t: Ticket, a: TicketAction, be
 export type RunMode = "send" | "draft";
 
 /** Runs action i of ticket id. Returns the saved ticket. Never throws for Shopify/Gmail failures: they land on the action. */
-export async function runAction(deps: DeskDeps, id: string, i: number, mode: RunMode, email: string, opts: { auto?: boolean } = {}): Promise<Ticket> {
+export async function runAction(deps: DeskDeps, id: string, i: number, mode: RunMode, email: string, opts: { auto?: boolean; noSignature?: boolean } = {}): Promise<Ticket> {
   const t0 = settleStale(await getTicket(deps.db, id));
   const a = t0.actions?.[i];
   if (!a) throw new Error("That action isn't on the ticket any more. Reload the desk.");
@@ -101,7 +101,8 @@ export async function runAction(deps: DeskDeps, id: string, i: number, mode: Run
       const d = t.draft ?? {};
       // Signed by whoever sends it (Users tab name and title), not by whoever the draft was written for.
       const { signature } = await readCsSettings(deps.db);
-      const body = signReply(d.body ?? "", signature, await signerFor(deps.db, email));
+      // "Send without my signature" is for this one send only; nothing is saved.
+      const body = opts.noSignature ? stripSignature(d.body ?? "").trim() : signReply(d.body ?? "", signature, await signerFor(deps.db, email));
       const files = d.attachments ?? [];
       const store = files.length ? deps.files?.() : null;
       if (files.length && !store) throw new DeskError("This reply has attachments but file storage isn't set up (docs/SETUP.md §11).");
@@ -219,7 +220,7 @@ export async function unskipAction(deps: DeskDeps, id: string, i: number, email:
  * Approve all: runs each open action in order and stops at a reply with placeholders, a step whose
  * outcome is unclear, a cancellation (it gets its own button) or the first failure.
  */
-export async function approveAll(deps: DeskDeps, id: string, email: string): Promise<{ ticket: Ticket; message: string; warn: boolean }> {
+export async function approveAll(deps: DeskDeps, id: string, email: string, opts: { noSignature?: boolean } = {}): Promise<{ ticket: Ticket; message: string; warn: boolean }> {
   let t = settleStale(await getTicket(deps.db, id));
   for (let i = 0; i < (t.actions ?? []).length; i++) {
     const a = t.actions![i];
@@ -228,7 +229,7 @@ export async function approveAll(deps: DeskDeps, id: string, email: string): Pro
       return { ticket: t, message: "Stopped: fill in the bracketed parts of the reply, then approve again.", warn: true };
     if (a.state === "unknown") return { ticket: t, message: `Stopped at "${a.label}": check it went through before going on.`, warn: true };
     if (a.type === "shopify_cancel") return { ticket: t, message: "Stopped at the cancellation: it can't be undone, so approve it with its own button.", warn: true };
-    t = await runAction(deps, id, i, "send", email);
+    t = await runAction(deps, id, i, "send", email, { noSignature: opts.noSignature });
     if (t.actions?.[i]?.state !== "done") return { ticket: t, message: `Stopped at "${a.label}". See the message above.`, warn: true };
   }
   return { ticket: t, message: "All done.", warn: false };

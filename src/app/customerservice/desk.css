@@ -148,3 +148,8 @@
 .attach-add select { max-width: 260px; }
 .pitch-note { margin: 0 0 10px; font-size: 13px; color: #6b6b70; }
 .pitch-note a { color: inherit; text-decoration: underline; }
+
+.csdesk .linkish { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; opacity: 0.8; }
+.csdesk .fulltext-msg { border-top: 1px solid var(--line, #e4e1dc); margin-top: 10px; padding-top: 8px; }
+.csdesk .fulltext-msg pre { white-space: pre-wrap; font: inherit; font-size: 14px; margin: 4px 0 0; max-height: 420px; overflow: auto; }
+.csdesk .nosig { display: flex; align-items: center; gap: 6px; margin-top: 8px; cursor: pointer; }

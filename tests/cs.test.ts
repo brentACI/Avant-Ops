@@ -97,6 +97,14 @@ describe("running actions", () => {
     expect(log.at(-1)!.values).toMatchObject({ table: csTickets.name, recordId: "demo-maya", field: "Send reply", oldValue: "pending" });
   });
 
+  it("can send one reply without the signature (not saved)", async () => {
+    const { db, mail, deps } = await desk();
+    await db.appendRows(users, [{ email: ME, name: "Mantas", title: "Operations", roles: "Customer service", active: "Yes" }]);
+    await runAction(deps, "demo-maya", 0, "send", ME, { noSignature: true });
+    expect(mail.sent[0].body).not.toMatch(/^----$/m);
+    expect(mail.sent[0].body).not.toContain("Mantas");
+  });
+
   it("sends the draft's attachments with the reply", async () => {
     const { db, mail, deps } = await desk();
     const files = new MemoryFiles();
