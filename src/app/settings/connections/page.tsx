@@ -69,6 +69,15 @@ async function Connections({ searchParams }: { searchParams: PageProps<"/setting
         <span className="muted small">Run the hourly check now (it emails only about a new failure):</span> <RunJobButton job="connection-check" emails={false} />
       </div>
 
+      <h2 id="database">Database (Cloud SQL)</h2>
+      <div className="key-card">
+        <p>
+          <strong>Copy now:</strong> runs any new migrations and refreshes the Google Sheet copy of every table from the database.
+          The morning run does this every day; use it after an update that adds a migration.
+        </p>
+        <RunJobButton job="db-mirror" emails={false} />
+      </div>
+
       <h2 id="quickbooks">QuickBooks Online</h2>
       {qbOk && <p className="ok-text" role="status">QuickBooks is connected.</p>}
       {qbError && <p className="error-text" role="status">{qbError}</p>}

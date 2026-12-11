@@ -10,6 +10,14 @@ import type { Mailer } from "./mail";
 
 export type CheckState = "ok" | "warn" | "fail" | "off";
 
+export interface DatabaseStatus {
+  version: string;
+  migrationsApplied: number;
+  migrationsTotal: number;
+  tablesOnDb: number;
+  tablesTotal: number;
+}
+
 export interface CheckResult {
   id: string;
   name: string;
@@ -46,8 +54,8 @@ export interface CheckDeps {
   canStoreSecrets: () => Promise<boolean>;
   mailFrom: string | undefined;
   deskMailbox: string | undefined;
-  /** Cloud SQL: null when it's turned off (demo, CLOUD_SQL_DISABLED); else a ping that returns the table count. */
-  database?: (() => Promise<number>) | null;
+  /** Cloud SQL: null when it's turned off (demo, CLOUD_SQL_DISABLED); else a ping (a table count, or the full status). */
+  database?: (() => Promise<number | DatabaseStatus>) | null;
   /** ShipHero: whether a token is saved, and a read-only ping (renews the access token if needed). */
   shiphero?: { configured: () => Promise<boolean>; ping: () => Promise<{ account: string; renewed: boolean; expiresAt: number | null }> };
   /** QuickBooks Online: setup state and a read-only ping returning the company name. */
@@ -155,8 +163,13 @@ export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
     out.push(
       await check("database", "Database (Cloud SQL)", async () => {
         if (!ping) return { state: "off", detail: "Turned off here (demo or CLOUD_SQL_DISABLED)." };
-        const n = await ping();
-        return { state: "ok", detail: `Connected to avant_hq with ${n} tables. The Sheet is still the live database; this is the nightly copy.` };
+        const r = await ping();
+        if (typeof r === "number") return { state: "ok", detail: `Connected to avant_hq with ${r} tables.` };
+        const pending = r.migrationsTotal - r.migrationsApplied;
+        const detail = `Connected (PostgreSQL ${r.version}). ${r.tablesOnDb} of ${r.tablesTotal} tables live in the database; the Google Sheet keeps a read-only copy, refreshed every morning.`;
+        if (pending > 0) return { state: "warn", detail: `${detail} ${pending} new migration${pending === 1 ? "" : "s"} to run.`, fix: "Click Run now under Database below (it runs new migrations)." };
+        if (r.tablesOnDb < r.tablesTotal) return { state: "warn", detail, fix: "Some tables still live in the Sheet: open /admin/database and use Copy and move all." };
+        return { state: "ok", detail };
       }),
     );
   }

@@ -46,7 +46,6 @@ const SUBS: Record<string, Sub[]> = {
     { href: "/settings", label: "General", perm: "settings.edit" },
     { href: "/settings/connections", label: "Connections", perm: "settings.edit" },
     { href: "/admin/jobs", label: "Scheduled jobs", perm: "jobs.view" },
-    { href: "/admin/database", label: "Database", perm: "settings.edit" },
     { href: "/feedback", label: "Feedback", perm: "users" },
     { href: "/admin/import", label: "Import data", perm: "import" },
   ],
