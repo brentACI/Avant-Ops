@@ -13,7 +13,7 @@ import { pendingWeeks } from "@/lib/marketing";
 import { reportTimeZone } from "@/lib/reports";
 import { NavMenu, type NavEntry } from "@/components/NavMenu";
 
-type Badge = "tickets" | "toOrder" | "marketingDue" | "followUps";
+type Badge = "tickets" | "toOrder" | "overduePos" | "marketingDue" | "followUps";
 
 // Vendors lives under Products as a tab. Someone who can see vendors but not products still gets the menu item, pointing at Vendors.
 type Sub = { href: string; label: string; perm: Permission };
@@ -48,7 +48,7 @@ const SUBS: Record<string, Sub[]> = {
 
 const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge; orPerm?: Permission; orHref?: string }[] = [
   { href: "/customerservice", label: "Customer service", perm: "cs.view", badge: "tickets" },
-  { href: "/po", label: "POs", perm: "po.view" },
+  { href: "/po", label: "POs", perm: "po.view", badge: "overduePos" },
   { href: "/inventory", label: "Inventory", perm: "inventory.view", badge: "toOrder" },
   { href: "/products", label: "Products", perm: "products.view", orPerm: "vendors.view", orHref: "/vendors" },
   { href: "/wholesale", label: "Wholesale", perm: "outreach.view", badge: "followUps" },
@@ -59,19 +59,20 @@ const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge; orP
   { href: "/admin/users", label: "Users", perm: "users" },
 ];
 
-const BADGE_TITLE = { tickets: "open customer service tickets", toOrder: "SKUs to order now", marketingDue: "marketing week(s) to submit", followUps: "shop follow-ups due" } as const;
+const BADGE_TITLE = { tickets: "open customer service tickets", toOrder: "SKUs to order now", overduePos: "overdue POs (past their expected date)", marketingDue: "marketing week(s) to submit", followUps: "shop follow-ups due" } as const;
 
 /** Open desk tickets, and SKUs the Inventory page says to order now. A count that can't be read is left off. */
 async function counts(can: (p: Permission) => boolean): Promise<Partial<Record<Badge, number>>> {
   const db = getDb();
-  const [tickets, toOrder, marketingDue, followUps] = await Promise.all([
+  const [tickets, po, marketingDue, followUps] = await Promise.all([
     can("cs.view") ? readTickets(db).then((ts) => openTickets(ts).length).catch(() => undefined) : undefined,
-    // Ordering is purchasing work, so the count goes to people who can see POs too.
-    can("inventory.view") && can("po.view")
+    // Overdue POs need action from anyone who sees POs; SKUs to order go to people who see Inventory too.
+    can("po.view")
       ? (async () => {
           await io(); // today's date
           const d = await loadInventory(db);
-          return computeKpis(d.poLines.map((r) => r.values), d.rows, d.products.map((r) => r.values), todayIso(), d.settings).skusToOrder;
+          const k = computeKpis(d.poLines.map((r) => r.values), d.rows, d.products.map((r) => r.values), todayIso(), d.settings);
+          return { toOrder: can("inventory.view") ? k.skusToOrder : undefined, overduePos: k.overduePos.length };
         })().catch(() => undefined)
       : undefined,
     // Weeks Marketing still has to submit (last week from Monday on), for people who enter them.
@@ -91,10 +92,10 @@ async function counts(can: (p: Permission) => boolean): Promise<Partial<Record<B
         })().catch(() => undefined)
       : undefined,
   ]);
-  return { tickets, toOrder, marketingDue, followUps };
+  return { tickets, toOrder: po?.toOrder, overduePos: po?.overduePos, marketingDue, followUps };
 }
 
-/** Main menu (a sidebar on computers, a Menu button on phones): only the areas this person's roles can open, with counts on Customer service and Inventory. */
+/** Main menu (a sidebar on computers, a Menu button on phones): only the areas this person's roles can open, with counts (open tickets, overdue POs, SKUs to order, weeks and follow-ups due). */
 export async function Nav() {
   const user = await getAppUser().catch(() => null);
   if (!user) return <nav />;

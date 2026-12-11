@@ -68,9 +68,28 @@ export const KEYS = {
     hint: "Same page as the Client ID → Client Secret.",
     pattern: /^[A-Za-z0-9]{20,}$/,
   },
+  // Saved by "Connect QuickBooks" (the Intuit sign-in), not pasted, so not shown as a box.
+  quickbooksRefresh: {
+    secret: "quickbooks-refresh-token",
+    env: "QUICKBOOKS_REFRESH_TOKEN",
+    label: "QuickBooks refresh token",
+    hint: "Saved by Connect QuickBooks.",
+    pattern: /^\S{20,}$/,
+    hidden: true,
+  },
+  quickbooksRealm: {
+    secret: "quickbooks-realm-id",
+    env: "QUICKBOOKS_REALM_ID",
+    label: "QuickBooks company id",
+    hint: "Saved by Connect QuickBooks.",
+    pattern: /^\d+$/,
+    hidden: true,
+  },
 } as const;
 export type KeyId = keyof typeof KEYS;
 export const isKeyId = (s: string): s is KeyId => s in KEYS;
+/** Keys an admin pastes on Settings → Connections (the rest are saved by a sign-in flow). */
+export const PASTED_KEYS = (Object.keys(KEYS) as KeyId[]).filter((k) => !("hidden" in KEYS[k]));
 
 const CACHE_MS = 5 * 60_000;
 const cache = new Map<KeyId, { at: number; value: string | null }>();
