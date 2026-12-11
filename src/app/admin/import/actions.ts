@@ -10,6 +10,7 @@ import { DB_TABLES } from "@/schema/db";
 import { addTickets, parseTicketImport } from "@/lib/cs/store";
 import { addIssues, parseTrello } from "@/lib/issues";
 import { addNotes } from "@/lib/note-import";
+import { addImportedNotes, parseProductNotes } from "@/lib/product-notes";
 
 export interface ImportResult {
   ok: boolean;
@@ -95,6 +96,21 @@ export async function importNotes(_prev: ImportResult | null, form: FormData): P
     const { added, skipped } = await addNotes(getDb(), user.email, await file.text());
     refresh();
     return { ok: true, message: `Added ${added} note${added === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
+  } catch (e) {
+    return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/** Adds product developer notes from a .json list ({ sku, topic, at, by, text }). Notes already there are skipped. */
+export async function importProductNotes(_prev: ImportResult | null, form: FormData): Promise<ImportResult> {
+  const user = await getCurrentUser("import");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose a .json file first." };
+  try {
+    const { added, skipped } = await addImportedNotes(getDb(), parseProductNotes(await file.text()));
+    refresh();
+    return { ok: true, message: `Added ${added} developer note${added === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
   } catch (e) {
     return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
   }
