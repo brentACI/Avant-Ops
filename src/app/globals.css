@@ -731,3 +731,4 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .undo-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 100; max-width: min(560px, 92vw); padding: 10px 16px; border-radius: 8px; background: var(--charcoal); color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); }
 .undo-toast.fail { background: #8a1c1c; }
 @media print { .undo-toast { display: none; } }
+.home-sub { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 0; font-weight: 600; }

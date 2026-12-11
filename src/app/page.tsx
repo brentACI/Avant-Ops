@@ -16,9 +16,13 @@ import { fmtMoney } from "@/lib/po";
 import { todayIso } from "@/lib/forms";
 import { SheetError } from "@/components/SheetError";
 import { readTickets } from "@/lib/cs/store";
-import { openTickets } from "@/lib/cs/triage";
 import { canonicalRole, notes } from "@/schema/db";
 import { periodOf, progress } from "@/lib/checklist";
+import { shops } from "@/schema/db";
+import { loadMarketing } from "@/lib/marketing-data";
+import { isOverdue, mdWeeklyCost } from "@/lib/marketing";
+import { reportTimeZone as tzOf } from "@/lib/reports";
+import { deskTiles, marketingTiles, wholesaleTiles, type Tile } from "@/lib/role-kpis";
 
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
 
@@ -63,10 +67,11 @@ async function HomeFor() {
           <DueChecklists />
         </Suspense>
       )}
-      {KPI_PERMS.some((perm) => user.can(perm)) && (
+      {[...KPI_PERMS, ...ROLE_PERMS].some((perm) => user.can(perm)) && (
         <>
           <h2 className="home-h">At a glance</h2>
           <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
+            <RoleTiles />
             <HomeKpis />
           </Suspense>
         </>
@@ -109,13 +114,56 @@ async function DueChecklists() {
   );
 }
 
+/** Desk, Marketing and Wholesale tiles: each group needs that tab's View access. */
+const ROLE_PERMS: Permission[] = ["cs.view", "marketing.view", "outreach.view"];
+
+function TileGrid({ title, tiles }: { title: string; tiles: Tile[] }) {
+  return (
+    <>
+    <h3 className="home-sub">{title}</h3>
+    <div className="kpis">
+      {tiles.map((t) => (
+        <Link key={t.label} href={t.href} className={`kpi${t.tone ? ` ${t.tone}` : ""}`}>
+          <span className="kpi-label">{t.label}</span>
+          <strong className="kpi-value">{t.value}</strong>
+          <span className="kpi-note">{t.note}</span>
+        </Link>
+      ))}
+    </div>
+    </>
+  );
+}
+
+async function RoleTiles() {
+  const user = await getAppUser();
+  if (!user) return null;
+  await io(); // today's date and the time
+  const db = getDb();
+  const now = new Date();
+  const today = todayIso();
+  const tz = tzOf();
+  const groups: { title: string; tiles: Tile[] }[] = [];
+  try {
+    const [tickets, mk, shopRows] = await Promise.all([
+      user.can("cs.view") ? readTickets(db) : null,
+      user.can("marketing.view") ? loadMarketing(db) : null,
+      user.can("outreach.view") ? db.readTableIfExists(shops) : null,
+    ]);
+    if (tickets) groups.push({ title: "Customer service", tiles: deskTiles(tickets, now) });
+    if (mk) groups.push({ title: "Marketing", tiles: marketingTiles(mk.rows.map((r) => r.values), mdWeeklyCost(mk.settings), today, (w) => isOverdue(w, now, tz)) });
+    if (shopRows) groups.push({ title: "Wholesale", tiles: wholesaleTiles(shopRows.map((r) => r.values), today) });
+  } catch (e) {
+    return <SheetError error={e} />;
+  }
+  return <>{groups.map((g) => <TileGrid key={g.title} title={g.title} tiles={g.tiles} />)}</>;
+}
+
 /** Each tile needs the access that would show the same numbers elsewhere in the app. */
-const KPI_PERMS: Permission[] = ["cs.view", "po.view", "products.view"];
+const KPI_PERMS: Permission[] = ["po.view", "products.view"];
 
 async function HomeKpis() {
   const user = await getAppUser();
   if (!user || !KPI_PERMS.some((perm) => user.can(perm))) return null;
-  const cs = user.can("cs.view");
   const po = user.can("po.view");
   // Ordering and stock tiles are purchasing work: they need Inventory and POs.
   const purch = po && user.can("inventory.view");
@@ -124,26 +172,21 @@ async function HomeKpis() {
   const inv = user.can("inventory.view");
   await io(); // reads today's date below
   const db = getDb();
-  let k, syncedAt, tickets;
+  let k, syncedAt;
   try {
-    const [data, ts] = await Promise.all([po || prod ? loadInventory(db) : null, cs ? readTickets(db) : null]);
+    const data = await loadInventory(db);
     if (data) {
       syncedAt = data.syncedAt;
       k = computeKpis(data.poLines.map((r) => r.values), data.rows, data.products.map((r) => r.values), todayIso(), data.settings);
     }
-    tickets = ts ? openTickets(ts) : null;
   } catch (e) {
     return <SheetError error={e} />;
   }
   const list = (xs: string[], max = 6) => (xs.length > max ? `${xs.slice(0, max).join(", ")} +${xs.length - max}` : xs.join(", "));
   return (
     <>
+      <h3 className="home-sub">Purchasing &amp; product</h3>
       <div className="kpis">
-        {tickets && <Link href="/customerservice" className={`kpi ${tickets.length ? "alert" : "good"}`}>
-          <span className="kpi-label">Open customer service tickets</span>
-          <strong className="kpi-value">{tickets.length}</strong>
-          <span className="kpi-note">{tickets.length ? `${tickets.filter((t) => t.priority === "high").length} high priority` : "Inbox zero"}</span>
-        </Link>}
         {k && purch && <Link href={user.can("po.edit") ? "/inventory?view=order" : "/inventory"} className={`kpi ${k.skusToOrder ? "alert" : "good"}`}>
           <span className="kpi-label">SKUs to order now</span>
           <strong className="kpi-value">{k.skusToOrder}</strong>
