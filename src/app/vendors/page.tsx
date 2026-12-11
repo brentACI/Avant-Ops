@@ -56,7 +56,7 @@ async function VendorList({ searchParams }: { searchParams: PageProps<"/vendors"
         <tbody>
           {ordered.map((r) => (
             <tr key={r.rowNumber}>
-              <td><Link className="po-link" href={`/vendors/${encodeURIComponent(String(r.values.name))}`}>{r.values.name}</Link></td>
+              <td className="wrap"><Link className="po-link" href={`/vendors/${encodeURIComponent(String(r.values.name))}`}>{r.values.name}</Link></td>
               <td className="wrap small">{r.values.capabilities}</td>
               <td><ExternalLink url={r.values.website} /></td>
               <td>{r.values.contactName}</td>

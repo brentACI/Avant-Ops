@@ -1,9 +1,9 @@
 "use server";
-
 /**
  * Server actions behind the Customer Service Desk screen. Each one checks the person's role,
  * works on the ticket as it is in the sheet now, and returns the saved ticket for the screen.
  */
+import { refresh } from "next/cache";
 import { csTickets } from "@/schema/db";
 import { getCurrentUser } from "@/lib/user";
 import { connections, deskDeps, getAsk, getFiles, getShopify } from "@/lib/services";
@@ -72,6 +72,7 @@ export async function syncDesk(): Promise<{ ok: boolean; message: string }> {
   const { runJob } = await import("@/lib/jobs");
   const { jobDeps } = await import("@/lib/services");
   const { ok, summary } = await runJob("cs-triage", jobDeps(false), `desk (${user.email})`);
+  refresh(); // new tickets change the menu count
   return { ok, message: summary };
 }
 
@@ -100,7 +101,11 @@ async function wrap(fn: (email: string) => Promise<DeskResult>): Promise<DeskRes
 }
 
 export async function runDeskAction(id: string, i: number, mode: RunMode): Promise<DeskResult> {
-  return wrap(async (email) => ({ ticket: await runAction(deskDeps(), id, i, mode, email) }));
+  return wrap(async (email) => {
+    const ticket = await runAction(deskDeps(), id, i, mode, email);
+    refresh(); // a ticket can close when its last action runs
+    return { ticket };
+  });
 }
 
 export async function skipDeskAction(id: string, i: number): Promise<DeskResult> {
@@ -118,6 +123,7 @@ export async function undoDeskEdit(id: string, i: number): Promise<DeskResult> {
 export async function approveAllDesk(id: string): Promise<DeskResult> {
   return wrap(async (email) => {
     const r = await approveAll(deskDeps(), id, email);
+    refresh(); // the ticket may have closed
     return { ticket: r.ticket, message: r.message, warn: r.warn };
   });
 }
@@ -151,6 +157,7 @@ export async function setDeskStatus(id: string, status: "open" | "done"): Promis
     // Done also archives the Gmail thread and marks it read.
     const saved = status === "done" ? await closeTicket(deps, id, email) : await saveTicket(db, id, { status }, email);
     await logChanges(db, email, csTickets, id, { status: t.status }, { status }).catch(() => undefined);
+    refresh(); // the open-ticket count on the top menu
     return { ticket: saved };
   });
 }
