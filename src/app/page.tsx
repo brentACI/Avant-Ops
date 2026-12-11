@@ -62,9 +62,9 @@ async function HomeFor() {
           <DailyReportView />
         </Suspense>
       )}
-      {user.can("inventory.view") && (
+      {KPI_PERMS.some((perm) => user.can(perm)) && (
         <>
-          <h2 className="home-h">Inventory &amp; POs</h2>
+          <h2 className="home-h">{user.can("po.view") ? "Inventory & POs" : "Inventory"}</h2>
           <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
             <HomeKpis />
           </Suspense>
@@ -84,9 +84,16 @@ async function HomeFor() {
   );
 }
 
+/** Each tile needs the access that would show the same numbers elsewhere in the app. */
+const KPI_PERMS: Permission[] = ["inventory.view", "po.view", "products.view"];
+
 async function HomeKpis() {
-  const user = await getCurrentUser("inventory.view");
-  if (!user) return null;
+  const user = await getAppUser();
+  if (!user || !KPI_PERMS.some((perm) => user.can(perm))) return null;
+  const inv = user.can("inventory.view");
+  const po = user.can("po.view");
+  // Inventory value is at COGS, so it shows only to people who can already see product costs.
+  const prod = user.can("products.view");
   await io(); // reads today's date below
   let k, syncedAt;
   try {
@@ -100,41 +107,41 @@ async function HomeKpis() {
   return (
     <>
       <div className="kpis">
-        <Link href="/inventory?view=order" className={`kpi ${k.skusToOrder ? "alert" : "good"}`}>
+        {inv && <Link href={po && user.can("po.edit") ? "/inventory?view=order" : "/inventory"} className={`kpi ${k.skusToOrder ? "alert" : "good"}`}>
           <span className="kpi-label">SKUs to order now</span>
           <strong className="kpi-value">{k.skusToOrder}</strong>
           <span className="kpi-note">{k.aSkusToOrder} A tier</span>
-        </Link>
-        <Link href="/inventory" className={`kpi ${k.stockoutRisk.length ? "alert" : "good"}`}>
+        </Link>}
+        {inv && <Link href="/inventory" className={`kpi ${k.stockoutRisk.length ? "alert" : "good"}`}>
           <span className="kpi-label">Stockout risk</span>
           <strong className="kpi-value">{k.stockoutRisk.length}</strong>
           <span className="kpi-note">{k.stockoutRisk.length ? list(k.stockoutRisk) : `None: no SKU ${k.stockoutRule}`}</span>
-        </Link>
-        <Link href="/po" className="kpi">
+        </Link>}
+        {po && <Link href="/po" className="kpi">
           <span className="kpi-label">Open POs</span>
           <strong className="kpi-value">{k.openPos}</strong>
           <span className="kpi-note">{fmtMoney(k.openPoValue)} landed · {k.openPoUnits.toLocaleString("en-US")} units</span>
-        </Link>
-        <Link href="/po?status=Ordered" className={`kpi ${k.overduePos.length ? "alert" : "good"}`}>
+        </Link>}
+        {po && <Link href="/po?status=Ordered" className={`kpi ${k.overduePos.length ? "alert" : "good"}`}>
           <span className="kpi-label">Overdue POs</span>
           <strong className="kpi-value">{k.overduePos.length}</strong>
           <span className="kpi-note">{k.overduePos.length ? `Ordered, past expected arrival: ${list(k.overduePos)}` : "None past expected arrival"}</span>
-        </Link>
-        <Link href="/inventory" className="kpi">
+        </Link>}
+        {inv && prod && <Link href="/inventory" className="kpi">
           <span className="kpi-label">Inventory on hand (at COGS)</span>
           <strong className="kpi-value">{fmtMoney(k.inventoryValue)}</strong>
           <span className="kpi-note">{k.inventoryUnits.toLocaleString("en-US")} units in US + EU</span>
-        </Link>
-        <Link href="/inventory" className="kpi">
+        </Link>}
+        {inv && <Link href="/inventory" className="kpi">
           <span className="kpi-label">Units sold, last 90 days</span>
           <strong className="kpi-value">{k.sales90.toLocaleString("en-US")}</strong>
           <span className="kpi-note">{syncedAt ? `Shopify sync ${String(syncedAt).replace("T", " ").slice(0, 16)}${String(syncedAt).includes("T") ? " UTC" : ""}` : "US + EU"}</span>
-        </Link>
-        <Link href="/products" className={`kpi ${k.productGaps ? "alert" : "good"}`}>
+        </Link>}
+        {prod && <Link href="/products" className={`kpi ${k.productGaps ? "alert" : "good"}`}>
           <span className="kpi-label">Active products missing data</span>
           <strong className="kpi-value">{k.productGaps}</strong>
           <span className="kpi-note">No cost, barcode, vendor or case qty</span>
-        </Link>
+        </Link>}
       </div>
     </>
   );
@@ -258,6 +265,8 @@ async function DailyReportView() {
 }
 
 /** A SKU that opens its product page. */
-function SkuLink({ sku }: { sku: string }) {
+async function SkuLink({ sku }: { sku: string }) {
+  const user = await getAppUser();
+  if (!user?.can("products.view")) return <>{sku}</>;
   return <Link className="po-link" href={`/products/${encodeURIComponent(sku)}`}>{sku}</Link>;
 }

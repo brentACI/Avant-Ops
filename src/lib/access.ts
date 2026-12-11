@@ -32,7 +32,7 @@ export type Permission = "home" | "users" | "import" | "settings.edit" | `${Area
 export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>> = {
   Purchasing: { cs: "Edit", sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View" },
   "Product developer": { cs: "Edit", sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "None" },
-  "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None" },
+  "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "None", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None" },
 };
 
 export type AccessMatrix = Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>>;
