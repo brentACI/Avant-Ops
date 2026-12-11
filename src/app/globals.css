@@ -662,3 +662,9 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 
 .brand-card { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; max-width: 420px; }
 .brand-card:hover { border-color: var(--red-2); }
+
+/* Team Notes archive */
+.archive-note { margin-top: 12px; }
+.archived-banner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border: 1px solid var(--border, #ddd); background: #f6f6f6; border-radius: 8px; padding: 10px 14px; margin: 8px 0 12px; max-width: 760px; }
+.archived-notes .cards li { opacity: 0.75; }
+.show-archived { margin-top: 24px; }
