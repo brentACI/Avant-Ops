@@ -5,7 +5,7 @@
  *
  * Daily (yesterday and the 7 days ending yesterday, store time zone):
  * - Orders with a $0 total are skipped.
- * - Wholesale = the customer has the wholesale tag; everything else is retail.
+ * - Wholesale = the customer has any of the wholesale tags; everything else is retail.
  * - Top 5 best sellers: retail only, last 7 days, ranked by line sales after discounts.
  * - Unfulfilled: paid, open, unfulfilled orders created more than 2 business days ago.
  * - Low cover: SKUs with 90-day fulfilled sales and fewer than 90 days of stock

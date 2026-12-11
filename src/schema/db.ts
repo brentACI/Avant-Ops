@@ -189,7 +189,7 @@ export const SETTING_DEFS = [
   { key: "report.lowCoverDays", group: "reports", label: "Daily report: list SKUs with fewer than this many days of stock", default: "90" },
   { key: "shopify.usLocation", group: "shopify", label: "US warehouse location name in Shopify", default: "OTW Warehouse" },
   { key: "shopify.nlLocation", group: "shopify", label: "EU warehouse location name in Shopify", default: "NL Warehouse" },
-  { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tag that marks wholesale (B2B) orders", default: "wholesale" },
+  { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tags that mark wholesale (B2B) orders (comma-separated; a customer with any of them counts)", default: "wholesale" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
 

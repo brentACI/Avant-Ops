@@ -291,14 +291,22 @@ export async function fetchOrders(client: ShopifyClient, fromDate: string, toDat
   );
 }
 
-/** IDs of customers with the wholesale tag (their orders count as wholesale, not retail). */
-export async function fetchCustomerIdsWithTag(client: ShopifyClient, tag: string): Promise<Set<string>> {
+/** "wholesale, wholesale-DDP" → Shopify search `tag:'wholesale' OR tag:'wholesale-DDP'` (any one of the tags). */
+export function customerTagQuery(tags: string): string | null {
+  const list = tags.split(/[,;\n]/).map((t) => t.trim().replace(/'/g, "")).filter(Boolean);
+  return list.length ? list.map((t) => `tag:'${t}'`).join(" OR ") : null;
+}
+
+/** IDs of customers with any of the wholesale tags (comma-separated); their orders count as wholesale, not retail. */
+export async function fetchCustomerIdsWithTag(client: ShopifyClient, tags: string): Promise<Set<string>> {
+  const query = customerTagQuery(tags);
+  if (!query) return new Set();
   const nodes = await paginate<{ id: string }, { customers: Page<never> }>(
     client,
     `query($cursor: String, $query: String!) {
       customers(first: 100, after: $cursor, query: $query) { pageInfo { hasNextPage endCursor } nodes { id } }
     }`,
-    { query: `tag:'${tag.replace(/'/g, "")}'` },
+    { query },
     (d) => d.customers,
   );
   return new Set(nodes.map((n) => n.id));
