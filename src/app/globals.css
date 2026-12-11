@@ -286,4 +286,3 @@ fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .jobs-card .muted { font-size: 14px; }
 .sel-count:empty { display: none; }
 .sel-count { color: var(--red, #c3091f); }
-.grid td.cell-fill { background: #e3f3e6; }

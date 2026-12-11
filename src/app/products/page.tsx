@@ -19,7 +19,6 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
       <div className="page-head">
         <h1>Products</h1>
         <span className="head-actions">
-          <Link href="/products/otw-import" className="button secondary">Fill from OTW files</Link>
           <Link href="/products/shopify-costs" className="button secondary">COGS vs Shopify</Link>
           <Link href="/products/new" className="button">New product</Link>
         </span>
