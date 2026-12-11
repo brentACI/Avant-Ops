@@ -565,11 +565,29 @@ export function getDb(): SheetsDb {
   return db;
 }
 
+let migrated: Promise<unknown> | null = null;
+/**
+ * The pool, after any new schema migrations have run (once per server start). A deploy that adds a
+ * column then works at once, without waiting for the morning database copy. A failed run is retried
+ * on the next use.
+ */
+async function readyPool() {
+  const pool = await getPool();
+  migrated ??= import("./pg-mirror")
+    .then(({ migrate }) => migrate(pool))
+    .catch((e) => {
+      migrated = null;
+      console.error("Schema migrations failed:", e);
+    });
+  await migrated;
+  return pool;
+}
+
 /** The table sources (which tables live in Postgres), shared so a switch takes effect at once. */
 export const tableSources = new TableSources(async () => {
   // Kept in Postgres (pg-routing.ts). The old Sheet setting is read once, the first time.
   const [{ readRouting }, { readSettings }] = await Promise.all([import("./pg-routing"), import("./records")]);
-  const names = await readRouting(await getPool(), async () => (await readSettings(getSheetsOnlyDb())).values["db.tables"] ?? "");
+  const names = await readRouting(await readyPool(), async () => (await readSettings(getSheetsOnlyDb())).values["db.tables"] ?? "");
   return tabsOf(names);
 });
 
@@ -582,7 +600,7 @@ export function createDb(opts: { cacheMs?: number } = {}): SheetsDb {
   const sheets = new GoogleSheetsTransport();
   if (!pgAvailable()) return new SheetsDb(sheets, opts);
   // getSheetsOnlyDb must not use this routed one.
-  return new SheetsDb(new RoutedTransport(sheets, new PgTransport(getPool), tableSources, () => spreadsheetId("db")), opts);
+  return new SheetsDb(new RoutedTransport(sheets, new PgTransport(readyPool), tableSources, () => spreadsheetId("db")), opts);
 }
 
 let sheetsOnly: SheetsDb | undefined;
