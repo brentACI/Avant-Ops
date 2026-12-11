@@ -1,5 +1,6 @@
 "use server";
 
+import { canSeeNote } from "@/lib/note-access";
 import { refresh } from "next/cache";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -28,7 +29,7 @@ export async function tickChecklistItem(form: FormData): Promise<void> {
   const text = String(form.get("text") ?? "");
   const done = form.get("done") === "1";
   const db = getDb();
-  const record = (await db.readTable(notes)).find((r) => r.values.id === id);
+  const record = (await db.readTable(notes)).find((r) => r.values.id === id && canSeeNote(user, r.values));
   if (!record || !Number.isInteger(line)) return;
   const body = String(record.values.body ?? "");
   const next = setItem(body, line, text, done, user.email, todayIso());
@@ -49,7 +50,7 @@ export async function deleteNote(_prev: TickResult | null, form: FormData): Prom
   const id = String(form.get("id") ?? "");
   const db = getDb();
   try {
-    const note = (await db.readTable(notes)).find((r) => r.values.id === id);
+    const note = (await db.readTable(notes)).find((r) => r.values.id === id && canSeeNote(user, r.values));
     if (!note) return { ok: false, message: "That note is already gone." };
     const before = await db.deleteRecord(notes, note);
     const gone = Object.fromEntries(Object.keys(before).filter((k) => before[k] !== null && before[k] !== "").map((k) => [k, null]));
@@ -71,7 +72,7 @@ export async function setNoteArchived(form: FormData): Promise<void> {
   const id = String(form.get("id") ?? "");
   const archive = form.get("archive") === "yes";
   const db = getDb();
-  const record = (await db.readTable(notes)).find((r) => r.values.id === id);
+  const record = (await db.readTable(notes)).find((r) => r.values.id === id && canSeeNote(user, r.values));
   if (!record) return;
   const was = record.values.archivedAt ?? null;
   const next = archive ? todayIso() : null;

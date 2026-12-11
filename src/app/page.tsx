@@ -1,3 +1,4 @@
+import { canSeeNote } from "@/lib/note-access";
 import { io } from "next/cache";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -86,10 +87,9 @@ async function DueChecklists() {
   } catch {
     return null; // Home must not fail over a checklist
   }
-  const roles = user.roles as readonly string[];
   const due = rows
     .filter((r) => r.values.repeats === "Monthly")
-    .filter((r) => roles.includes("Admin") || !r.values.assignedRole || roles.includes(canonicalRole(r.values.assignedRole) ?? String(r.values.assignedRole)))
+    .filter((r) => canSeeNote(user, r.values))
     .map((r) => ({ r, p: progress(String(r.values.body ?? ""), periodOf("Monthly", today)) }))
     .filter(({ p }) => p.total > 0 && p.done < p.total);
   if (!due.length) return null;

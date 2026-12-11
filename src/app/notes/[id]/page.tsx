@@ -1,3 +1,4 @@
+import { canSeeNote } from "@/lib/note-access";
 import { Suspense } from "react";
 import Link from "next/link";
 import { canonicalRole, NOTE_EDITABLE_FIELDS, notes } from "@/schema/db";
@@ -36,7 +37,7 @@ async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) 
     return <SheetError error={e} />;
   }
   const note = all.find((r) => r.values.id === id);
-  if (!note) return <p className="error">No note {id}.</p>;
+  if (!note || !canSeeNote(user, note.values)) return <p className="error">No note {id}.</p>;
   // Old role names (Purchasing, Product developer) show as the merged role.
   const v: typeof note.values = { ...note.values, assignedRole: canonicalRole(note.values.assignedRole) ?? note.values.assignedRole };
   await connection(); // a monthly checklist depends on today's date
