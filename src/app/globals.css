@@ -690,3 +690,14 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 /* Product page: the label / upload buttons, titled "Auto Create" (Brent, 2026-12-11) */
 .auto-create { align-items: center; }
 .auto-create-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 2px; }
+
+/* Products table: pick columns; one line per cell so wide views scroll sideways instead of squashing */
+.col-picker { margin: 8px 0; }
+.col-picker > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.col-picker > summary::-webkit-details-marker { display: none; }
+.col-picker-panel { margin-top: 8px; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 8px; max-width: 720px; }
+.col-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px 14px; margin: 8px 0 12px; }
+.col-picker-grid label { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+.col-picker-panel .row-actions { display: flex; gap: 10px; }
+.products-table td, .products-table th { white-space: nowrap; }
+.products-table td.name-cell { white-space: normal; min-width: 220px; }

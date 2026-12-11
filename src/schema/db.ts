@@ -629,8 +629,24 @@ export const SHOP_EDITABLE_FIELDS = [
   "street", "city", "state", "postalCode", "country", "taxNotes", "notes",
 ] as const;
 
+/** Per-person settings, such as which columns a table shows (Brent, 2026-12-11). One row per person and key. */
+export const userPrefs: TableSchema = {
+  name: "User Prefs",
+  spreadsheet: "db",
+  tab: "User Prefs",
+  headerRow: 1,
+  identity: ["email", "key"],
+  columns: [
+    { key: "email", header: "Email", type: "string", required: true },
+    { key: "key", header: "Key", type: "string", required: true },
+    { key: "value", header: "Value", type: "string" },
+    { key: "updatedAt", header: "Updated At", type: "string" },
+  ],
+};
+
 export const DB_TABLES = [
   users,
+  userPrefs,
   roleAccess,
   csTickets,
   products,

@@ -13,6 +13,8 @@ import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
 import { nextIssueId } from "@/lib/issues";
 import { getColumn } from "@/lib/schema";
 import { products, SETTING_DEFS } from "@/schema/db";
+import { PRODUCT_COLUMN_KEYS } from "@/lib/product-columns";
+import { writePref } from "@/lib/prefs";
 import { syncLeadTimes } from "@/lib/po-sync";
 import { groupChecklist, launchSiblings } from "@/lib/product-notes";
 import { checklistFromSteps, setItem } from "@/lib/checklist";
@@ -178,5 +180,14 @@ export async function tickLaunchItem(form: FormData): Promise<void> {
     if (String(r.values.launchChecklist ?? "") === next) continue;
     await saveRecord(db, user.email, products, r, { launchChecklist: next }, { launchChecklist: r.values.launchChecklist ?? null });
   }
+  refresh();
+}
+
+/** Saves which columns the Products table shows, for the signed-in person (Brent, 2026-12-11). */
+export async function saveProductColumns(form: FormData): Promise<void> {
+  const user = await getCurrentUser("products.view");
+  if (!user) return;
+  const cols = form.getAll("col").map(String).filter((k) => (PRODUCT_COLUMN_KEYS as readonly string[]).includes(k));
+  await writePref(getDb(), user.email, "products.columns", form.get("reset") ? "" : cols.join(","));
   refresh();
 }
