@@ -286,3 +286,18 @@ fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .jobs-card .muted { font-size: 14px; }
 .sel-count:empty { display: none; }
 .sel-count { color: var(--red, #c3091f); }
+
+/* Bulk edit grid. */
+.bulk-matrix .col-picker { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0 0 12px; }
+.bulk-matrix .col-picker legend { font-weight: 600; margin-bottom: 6px; }
+.bulk-matrix .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line, #ddd); background: #fff; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.bulk-matrix .chip.on { background: var(--charcoal, #3d3e42); border-color: var(--charcoal, #3d3e42); color: #fff; }
+.bulk-matrix td input, .bulk-matrix td select, .bulk-matrix th input, .bulk-matrix th select { padding: 4px 6px; font-size: 13px; min-width: 0; }
+.bulk-matrix .apply-row th { background: #f7f2e6; font-weight: 500; }
+.bulk-matrix .apply-all { display: flex; gap: 4px; align-items: center; }
+.bulk-matrix .small-btn { padding: 3px 8px; min-height: 0; }
+.bulk-matrix td.cell-changed { background: #fff3d6; }
+.bulk-matrix td input, .bulk-matrix th input { width: 12em; }
+.bulk-matrix input[inputmode=decimal] { width: 6em; }
+.bulk-matrix td:first-child, .bulk-matrix .apply-row th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
+.bulk-matrix .apply-row th:first-child { background: #f7f2e6; }

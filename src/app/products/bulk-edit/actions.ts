@@ -3,9 +3,9 @@
 import { refresh } from "next/cache";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
-import { INVALID, parseInput, todayIso } from "@/lib/forms";
-import { saveRecords } from "@/lib/records";
-import { getColumn, validateValue } from "@/lib/schema";
+import { INVALID, parseInput } from "@/lib/forms";
+import { saveRecordEdits } from "@/lib/records";
+import { getColumn, sameValue, validateValue } from "@/lib/schema";
 import { PRODUCT_EDITABLE_FIELDS, products } from "@/schema/db";
 import type { CellValue } from "@/schema/types";
 
@@ -14,37 +14,58 @@ export interface BulkResult {
   message: string;
 }
 
-/** Sets one field to the same value on every ticked product, in one write, logged per product. */
+/**
+ * Saves the bulk-edit grid: every cell named c_<row>_<field> whose value differs from the value shown
+ * when the page loaded (o_<row>_<field>). If someone else changed that cell in the meantime, it's
+ * skipped and reported instead of overwritten. All other changes go in one write, logged per product.
+ */
 export async function bulkEditProductsAction(_prev: BulkResult | null, form: FormData): Promise<BulkResult> {
   const user = await getCurrentUser("products.edit");
   if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
-  const field = String(form.get("field") ?? "");
-  if (!(PRODUCT_EDITABLE_FIELDS as readonly string[]).includes(field)) return { ok: false, message: "Pick a field to change." };
-  const col = getColumn(products, field);
-  if (col.readOnly) return { ok: false, message: `${col.header} is calculated in the sheet.` };
-  const value = parseInput(col.type, String(form.get("value") ?? ""));
-  if (value === INVALID) return { ok: false, message: `${col.header} must be a number.` };
-  if (value === null && form.get("clear") !== "yes") {
-    return { ok: false, message: `The new value is empty. Tick "Yes, clear it" to blank ${col.header} on every selected product.` };
-  }
-  const problem = validateValue(col, value);
-  if (problem) return { ok: false, message: problem };
-  const skus = new Set(form.getAll("sku").map(String));
-  if (!skus.size) return { ok: false, message: "No products selected." };
+  const skus = form.getAll("sku").map(String);
+  if (!skus.length) return { ok: false, message: "No products selected." };
+  const fields = form.getAll("field").map(String).filter((f) => (PRODUCT_EDITABLE_FIELDS as readonly string[]).includes(f));
+  const errors: string[] = [];
+  const wanted = new Map<string, Record<string, { next: CellValue; before: CellValue }>>();
+  skus.forEach((sku, i) => {
+    for (const key of fields) {
+      const name = `c_${i}_${key}`;
+      if (!form.has(name)) continue;
+      const col = getColumn(products, key);
+      if (col.readOnly) continue;
+      const next = parseInput(col.type, String(form.get(name) ?? ""));
+      const before = parseInput(col.type, String(form.get(`o_${i}_${key}`) ?? ""));
+      if (next === INVALID) { errors.push(`${sku}: ${col.header} must be a number.`); continue; }
+      if (before === INVALID || sameValue(next, before)) continue;
+      const problem = validateValue(col, next);
+      if (problem) { errors.push(`${sku}: ${problem}`); continue; }
+      wanted.set(sku, { ...(wanted.get(sku) ?? {}), [key]: { next, before } });
+    }
+  });
+  if (errors.length) return { ok: false, message: `Nothing saved. ${errors.slice(0, 5).join(" ")}` };
+  if (!wanted.size) return { ok: true, message: "No changes." };
 
   try {
     const db = getDb();
-    const rows = (await db.readTable(products)).filter((r) => skus.has(String(r.values.sku)));
-    const has = (k: string) => products.columns.some((c) => c.key === k);
-    const stamps: Record<string, CellValue> = { ...(has("updatedAt") ? { updatedAt: todayIso() } : {}), ...(has("updatedBy") ? { updatedBy: user.email } : {}) };
-    const { changed, warning } = await saveRecords(db, user.email, products, rows, { [field]: value, ...stamps });
+    const rows = await db.readTable(products);
+    const conflicts: string[] = [];
+    const edits = [...wanted].flatMap(([sku, cells]) => {
+      const record = rows.find((r) => String(r.values.sku) === sku);
+      if (!record) { conflicts.push(`${sku} (no longer in the sheet)`); return []; }
+      const changes: Record<string, CellValue> = {};
+      for (const [key, { next, before }] of Object.entries(cells)) {
+        if (!sameValue(record.values[key] ?? null, before)) conflicts.push(`${sku} ${getColumn(products, key).header}`);
+        else changes[key] = next;
+      }
+      return Object.keys(changes).length ? [{ record, changes }] : [];
+    });
+    const cellCount = edits.reduce((n, e) => n + Object.keys(e.changes).length, 0);
+    const { changed, warning } = await saveRecordEdits(db, user.email, products, edits);
     refresh();
-    if (warning) return { ok: false, message: warning };
-    const same = rows.length - changed;
-    return {
-      ok: true,
-      message: `Set ${col.header} to ${value === null ? "blank" : `"${value}"`} on ${changed} product${changed === 1 ? "" : "s"}${same ? ` (${same} already had it)` : ""}. Logged in each product's History.`,
-    };
+    const parts = [`Saved ${cellCount} change${cellCount === 1 ? "" : "s"} on ${changed} product${changed === 1 ? "" : "s"}. Each is in that product's History.`];
+    if (conflicts.length) parts.push(`Skipped because someone changed them since you opened this page: ${conflicts.join(", ")}. Reload to see the new values.`);
+    if (warning) parts.push(warning);
+    return { ok: !conflicts.length && !warning, message: parts.join(" ") };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
