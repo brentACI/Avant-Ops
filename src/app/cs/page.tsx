@@ -39,11 +39,14 @@ async function Desk() {
 }
 
 /** Cold sales pitches the desk labeled and archived this week, so a wrong call is easy to spot. */
-async function PitchNote() {
+async function pitchesThisWeek(): Promise<number> {
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const n = await readTickets(getDb())
-    .then((ts) => ts.filter((t) => (t.flags ?? []).includes(PITCH_FLAG) && String(t.receivedAt ?? "") >= since).length)
-    .catch(() => 0);
+  const ts = await readTickets(getDb()).catch(() => []);
+  return ts.filter((t) => (t.flags ?? []).includes(PITCH_FLAG) && String(t.receivedAt ?? "") >= since).length;
+}
+
+async function PitchNote() {
+  const n = await pitchesThisWeek();
   if (!n) return null;
   return (
     <p className="pitch-note">
