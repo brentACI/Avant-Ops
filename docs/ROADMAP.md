@@ -219,7 +219,17 @@ Replaces the "Winter 2026 Shop Outreach List" sheet (`1ELpDz2-…`, owned by the
   Shopify shows the box delivered, the follow-up email comes due). Later: draft the follow-up
   email with Claude, and a sample kit per region.
 
-### 18. Fulfillment cost tracker (added 2026-12-11, large)
+### 18. Fulfillment cost tracker (added 2026-12-11, large; NL first pass shipped)
+
+**Shipped (2026-12-11), EU warehouse:** a morning job (and Scheduled jobs → Import 3PL NL invoices) reads
+3PL Service Netherlands invoice emails from Brent's mailbox (Gmail search in Settings → Fulfillment costs):
+the UBL XML when attached, else Claude reads the PDF (their newer invoices are PDF only). Each line is saved
+in the "Fulfillment Invoice Lines" tab with a category (Fulfillment, Customs, Broker, Other); each invoice
+once. **Finance → Fulfillment costs** shows, per month: NL orders, gross, collected shipping and duties
+(Shopify), invoiced fulfillment, customs and broker in EUR, USD estimate (one rate in Settings), and the
+collected ÷ invoiced ratios. Lines it can't categorize are listed. Next: US (ShipHero weekly bills), then
+per-order matching and brokers.
+
 
 Replaces the "Avant Fulfillment Costs Tracker" sheet (`1b2WwQ_…`): one dashboard of what fulfillment
 really costs against what customers paid, per month, warehouse and destination country.

@@ -420,4 +420,29 @@ create table if not exists "po_events" (
 create index if not exists "po_events_identity" on "po_events" ("id");
 `,
   },
+  {
+    id: "0006_fulfillment_invoice_lines",
+    sql: `
+create table if not exists "fulfillment_invoice_lines" (
+  "_sheet_row" integer,
+  "id" text,
+  "warehouse" text,
+  "invoice_number" text,
+  "invoice_date" text,
+  "line_no" double precision,
+  "description" text,
+  "quantity" double precision,
+  "unit_price" double precision,
+  "amount" double precision,
+  "currency" text,
+  "category" text,
+  "order_ref" text,
+  "source" text,
+  "gmail_id" text,
+  "imported_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "fulfillment_invoice_lines_identity" on "fulfillment_invoice_lines" ("id");
+`,
+  },
 ];

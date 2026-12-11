@@ -98,6 +98,11 @@ export const JOBS = {
     schedule: "Every morning (in the morning run)",
     text: "Copies every table that still lives in the Google Sheet into the Cloud SQL database (replacing yesterday's copy). Tables already moved to the database are copied the other way, so the Sheet stays a faithful, readable copy.",
   },
+  "import-3pl-invoices": {
+    title: "Import 3PL NL invoices",
+    schedule: "Every morning (in the morning run)",
+    text: "Reads new 3PL Service Netherlands invoice emails (XML, or the PDF read by Claude) into Finance → Fulfillment. Read only in Gmail.",
+  },
   "shiphero-po-sync": {
     title: "ShipHero PO sync",
     schedule: "Every morning (in the morning run)",
@@ -109,7 +114,7 @@ export const JOBS = {
     text: "Copies every app table into a dated Google Sheet, and Shopify products, customers, orders and inventory into CSV files, in the Shared drive \"Avant HQ backups\". Keeps the newest 12 copies. Read only everywhere else.",
   },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, VAT, database copy, backup when due)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, VAT, database copy, backup when due)",
     schedule: "Used by the scheduler",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -136,6 +141,8 @@ export interface JobDeps {
   backupStore?: () => BackupStore;
   /** ShipHero GraphQL (reads, and PO creation from the PO page only). */
   shiphero?: <T>(query: string, variables?: Record<string, unknown>) => Promise<T>;
+  /** Claude reading a PDF (3PL invoices without XML). */
+  readPdf?: (system: string, prompt: string, pdf: Buffer) => Promise<unknown>;
 }
 
 /** When the last backup was saved, from the Job Runs log (it can run alone or inside the morning run). */
@@ -177,6 +184,20 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       }
       return runBackup({ db: deps.db, shopify, store: deps.backupStore(), date: todayIso(reportTimeZone()) });
     }
+    case "import-3pl-invoices": {
+      if (!deps.deskMail) throw new Error("Reading invoices needs the desk mailbox (Gmail).");
+      const d = deps.deskMail();
+      if (!d.attachmentsOf) throw new Error("This mailbox can't read attachments.");
+      const [{ importNlInvoices }, { readSettings: rs }, { claudeConfigured, askClaudePdfJson }] = await Promise.all([import("../fulfillment"), import("../records"), import("../cs/claude")]);
+      const settings = (await rs(deps.db)).values;
+      const readPdf = deps.readPdf ?? ((await claudeConfigured().catch(() => false)) ? askClaudePdfJson : undefined);
+      return importNlInvoices({
+        db: deps.db,
+        mail: { search: (q, n) => d.search(q, n), thread: (t) => d.thread(t), files: (id) => d.attachmentsOf!(id) },
+        readPdf,
+        query: settings["fulfillment.nlQuery"] || "from:(klantmail.snelstart.nl OR 3plnl.com) has:attachment (invoice OR factuur)",
+      });
+    }
     case "shiphero-po-sync": {
       const [{ syncShipheroPos }, { todayIso }, { reportTimeZone }] = await Promise.all([import("./shiphero-sync"), import("../forms"), import("../reports")]);
       const gql = deps.shiphero ?? (await import("../shiphero")).shipheroGraphql;
@@ -202,6 +223,7 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
       // Only when ShipHero tokens are pasted (a POs-only, read-only check there).
       const { shipheroConfigured } = await import("../shiphero");
       if (deps.shiphero || (await shipheroConfigured().catch(() => false))) steps.push("shiphero-po-sync");
+      if (deps.deskMail) steps.push("import-3pl-invoices");
       if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
       // Last, so the copy has this morning's sync and sample updates.
       const { pgAvailable } = await import("../pg");

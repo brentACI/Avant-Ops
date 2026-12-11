@@ -77,3 +77,25 @@ export const askClaudeJson: AskJson = async (system, prompt) => {
   if (!json || typeof json !== "object") throw new Error("Claude's answer wasn't readable JSON.");
   return json;
 };
+
+/** Claude reads a PDF (e.g. a 3PL invoice) and answers in JSON. */
+export async function askClaudePdfJson(system: string, prompt: string, pdf: Buffer): Promise<unknown> {
+  const c = await claudeClient();
+  const stream = c.beta.messages.stream({
+    model: DESK_MODEL,
+    max_tokens: 32000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    thinking: { type: "adaptive" },
+    output_config: { effort: "low" },
+    system,
+    messages: [{ role: "user", content: [{ type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf.toString("base64") } }, { type: "text", text: prompt }] }],
+  });
+  const msg = await stream.finalMessage();
+  if (msg.stop_reason === "refusal") throw new Error("Claude declined to read this PDF.");
+  if (msg.stop_reason === "max_tokens") throw new Error("Claude's answer was cut off.");
+  const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  const json = extractJson(text);
+  if (!json || typeof json !== "object") throw new Error("Claude's answer wasn't readable JSON.");
+  return json;
+}

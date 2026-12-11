@@ -46,6 +46,8 @@ export interface CsMail {
   label(threadId: string, labelName: string): Promise<void>;
   search(query: string, max: number): Promise<string[]>;
   thread(threadId: string): Promise<ThreadMessage[]>;
+  /** A message's attached files (read only). */
+  attachmentsOf?(messageId: string): Promise<{ name: string; type: string; data: Buffer }[]>;
 }
 
 export const threadUrl = (mailbox: string, threadId: string) =>
@@ -91,7 +93,8 @@ export function rawReply(from: string, fromName: string, mail: OutgoingMail, inR
 
 interface GmailPart {
   mimeType?: string;
-  body?: { data?: string };
+  filename?: string;
+  body?: { data?: string; attachmentId?: string; size?: number };
   parts?: GmailPart[];
   headers?: { name: string; value: string }[];
 }
@@ -205,6 +208,23 @@ export class GmailDesk implements CsMail {
     return (r.threads ?? []).map((t) => t.id);
   }
 
+  /** The files attached to a message (forwarded emails' attachments included), up to 12 MB each. Read only. */
+  async attachmentsOf(messageId: string): Promise<{ name: string; type: string; data: Buffer }[]> {
+    const m = await this.call<{ payload: GmailPart }>(`messages/${messageId}?format=full`);
+    const found: GmailPart[] = [];
+    const walk = (p: GmailPart) => {
+      if (p.filename && (p.body?.attachmentId || p.body?.data) && (p.body?.size ?? 0) <= 12 * 1024 * 1024) found.push(p);
+      p.parts?.forEach(walk);
+    };
+    walk(m.payload);
+    const out: { name: string; type: string; data: Buffer }[] = [];
+    for (const p of found) {
+      const data = p.body?.data ?? (await this.call<{ data: string }>(`messages/${messageId}/attachments/${p.body!.attachmentId}`)).data;
+      out.push({ name: p.filename!, type: p.mimeType ?? "application/octet-stream", data: Buffer.from(data, "base64url") });
+    }
+    return out;
+  }
+
   async thread(threadId: string) {
     const r = await this.call<{ messages: { id: string; labelIds?: string[]; payload: GmailPart }[] }>(`threads/${threadId}?format=full`);
     return r.messages.map((m) => {
@@ -245,5 +265,9 @@ export class MemoryDesk implements CsMail {
   }
   async thread(threadId: string) {
     return this.threads[threadId] ?? [];
+  }
+  attachments: Record<string, { name: string; type: string; data: Buffer }[]> = {};
+  async attachmentsOf(messageId: string) {
+    return this.attachments[messageId] ?? [];
   }
 }
