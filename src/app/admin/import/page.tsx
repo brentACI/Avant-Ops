@@ -37,6 +37,9 @@ export default function ImportPage() {
         the SKU, the Fix ASAP / Fix Soon / Monitor label the priority, archived cards come in as Done. Safe to run twice.
       </p>
       <TicketImportForm kind="issues" />
+      <h2>App Notes and checklists</h2>
+      <p className="muted">Adds notes from a .json list (title, category, body, assigned role, repeats). Notes already there are skipped.</p>
+      <TicketImportForm kind="notes" />
       <Suspense fallback={<p className="muted">Reading the old sheets…</p>}>
         <Preview />
       </Suspense>

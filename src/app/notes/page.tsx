@@ -1,7 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { NOTE_CATEGORIES, notes } from "@/schema/db";
+import type { SheetRecord } from "@/schema/types";
+import { periodOf, progress } from "@/lib/checklist";
+import { todayIso } from "@/lib/forms";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
@@ -15,7 +19,7 @@ export default function NotesPage({ searchParams }: PageProps<"/notes">) {
         <h1>App Notes</h1>
         <Link href="/notes/new" className="button">New note</Link>
       </div>
-      <p className="muted">Brand standards, how-tos and reference info, in one place instead of stray sheet cells.</p>
+      <p className="muted">Brand standards, how-tos, reference info and checklists. Notes assigned to your role come first.</p>
       <Suspense fallback={<p className="muted">Loading notes…</p>}>
         <NoteList searchParams={searchParams} />
       </Suspense>
@@ -34,6 +38,28 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
     return <SheetError error={e} />;
   }
   const shown = rows.filter((r) => !q || `${r.values.title} ${r.values.body}`.toLowerCase().includes(q));
+  await connection(); // checklist progress depends on today's month
+  const today = todayIso();
+  const mine = shown.filter((r) => r.values.assignedRole && (user.roles as readonly string[]).includes(String(r.values.assignedRole)));
+  const rest = shown.filter((r) => !mine.includes(r));
+  const card = (r: SheetRecord) => {
+    const body = String(r.values.body ?? "");
+    const p = progress(body, periodOf(r.values.repeats, today));
+    return (
+      <li key={r.rowNumber}>
+        <Link href={`/notes/${encodeURIComponent(String(r.values.id))}`}>
+          <strong>{r.values.title}</strong>
+          {(r.values.assignedRole || p.total > 0) && (
+            <em className="note-tags">
+              {r.values.assignedRole ? <span className="pill">{String(r.values.assignedRole)}</span> : null}
+              {p.total > 0 ? <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{r.values.repeats === "Monthly" ? "This month " : ""}{p.done}/{p.total}</span> : null}
+            </em>
+          )}
+          <span>{body.replace(/^\s*[-*] \[[ xX]\] /gm, "☐ ").replace(/ — ✓ \S+ \d{4}-\d{2}-\d{2}/g, "").slice(0, 120)}{body.length > 120 ? "…" : ""}</span>
+        </Link>
+      </li>
+    );
+  };
   return (
     <>
       <form className="search">
@@ -41,22 +67,19 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
         <button type="submit" className="secondary">Search</button>
       </form>
       {shown.length === 0 && <p className="muted">No notes yet.</p>}
+      {mine.length > 0 && (
+        <div>
+          <h2>For you ({user.roles.join(", ")})</h2>
+          <ul className="cards">{mine.map(card)}</ul>
+        </div>
+      )}
       {NOTE_CATEGORIES.map((cat) => {
-        const inCat = shown.filter((r) => r.values.category === cat);
+        const inCat = rest.filter((r) => r.values.category === cat);
         if (!inCat.length) return null;
         return (
           <div key={cat}>
             <h2>{cat}</h2>
-            <ul className="cards">
-              {inCat.map((r) => (
-                <li key={r.rowNumber}>
-                  <Link href={`/notes/${encodeURIComponent(String(r.values.id))}`}>
-                    <strong>{r.values.title}</strong>
-                    <span>{String(r.values.body ?? "").slice(0, 120)}{String(r.values.body ?? "").length > 120 ? "…" : ""}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <ul className="cards">{inCat.map(card)}</ul>
           </div>
         );
       })}
