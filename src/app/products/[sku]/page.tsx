@@ -66,7 +66,8 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
     <>
       <div className="page-head">
         <h1>{sku} · {String(product.values.name ?? "")}</h1>
-        {user.can("labels.edit") && <span className="head-actions">
+        {user.can("labels.edit") && <span className="head-actions auto-create" role="group" aria-label="Auto Create">
+          <span className="auto-create-title">Auto Create</span>
           <Link className="button secondary" href={`/labels?type=case&sku=${encodeURIComponent(sku)}`}>Case label</Link>
           <Link className="button secondary" href={`/labels?type=unit&sku=${encodeURIComponent(sku)}`}>Unit barcode</Link>
           <Link className="button secondary" href={`/labels?type=unit-origin&sku=${encodeURIComponent(sku)}`}>With origin</Link>
