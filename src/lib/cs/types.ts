@@ -128,6 +128,8 @@ export interface CsSettings {
   editCap: number | null;
   cancelCap: number | null;
   signature: string;
+  /** Label unsolicited sales pitches "Cold pitch" and archive them (never Spam). */
+  archivePitches?: boolean;
 }
 
 export const SHOP_ADMIN = "https://admin.shopify.com/store/c75c99-4/orders/";
