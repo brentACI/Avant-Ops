@@ -68,7 +68,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
     switch (c) {
       case "name": return <td className="name-cell">{String(v.name ?? "")}</td>;
       case "status": return <td>{String(v.status ?? "")}</td>;
-      case "vendor": return <td>{v.primaryVendor && user.can("vendors.view") ? <Link className="plain-link" href={`/vendors/${encodeURIComponent(String(v.primaryVendor))}`}>{String(v.primaryVendor)}</Link> : String(v.primaryVendor ?? "")}</td>;
+      case "vendor": return <td className="name-cell">{v.primaryVendor && user.can("vendors.view") ? <Link className="plain-link" href={`/vendors/${encodeURIComponent(String(v.primaryVendor))}`}>{String(v.primaryVendor)}</Link> : String(v.primaryVendor ?? "")}</td>;
       case "barcode": return <td>{String(v.unitBarcode ?? "")}</td>;
       case "caseQty": return <td className="num">{fmtNum(v.caseQty)}</td>;
       case "unitCost": return <td className="num">{fmtMoney(v.unitCost)}</td>;
