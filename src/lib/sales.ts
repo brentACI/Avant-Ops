@@ -211,3 +211,17 @@ export function addNote(notes: unknown, line: string): string {
   const prev = String(notes ?? "").trim();
   return prev ? `${line}\n${prev}` : line;
 }
+
+/** Active accounts by spend (highest first), then everyone else by tier, then shop name. */
+export function defaultShopOrder(a: Record<string, unknown>, b: Record<string, unknown>): number {
+  const act = (v: Record<string, unknown>) => v.status === "Active Account";
+  if (act(a) !== act(b)) return act(a) ? -1 : 1;
+  if (act(a)) {
+    const d = (Number(b.totalSpent) || 0) - (Number(a.totalSpent) || 0);
+    if (d) return d;
+  } else {
+    const ta = String(a.tier ?? ""), tb = String(b.tier ?? "");
+    if (ta !== tb) return !ta ? 1 : !tb ? -1 : ta.localeCompare(tb, "en", { numeric: true });
+  }
+  return String(a.name ?? "").localeCompare(String(b.name ?? ""), "en", { sensitivity: "base" });
+}

@@ -545,6 +545,9 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .funnel-step strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .funnel-step span { font-size: 12px; color: var(--muted); }
 .funnel-step.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.funnel-step.funnel-won { background: #e8f5ec; border-color: #1f8a3b; }
+.funnel-step.funnel-won strong, .funnel-step.funnel-won span { color: #17702f; }
+.funnel-step.funnel-won.active { box-shadow: inset 0 0 0 1px #1f8a3b; }
 .filters .filter-gap { width: 10px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
 .toolbar input[name="q"] { min-width: 260px; }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { addDays, canonicalShopStatus, countryCode, isEuShop, isFollowUpDue, parseSampleKit, parseShopImport, sampleAddress } from "@/lib/sales";
+import { defaultShopOrder as order } from "@/lib/sales";
 import { sendSampleBox, customerByEmail } from "@/lib/sales-shopify";
 import { demoShopify } from "@/lib/demo-shopify";
 import { slugify } from "@/lib/migrate";
@@ -198,5 +199,19 @@ describe("jobs", () => {
     expect(mailer.sent[0].attachments?.[0].filename).toBe("Avant VAT export 2026-11 (NL fulfilled).csv");
     expect(String(mailer.sent[0].attachments?.[0].content)).toContain("INV-DE-456");
     expect(await vatDone(db, now)).toBe(true);
+  });
+});
+
+describe("wholesale default order", () => {
+  it("puts active accounts first by spend, then leads by tier and name", () => {
+    const rows = [
+      { name: "Zed", status: "Cold Email Sent", tier: "1" },
+      { name: "Big", status: "Active Account", totalSpent: 900 },
+      { name: "alpha", status: "Not Contacted", tier: "2" },
+      { name: "Abe", status: "Follow-Up Sent", tier: "1" },
+      { name: "Small", status: "Active Account", totalSpent: 100 },
+      { name: "NoTier", status: "Not Contacted", tier: "" },
+    ];
+    expect([...rows].sort(order).map((r) => r.name)).toEqual(["Big", "Small", "Abe", "Zed", "alpha", "NoTier"]);
   });
 });
