@@ -617,13 +617,17 @@ a.overdue-link { color: var(--red); font-weight: 600; }
   .subnav { overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
   .subnav::-webkit-scrollbar { display: none; }
   .subnav a { flex: none; padding: 10px 12px; }
-  .filters a { padding: 7px 12px; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -14px; margin-right: -14px; padding: 0 14px; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters a { padding: 7px 12px; flex: none; }
   /* Wide tables scroll inside their box, with the first column pinned so you know which row you're on. */
   .table-wrap { max-height: none; -webkit-overflow-scrolling: touch; }
   .table-wrap .grid th:first-child:not(:has(input[type="checkbox"])),
   .table-wrap .grid td:first-child:not(:has(input[type="checkbox"])) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 var(--line); }
   .table-wrap .grid th:first-child:not(:has(input[type="checkbox"])) { z-index: 3; background: #efefeb; }
   .grid th, .grid td { padding: 8px 10px; }
+  /* Rows stay one line high; the table scrolls sideways instead of wrapping every name. */
+  .table-wrap .grid th, .table-wrap .grid td { white-space: nowrap; }
   .sticky-actions { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .viewas-banner { bottom: max(14px, env(safe-area-inset-bottom)); }
   /* Two-column layouts stack. */
