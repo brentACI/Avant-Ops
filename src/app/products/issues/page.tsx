@@ -8,6 +8,8 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import { quickIssueAction } from "./actions";
+import { IssueBoard } from "@/components/IssueBoard";
+import { commentCounts } from "@/lib/issues";
 
 export const metadata: Metadata = { title: "Product issues" };
 
@@ -29,7 +31,6 @@ export default function IssuesPage({ searchParams }: PageProps<"/products/issues
 }
 
 const COLUMNS = [...ISSUE_PRIORITIES, "No priority"] as const;
-const short = (p: string) => p.replace("Fix ", "");
 
 async function Board({ searchParams }: { searchParams: PageProps<"/products/issues">["searchParams"] }) {
   const user = await getCurrentUser("products.view");
@@ -37,10 +38,10 @@ async function Board({ searchParams }: { searchParams: PageProps<"/products/issu
   const p = await searchParams;
   const sku = typeof p.sku === "string" ? p.sku : "";
   const view = p.view === "done" ? "done" : "open";
-  let issues: SheetRecord[], productRows: SheetRecord[];
+  let issues: SheetRecord[], productRows: SheetRecord[], counts: Map<string, number>;
   try {
     const db = getDb();
-    [issues, productRows] = await Promise.all([db.readTableIfExists(productIssues), db.readTable(products)]);
+    [issues, productRows, counts] = await Promise.all([db.readTableIfExists(productIssues), db.readTable(products), commentCounts(db)]);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -73,40 +74,26 @@ async function Board({ searchParams }: { searchParams: PageProps<"/products/issu
         <p className="card muted">No issues yet. Admins can bring in the old Trello board from <Link className="po-link" href="/admin/import">Import</Link>.</p>
       )}
       {view === "open" ? (
-        <div className="board">
-          {COLUMNS.map((col) => {
-            const cards = open.filter((r) => (r.values.priority ?? "No priority") === col).sort((a, b) => String(a.values.createdAt ?? "").localeCompare(String(b.values.createdAt ?? "")));
-            if (col === "No priority" && !cards.length) return null;
-            return (
-              <div key={col} className={`board-col prio-${col.replace(/\W+/g, "-").toLowerCase()}`}>
-                <h3>{col} <span className="muted">{cards.length}</span></h3>
-                {cards.map((r) => {
-                  const v = r.values;
-                  const id = String(v.id);
-                  return (
-                    <article key={id} className="issue-card">
-                      <Link href={`/products/issues/${encodeURIComponent(id)}`} className="issue-title">{String(v.title)}</Link>
-                      <p className="small muted">
-                        <Link className="plain-link" href={`/products/${encodeURIComponent(String(v.sku))}`}>{String(v.sku)}</Link> {names.get(String(v.sku)) ?? ""}
-                        {v.assignedRole ? ` · ${v.assignedRole}` : ""}{v.createdAt ? ` · since ${v.createdAt}` : ""}
-                      </p>
-                      {canEdit && (
-                        <form action={quickIssueAction} className="issue-actions">
-                          <input type="hidden" name="id" value={id} />
-                          <span className="small muted">Move to</span>
-                          {COLUMNS.filter((c) => c !== col && c !== "No priority").map((c) => (
-                            <button key={c} type="submit" name="priority" value={c} className="pill" title={`Move to ${c}`}>{short(c)}</button>
-                          ))}
-                          <button type="submit" name="status" value="Done" className="pill good">Done</button>
-                        </form>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </div>
+        <IssueBoard
+          canEdit={canEdit}
+          columns={COLUMNS.map((col) => ({
+            name: col,
+            cards: open
+              .filter((r) => (r.values.priority ?? "No priority") === col)
+              .sort((a, b) => String(a.values.createdAt ?? "").localeCompare(String(b.values.createdAt ?? "")))
+              .map((r) => {
+                const v = r.values;
+                return {
+                  id: String(v.id),
+                  title: String(v.title),
+                  sku: String(v.sku),
+                  skuName: names.get(String(v.sku)) ?? "",
+                  meta: `${v.assignedRole ? ` · ${v.assignedRole}` : ""}${v.createdAt ? ` · since ${v.createdAt}` : ""}`,
+                  comments: counts.get(String(v.id)) ?? 0,
+                };
+              }),
+          }))}
+        />
       ) : (
         <div className="table-wrap">
           <table className="grid">
