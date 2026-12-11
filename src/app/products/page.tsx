@@ -70,6 +70,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
         {[...PRODUCT_STATUSES, "all"].map((s) => (
           <Link key={s} href={`/products?status=${s}${q ? `&q=${encodeURIComponent(q)}` : ""}${typeof params.sort === "string" ? `&sort=${params.sort}&dir=${sort.dir}` : ""}`} className={s === status ? "active" : ""}>
             {s === "all" ? "All" : s}
+            {(s === "Active" || s === "Draft") && <span className="filter-count">{rows.filter((r) => r.values.status === s).length}</span>}
           </Link>
         ))}
       </nav>
