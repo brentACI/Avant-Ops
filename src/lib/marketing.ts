@@ -256,3 +256,28 @@ export function parseMarketingImport(text: string): Values[] {
     return out;
   });
 }
+
+/** "Label | URL" lines from Settings → Marketing quick links. Only https links are kept. */
+export function parseLinks(text: string): { label: string; url: string }[] {
+  return text
+    .split("\n")
+    .map((l) => l.split("|").map((s) => s.trim()))
+    .filter(([, url]) => url && /^https:\/\//.test(url))
+    .map(([label, url]) => ({ label: label || url, url }));
+}
+
+/**
+ * Active products for Marketing: only what's public anyway (SKU, name, retail price, barcode).
+ * Costs, vendors and lead times stay out, since the Marketing role has no Products access.
+ */
+export function marketingSkus(rows: Record<string, unknown>[]): { sku: string; name: string; retail: number | null; barcode: string }[] {
+  return rows
+    .filter((r) => r.status === "Active" && r.sku)
+    .map((r) => ({
+      sku: String(r.sku),
+      name: String(r.name ?? ""),
+      retail: r.retailPrice === null || r.retailPrice === undefined || r.retailPrice === "" ? null : Number(r.retailPrice),
+      barcode: String(r.unitBarcode ?? ""),
+    }))
+    .sort((a, b) => a.sku.localeCompare(b.sku, "en", { numeric: true }));
+}

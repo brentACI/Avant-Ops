@@ -114,6 +114,8 @@ Open: are the product stage names right? Finances checklist Admin-only? (Trello 
 
 ### 14. Marketing (new role and tab)
 
+- Submenu (2026-12-11): Dashboard (weekly metrics), Active SKUs (SKU, name, retail, barcode; no costs or vendors), Quick links (Settings → Marketing).
+
 A **Marketing** role and a **Marketing** tab in the top menu. Content creation stays in Trello and media
 stays in Air for now; the tab links out to them and replaces the "Avant Weekly Metrics Tracker" sheet
 (Google Sheet `1ZVVll3q…`, filled by the Marketing Director every Wednesday by 4 pm for the week before,
