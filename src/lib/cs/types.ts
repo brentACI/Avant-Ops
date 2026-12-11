@@ -130,6 +130,8 @@ export interface CsSettings {
   signature: string;
   /** Label unsolicited sales pitches "Cold pitch" and archive them (never Spam). */
   archivePitches?: boolean;
+  /** Shopify customer tags that mark a wholesale account (setting shopify.wholesaleTag). Their mail stays in the inbox. */
+  wholesaleTags?: string[];
 }
 
 export const SHOP_ADMIN = "https://admin.shopify.com/store/c75c99-4/orders/";

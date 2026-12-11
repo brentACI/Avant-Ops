@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
-import { DB_TABLES, changeLog, csTickets, users, vendors } from "@/schema/db";
+import { DB_TABLES, changeLog, csTickets, shops, users, vendors } from "@/schema/db";
 import { createRecords } from "@/lib/records";
 import { FakeSheet } from "./fake-sheet";
 import { demoShopify } from "@/lib/demo-shopify";
@@ -11,7 +11,7 @@ import { addTickets, csSettingsFrom, parseTicketImport, readTickets, rowFromTick
 import { approveAll, closeTicket, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
 import { BadPlanError, replan, sanitizeActions } from "@/lib/cs/plan";
 import { evaluateGuardrails, allPass, type OrderFacts } from "@/lib/cs/guardrails";
-import { buildTicket, customerAddress, knownSenders, orderNumbers, pitchArchivable, sameEmail, triage, TRIAGED_LABEL } from "@/lib/cs/triage";
+import { buildTicket, customerAddress, isWholesaleMail, knownSenders, orderNumbers, pitchArchivable, sameEmail, shopAddresses, triage, TRIAGED_LABEL, WHOLESALE_FLAG, type FoundOrder } from "@/lib/cs/triage";
 import { FALLBACK_CATALOG } from "@/lib/cs/shopify-ops";
 import { extractJson } from "@/lib/cs/claude";
 import { isPlaceholder, type Ticket } from "@/lib/cs/types";
@@ -68,7 +68,7 @@ describe("ticket storage", () => {
 
   it("reads guardrail settings, with none meaning no limit", () => {
     const s = csSettingsFrom({ "cs.autoApprove": "Yes", "cs.editWindowHours": "3", "cs.cancelWindowHours": "none", "cs.editCap": "$75", "cs.cancelCap": "", "cs.signature": "a\\nb" });
-    expect(s).toEqual({ autoApprove: true, editWindowHours: 3, cancelWindowHours: null, editCap: 75, cancelCap: null, signature: "a\nb", archivePitches: true });
+    expect(s).toEqual({ autoApprove: true, editWindowHours: 3, cancelWindowHours: null, editCap: 75, cancelCap: null, signature: "a\nb", archivePitches: true, wholesaleTags: ["wholesale"] });
   });
 });
 
@@ -291,6 +291,47 @@ describe("triage", () => {
     expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:02:00 +0000" }, "pat@example.com", "t2")?.id).toBe("a");
     expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:10:00 +0000" }, "pat@example.com", "t2")).toBeUndefined();
     expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:01:00 +0000" }, "pat@example.com", "t1")).toBeUndefined();
+  });
+
+  it("leaves wholesale mail in the inbox: no ticket, no Claude call, no label or archive", async () => {
+    const { db, shop } = await desk();
+    await createRecords(db, "a@x.com", shops, [{ id: "s1", name: "Summit Shop", status: "Active Account", email: "buyer@summitshop.example" }]);
+    const mail = demoInbox();
+    mail.threads["w1"] = [{ id: "w1m", from: "Jo <buyer@summitshop.example>", to: "brent@avantclimbing.com", cc: "", replyTo: "", subject: "PO 1182 reorder", labels: ["INBOX"], text: "Please send 24 more.", date: "Fri, 11 Dec 2026 15:00:00 +0000" }];
+    const asked: string[] = [];
+    const ask: typeof demoAsk = async (sys, prompt) => {
+      asked.push(prompt);
+      return demoAsk(sys, prompt);
+    };
+    const summary = await triage({ db, shopify: () => shop, mail: () => mail, ask });
+    expect(summary, summary).toMatch(/1 wholesale email left in the inbox/);
+    expect(asked.some((p) => p.includes("buyer@summitshop.example"))).toBe(false);
+    expect(mail.archived).not.toContain("w1");
+    expect(mail.labels["w1"]).toBeUndefined();
+    expect((await get(db, "w1m")).flags).toEqual([WHOLESALE_FLAG]);
+  });
+
+  it("never archives mail Claude calls wholesale, even a \"thanks\" on orders@", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    mail.threads["w2"] = [{ id: "w2m", from: "Lee <lee@gearhut.example>", to: "orders@avantclimbing.com", cc: "", replyTo: "", subject: "Re: wholesale order", labels: ["INBOX", "Orders@"], text: "Got it, thanks!", date: "Fri, 11 Dec 2026 15:00:00 +0000" }];
+    const ask: typeof demoAsk = async (sys, prompt) => (prompt.includes("lee@gearhut.example") ? { notCs: true, noReplyNeeded: true, wholesale: true, reason: "retailer" } : demoAsk(sys, prompt));
+    const summary = await triage({ db, shopify: () => shop, mail: () => mail, ask });
+    expect(summary, summary).toMatch(/1 wholesale email left in the inbox/);
+    expect(mail.archived).not.toContain("w2");
+    expect((await get(db, "w2m")).flags).toEqual([WHOLESALE_FLAG]);
+  });
+
+  it("spots a wholesale account by its Shopify customer tag on its own order", () => {
+    const order = (email: string, tags: string[], name = "#20001") => ({ id: "o", name, email, tags: [], customer: { id: "c", displayName: "X", tags } }) as unknown as FoundOrder;
+    const p = { sender: "buyer@shop.example", numbers: [], tags: ["wholesale", "wholesale-DDP"], shopEmails: new Set<string>() };
+    expect(isWholesaleMail({ ...p, orders: [order("buyer@shop.example", ["Wholesale-DDP"])] })).toBe(true);
+    expect(isWholesaleMail({ ...p, orders: [order("buyer@shop.example", ["vip"])] })).toBe(false);
+    // Someone else's wholesale order found by a name search doesn't count...
+    expect(isWholesaleMail({ ...p, orders: [order("other@x.example", ["wholesale"])] })).toBe(false);
+    // ...unless the email names that order.
+    expect(isWholesaleMail({ ...p, numbers: ["20001"], orders: [order("other@x.example", ["wholesale"])] })).toBe(true);
+    expect(shopAddresses(["A@Shop.example, b@shop.example", "", "n/a"])).toEqual(new Set(["a@shop.example", "b@shop.example"]));
   });
 
   it("labels and archives a cold pitch, but never a known vendor or a thread Avant wrote in", async () => {
