@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
 import { MemorySheet } from "@/lib/memory-sheet";
 import { fulfillmentInvoiceLines } from "@/schema/db";
-import { checkClaudeInvoice, classify, importNlInvoices, monthlyNl, parseUblInvoice, type MailFile } from "@/lib/fulfillment";
+import { checkClaudeInvoice, importNlInvoices, importUsBills, parseUblInvoice, type MailFile } from "@/lib/fulfillment";
+import { classifyLine } from "@/lib/fulfillment-detail";
+import { fulfillmentCharges } from "@/schema/db";
 
 beforeEach(() => {
   process.env.AVANT_OPS_DB_SHEET_ID = "db";
@@ -38,13 +40,15 @@ describe("3PL NL invoices", () => {
     ]);
   });
 
-  it("puts lines in categories", () => {
-    expect(classify("Import duties - Waywill 8467242361")).toBe("Customs");
-    expect(classify("Import Duty")).toBe("Customs");
-    expect(classify("Advance payment commission")).toBe("Broker");
-    expect(classify("Pick fee per order")).toBe("Fulfillment");
-    expect(classify("PostNL parcel EU zone 2")).toBe("Fulfillment");
-    expect(classify("Something new")).toBe("Other");
+  it("puts invoice lines in buckets (stock import duties apart from fulfillment)", () => {
+    expect(classifyLine("Import duties - Waywill 8467242361")).toBe("Stock import duties");
+    expect(classifyLine("Import Duty")).toBe("Stock import duties");
+    expect(classifyLine("Advance payment commission")).toBe("Stock import duties");
+    expect(classifyLine("Outbound 11-2026")).toBe("Pick & pack");
+    expect(classifyLine("Invoice specification parcels DPD")).toBe("Postage");
+    expect(classifyLine("Storage 11-2026")).toBe("Storage");
+    expect(classifyLine("Inbound")).toBe("Inbound");
+    expect(classifyLine("Something new")).toBe("Other");
   });
 
   it("checks what Claude read from a PDF", () => {
@@ -73,21 +77,24 @@ describe("3PL NL invoices", () => {
     expect(s1).toContain("Imported 2 3PL NL invoices (2 lines): 20260197, 260244.");
     expect(pdfReads).toBe(1);
     const rows = (await db.readTable(fulfillmentInvoiceLines)).map((r) => [r.values.invoiceNumber, r.values.category, r.values.source]);
-    expect(rows).toEqual([["20260197", "Customs", "xml"], ["260244", "Fulfillment", "pdf (Claude)"]]);
+    expect(rows).toEqual([["20260197", "Stock import duties", "xml"], ["260244", "Pick & pack", "pdf (Claude)"]]);
     expect(await importNlInvoices({ db, mail, readPdf, query: "q" })).toBe("No new 3PL NL invoices.");
     expect(pdfReads).toBe(1);
   });
 
-  it("rolls up months: orders collected vs invoiced", () => {
-    const rows = monthlyNl(
-      [{ name: "#1", createdAt: "2026-03-31T23:30:00Z", subtotal: 100, shipping: 10, duties: 20, country: "DE" }],
-      [{ invoiceDate: "2026-04-05", amount: 50, currency: "EUR", category: "Fulfillment" }, { invoiceDate: "2026-04-05", amount: 20, currency: "EUR", category: "Customs" }, { invoiceDate: "2026-04-05", amount: 5, currency: "EUR", category: "Broker" }],
-      1.1,
-    );
-    // 23:30 UTC on Mar 31 is April 1 in Amsterdam.
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ month: "2026-04", orders: 1, collectedShipping: 10, invoicedFulfillmentEur: 50, invoicedUsd: 82.5 });
-    expect(rows[0].shippingRatio).toBeCloseTo(10 / 55);
-    expect(rows[0].dutiesRatio).toBeCloseTo(20 / 27.5);
+  it("imports each US bill CSV once, per-order charges with the order number", async () => {
+    const db = new SheetsDb(new MemorySheet({}));
+    const csv = [
+      "Bill # (bill),Date (charge),Category (charge),Fee (charge),Description (charge),Order # (shipment),Country (shipment),Total (charge)",
+      "77001,2026-11-30,order,Postage,USPS Priority,#19401,US,9.85",
+      "77001,2026-11-30,order,Pick fee,,#19401,US,3.50",
+      '77001,2026-11-30,storage,Storage,"Bins, shelves",,,42.00',
+    ].join("\n");
+    const files: Record<string, MailFile[]> = { m1: [{ name: "otw1ut_bill_for_avantclimbinginnovations_77001_x.csv", type: "text/csv", data: Buffer.from(csv) }] };
+    const mail = { search: async () => ["t1"], thread: async () => [{ id: "m1" }], files: async (id: string) => files[id] ?? [] };
+    expect(await importUsBills({ db, mail, query: "q" })).toBe("Imported 1 US warehouse bill (3 charges): 77001.");
+    const rows = (await db.readTable(fulfillmentCharges)).map((r) => [r.values.category, r.values.orderRef ?? "", r.values.amount]);
+    expect(rows).toEqual([["Postage", "#19401", 9.85], ["Pick & pack", "#19401", 3.5], ["Storage", "", 42]]);
+    expect(await importUsBills({ db, mail, query: "q" })).toBe("No new US warehouse bills.");
   });
 });

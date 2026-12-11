@@ -501,4 +501,27 @@ create index if not exists "my_gmail_identity" on "my_gmail" ("thread_id");
     id: "0010_my_gmail_remind",
     sql: `alter table "my_gmail" add column if not exists "remind_at" text;`,
   },
+  {
+    id: "0011_fulfillment_charges",
+    sql: `
+create table if not exists "fulfillment_charges" (
+  "_sheet_row" integer,
+  "id" text,
+  "warehouse" text,
+  "invoice_number" text,
+  "charge_date" text,
+  "category" text,
+  "description" text,
+  "order_ref" text,
+  "country" text,
+  "amount" double precision,
+  "currency" text,
+  "source_file" text,
+  "gmail_id" text,
+  "imported_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "fulfillment_charges_identity" on "fulfillment_charges" ("id");
+`,
+  },
 ];
