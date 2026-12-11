@@ -391,3 +391,12 @@ button.pill { border: none; }
 .comments li { border-left: 3px solid var(--line); padding: 4px 10px; margin-bottom: 10px; }
 .comments .who { font-size: 12px; color: var(--muted); }
 .comment-form textarea { width: 100%; min-height: 70px; }
+
+/* Desk: "Check mail now" call to action under the counts. */
+.csdesk .sync-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.csdesk .sync-btn { background: var(--red); color: #fff; border: none; border-radius: 6px; padding: 7px 14px; font-weight: 700; cursor: pointer; }
+.csdesk .sync-btn:hover { background: var(--red-2); }
+.csdesk .sync-btn:disabled { opacity: .6; cursor: wait; }
+.csdesk .sync-msg { font-size: 13px; text-transform: none; letter-spacing: 0; border: none; padding: 0; }
+.csdesk .sync-msg.good { color: #1d6b3a; }
+.csdesk .sync-msg.bad { color: var(--red); }
