@@ -402,6 +402,40 @@ export async function fetchVariantCosts(client: ShopifyClient): Promise<Map<stri
   return map;
 }
 
+/**
+ * Each SKU's page on the online store (the product's public URL with ?variant= so the right option is
+ * picked). SKUs whose product isn't published to the online store are left out.
+ */
+export async function fetchStoreUrls(client: ShopifyClient): Promise<Map<string, string>> {
+  const nodes = await paginate<
+    { sku: string | null; id: string; product: { onlineStoreUrl: string | null } | null },
+    { productVariants: Page<never> }
+  >(
+    client,
+    `query($cursor: String) {
+      productVariants(first: 250, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { sku id product { onlineStoreUrl } }
+      }
+    }`,
+    {},
+    (d) => d.productVariants,
+  );
+  return storeUrlMap(nodes);
+}
+
+export function storeUrlMap(nodes: { sku: string | null; id: string; product: { onlineStoreUrl: string | null } | null }[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const n of nodes) {
+    const sku = (n.sku ?? "").trim();
+    const base = n.product?.onlineStoreUrl;
+    if (!sku || !base || map.has(sku) || !/^https:\/\//.test(base)) continue;
+    const variant = n.id.split("/").pop();
+    map.set(sku, variant && /^\d+$/.test(variant) ? `${base}?variant=${variant}` : base);
+  }
+  return map;
+}
+
 /** Sets an inventory item's unit cost. Returns Shopify's error message, or null on success. */
 export async function setUnitCost(client: ShopifyClient, inventoryItemId: string, cost: number): Promise<string | null> {
   const data = await client.graphql<{ inventoryItemUpdate: { userErrors: { message: string }[] } }>(

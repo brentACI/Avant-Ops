@@ -3,6 +3,8 @@ import {
   currentEntryWeek,
   derive,
   isoWeek,
+  linkIcon,
+  rollingWeeks,
   isOverdue,
   mdWeeklyCost,
   monthlyBonus,
@@ -40,6 +42,11 @@ describe("weeks", () => {
     expect(isoWeek("2024-12-30")).toEqual({ year: 2025, week: 1 });
     expect(isoWeek("2026-11-30")).toEqual({ year: 2026, week: 49 });
     expect(isoWeek("2025-12-29")).toEqual({ year: 2026, week: 1 });
+    // ISO 8601: week 1 holds the year's first Thursday; some years have a week 53.
+    expect(isoWeek("2020-12-28")).toEqual({ year: 2020, week: 53 });
+    expect(isoWeek("2021-01-04")).toEqual({ year: 2021, week: 1 });
+    expect(isoWeek("2026-12-07")).toEqual({ year: 2026, week: 50 });
+    expect(isoWeek("2026-12-28")).toEqual({ year: 2026, week: 53 });
   });
 
   it("is due Wednesday 4 pm Pacific", () => {
@@ -145,5 +152,40 @@ describe("marketing submenu", () => {
       { sku: "1010", name: "B", retail: 25, barcode: "" },
     ]);
     expect(parseLinks("Air | https://app.air.inc\nbad | http://x\nhttps://trello.com")).toEqual([{ label: "Air", url: "https://app.air.inc" }]);
+  });
+});
+
+describe("rollingWeeks", () => {
+  const wk = (weekStart: string, sales: number, spend: number, roas: number, firsts: number, submitted = true) => ({
+    weekStart, retailSales: sales, adSpend: spend, roas, firstTimeCustomers: firsts, mdCost: 100, hardware: 0, talent: 0,
+    submittedAt: submitted ? "2026-12-01T00:00:00Z" : null,
+  });
+  it("sums the 4 newest submitted weeks and skips drafts", () => {
+    const rows = [
+      wk("2026-11-02", 9999, 0, 1, 1),
+      wk("2026-11-09", 1000, 100, 2, 10),
+      wk("2026-11-16", 1000, 100, 4, 10),
+      wk("2026-11-23", 1000, 200, 5, 10),
+      wk("2026-11-30", 1000, 100, 6, 10),
+      wk("2026-12-07", 5000, 0, 0, 0, false),
+    ];
+    const r = rollingWeeks(rows, 0)!;
+    expect(r).toMatchObject({ from: "2026-11-09", to: "2026-12-06", weeks: 4, sales: 4000, cost: 900, firstTime: 40 });
+    expect(r.cac).toBe(22.5);
+    expect(r.pctOfSales).toBeCloseTo(0.225);
+    expect(r.roas).toBeCloseTo((200 + 400 + 1000 + 600) / 500);
+  });
+  it("is null before anything is submitted", () => {
+    expect(rollingWeeks([wk("2026-11-30", 1, 1, 1, 1, false)], 0)).toBeNull();
+  });
+});
+
+describe("linkIcon", () => {
+  it("picks an icon from the address", () => {
+    expect(linkIcon("https://app.air.inc/a/x")).toBe("🖼️");
+    expect(linkIcon("https://trello.com/b/123")).toBe("📋");
+    expect(linkIcon("https://docs.google.com/spreadsheets/d/1")).toBe("📊");
+    expect(linkIcon("https://docs.google.com/document/d/1")).toBe("📝");
+    expect(linkIcon("https://example.com")).toBe("🔗");
   });
 });

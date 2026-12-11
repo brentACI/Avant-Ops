@@ -17,6 +17,8 @@ import {
   monthLabel,
   monthlyBonus,
   pendingWeeks,
+  rollingWeeks,
+  type Rolling,
   shortDate,
   TARGET_CAC,
   TARGET_PCT,
@@ -27,9 +29,9 @@ import {
   weekMonth,
 } from "@/lib/marketing";
 import { SheetError } from "@/components/SheetError";
-import { PendingButton } from "@/components/PendingButton";
 import { MarketingNav } from "@/components/MarketingNav";
-import { reopenWeek, saveWeek } from "./actions";
+import { saveWeek } from "./actions";
+import { WeekEditDialog } from "@/components/WeekEditDialog";
 
 export const metadata: Metadata = { title: "Marketing" };
 
@@ -81,7 +83,7 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
         <WeekForm key={w} weekStart={w} row={rows.find((r) => r.weekStart === w)} settings={settings} overdue={isOverdue(w, now, tz)} mdNow={mdNow} />
       ))}
 
-      {months[0] && <MonthSummary m={months[0]} roas={monthRoas(rows, months[0].month)} />}
+      <RollingSummary r={rollingWeeks(rows, mdNow)} month={months[0]} />
 
 
       <h2>Weekly results</h2>
@@ -141,42 +143,46 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
   );
 }
 
-/** The current month at a glance: bonus so far, and the two targets that drive it. */
-function MonthSummary({ m, roas }: { m: MonthTotal; roas: number | null }) {
-  const pct = m.sales ? m.cost / m.sales : null;
+/**
+ * Headline numbers over a rolling 4 weeks (Brent, 2026-12-11: the old month-to-date bar was unclear),
+ * plus the month's bonus so far on its own line, since the bonus is paid by month.
+ */
+function RollingSummary({ r, month }: { r: Rolling | null; month?: MonthTotal }) {
+  if (!r) return null;
   return (
-    <div className="mk-summary card">
-      <div>
-        <span>{monthLabel(m.month)} bonus{m.complete ? "" : " so far"}</span>
-        <strong className="mk-bonus big">{usd(m.bonus)}</strong>
+    <div className="mk-summary-wrap card">
+      <p className="mk-summary-title">
+        <strong>Rolling 4 weeks</strong> <span className="muted">· {weekLabel(r.from).split(" – ")[0]} – {shortDate(r.to)}{r.weeks < 4 ? ` (only ${r.weeks} submitted)` : ""}</span>
+      </p>
+      <div className="mk-summary">
+        <div>
+          <span>Retail sales</span>
+          <strong>{usd(r.sales)}</strong>
+        </div>
+        <div>
+          <span>Marketing cost</span>
+          <strong>{usd(r.cost)}</strong>
+        </div>
+        <div>
+          <span>% of sales (target &lt; {TARGET_PCT * 100}%)</span>
+          <strong className={r.pctOfSales !== null && r.pctOfSales >= TARGET_PCT ? "mk-miss-text" : "mk-hit-text"}>{r.pctOfSales === null ? "–" : `${(r.pctOfSales * 100).toFixed(1)}%`}</strong>
+        </div>
+        <div>
+          <span>CAC (target &lt; ${TARGET_CAC})</span>
+          <strong className={r.cac !== null && r.cac >= TARGET_CAC ? "mk-miss-text" : "mk-hit-text"}>{money(r.cac)}</strong>
+        </div>
+        <div>
+          <span>Ad ROAS (target {TARGET_ROAS}+)</span>
+          <strong className={`mk-roas-big ${r.roas === null ? "" : r.roas >= TARGET_ROAS ? "mk-hit-text" : "mk-miss-text"}`}>{r.roas === null ? "–" : r.roas.toFixed(1)}</strong>
+        </div>
       </div>
-      <div>
-        <span>Retail sales</span>
-        <strong>{usd(m.sales)}</strong>
-      </div>
-      <div>
-        <span>Marketing cost</span>
-        <strong>{usd(m.cost)}</strong>
-      </div>
-      <div>
-        <span>Ad ROAS (target {TARGET_ROAS}+)</span>
-        <strong className={`mk-roas-big ${roas === null ? "" : roas >= TARGET_ROAS ? "mk-hit-text" : "mk-miss-text"}`}>{roas === null ? "–" : roas.toFixed(1)}</strong>
-      </div>
-      <div>
-        <span>% of sales (target &lt; {TARGET_PCT * 100}%)</span>
-        <strong className={pct !== null && pct >= TARGET_PCT ? "mk-miss-text" : "mk-hit-text"}>{pct === null ? "–" : `${(pct * 100).toFixed(1)}%`}</strong>
-      </div>
+      {month && (
+        <p className="mk-summary-bonus">
+          {monthLabel(month.month)} bonus{month.complete ? "" : " so far"}: <span className="mk-bonus">{usd(month.bonus)}</span>
+        </p>
+      )}
     </div>
   );
-}
-
-/** The month's ad ROAS: each week's ROAS weighted by its ad spend (a plain average when there's no spend). */
-function monthRoas(rows: Values[], month: string): number | null {
-  const weeks = rows.filter((r) => weekMonth(String(r.weekStart)) === month && num(r.roas) !== null);
-  if (!weeks.length) return null;
-  const spend = weeks.reduce((s, r) => s + (num(r.adSpend) ?? 0), 0);
-  if (spend > 0) return weeks.reduce((s, r) => s + num(r.roas)! * (num(r.adSpend) ?? 0), 0) / spend;
-  return weeks.reduce((s, r) => s + num(r.roas)!, 0) / weeks.length;
 }
 
 function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: boolean }) {
@@ -208,10 +214,12 @@ function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: 
           <span className="mk-status">
             <span className="pill pill-closed" title={`by ${r.submittedBy ?? ""}`}>Submitted</span>
             {isAdmin && (
-              <form action={reopenWeek}>
-                <input type="hidden" name="weekStart" value={start} />
-                <PendingButton pendingText="Reopening…">Reopen</PendingButton>
-              </form>
+              <WeekEditDialog
+                weekStart={start}
+                title={`week ${isoWeek(start).week}: ${weekLabel(start)}`}
+                fields={ENTERED_FIELDS.map((f) => ({ key: f.key, label: f.label }))}
+                values={Object.fromEntries([...ENTERED_FIELDS.map((f) => f.key), "notes"].map((k) => [k, r[k] == null ? "" : String(r[k])]))}
+              />
             )}
           </span>
         ) : (

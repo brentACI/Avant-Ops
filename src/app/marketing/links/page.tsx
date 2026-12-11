@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { readSettings } from "@/lib/records";
-import { parseLinks } from "@/lib/marketing";
+import { linkIcon, parseLinks } from "@/lib/marketing";
 import { SheetError } from "@/components/SheetError";
 import { MarketingNav } from "@/components/MarketingNav";
 
@@ -43,7 +43,7 @@ async function Links() {
         {links.map((l) => (
           <li key={l.url}>
             <a href={l.url} target="_blank" rel="noopener noreferrer">
-              <strong>{l.label} ↗</strong>
+              <strong><span className="link-icon" aria-hidden="true">{linkIcon(l.url)}</span>{l.label} ↗</strong>
               <span>{new URL(l.url).hostname.replace(/^www\./, "")}</span>
             </a>
           </li>
