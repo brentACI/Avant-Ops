@@ -254,7 +254,9 @@ When a PO is Ordered (or on a "Send to ShipHero" button), the app creates the ma
 in ShipHero through its API, so the US warehouse expects the stock with no manual entry: vendor,
 SKUs, quantities for the US warehouse, expected date. ShipHero's PO number is saved on the PO; edits
 and cancels sync. Later: read received quantities back from ShipHero to mark lines Received. Needs a
-ShipHero API account (Brent).
+ShipHero API account (Brent). **Keys:** the access and refresh tokens are stored in Settings →
+Connections (2026-12-11); the app renews the access token with the refresh token (it expires about
+every 28 days, `POST https://public-api.shiphero.com/auth/refresh`) and saves the new one.
 
 ### 21. Monthly directional report (added 2026-12-11)
 
@@ -332,6 +334,11 @@ on POs, Inventory, Products, Vendors, Sales report and Team Notes (no desk, mark
   The app never sends money by itself.
 - **Paid on the PO:** deposit and balance (amount, date, fees) saved on the PO, so "POs to pay" shows
   exactly what's owed and landed cost includes payment fees.
+- **P&L tab (QuickBooks Online):** Brent connects QuickBooks once (an Intuit app, Client ID and Secret
+  saved in Settings → Connections since 2026-12-11; then a "Connect QuickBooks" button where Brent
+  approves the Intuit sign-in, and the app keeps the refresh token in Secret Manager). Finance → P&L shows
+  the QuickBooks Profit and Loss report by month and year to date, next to the app's own Shopify sales,
+  COGS and marketing cost, so gaps stand out. Finance only; full financial detail is fine there.
 - Later: monthly close helpers from the checklist (Shopify payout and fees entry, accrued EU
   fulfillment, inventory value vs books).
 
