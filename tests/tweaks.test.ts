@@ -21,6 +21,17 @@ describe("columns added later", () => {
     expect(header).toEqual([...old, "Website / Store URL"]);
   });
 
+  it("widens a tab whose grid ends at its last header before adding the column", async () => {
+    const old = vendors.columns.filter((c) => !c.addedLater).map((c) => c.header);
+    const sheet = new FakeSheet({ Vendors: [[...old]] });
+    sheet.columnCounts.Vendors = old.length;
+    const db = new SheetsDb(sheet);
+    await db.readTable(vendors);
+    const [header] = await sheet.getValues("db", "'Vendors'!A1:ZZ1");
+    expect(header).toEqual([...old, "Website / Store URL"]);
+    expect(sheet.columnCounts.Vendors).toBe(old.length + 1);
+  });
+
   it("still refuses a tab with a missing column that wasn't added later", async () => {
     const broken = vendors.columns.filter((c) => c.key !== "email").map((c) => c.header);
     const db = new SheetsDb(new FakeSheet({ Vendors: [broken] }));
