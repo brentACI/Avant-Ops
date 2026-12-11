@@ -18,6 +18,7 @@ import type { AskJson } from "../cs/claude";
 import type { FileStore } from "../files";
 import { alertJobFailed, alertOnChange, failingFromSummary, runChecks, summarize, type CheckDeps } from "../connections";
 import { readSettings } from "../records";
+import type { BackupStore } from "../backup";
 
 const alertTo = async (db: SheetsDb) =>
   String((await readSettings(db)).values["alerts.to"] ?? "")
@@ -97,8 +98,13 @@ export const JOBS = {
     schedule: "Every morning (in the morning run)",
     text: "Copies every table from the Google Sheet into the Cloud SQL database (replacing yesterday's copy), so the two can be compared before the app switches over. The Sheet stays the live database.",
   },
+  backup: {
+    title: "Off-site backup",
+    schedule: "Every other Monday-ish: the morning run starts one when the last is 14 days old",
+    text: "Copies every app table into a dated Google Sheet, and Shopify products, customers, orders and inventory into CSV files, in the Shared drive \"Avant HQ backups\". Keeps the newest 12 copies. Read only everywhere else.",
+  },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, VAT, database copy)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, VAT, database copy, backup when due)",
     schedule: "Used by the scheduler",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -121,6 +127,14 @@ export interface JobDeps {
   /** Sends error alerts (always on, even when a manual run skips the report email). */
   alertMailer?: Mailer | null;
   checks?: () => CheckDeps;
+  /** Where off-site backups go (the Shared drive). */
+  backupStore?: () => BackupStore;
+}
+
+/** When the last backup was saved, from the Job Runs log (it can run alone or inside the morning run). */
+export async function lastBackupAt(db: SheetsDb): Promise<string | null> {
+  const runs = (await db.readTableIfExists(jobRuns)).map((r) => r.values).filter((v) => String(v.summary ?? "").includes(`Saved "Avant HQ backup`));
+  return runs.map((v) => String(v.startedAt)).sort().pop() ?? null;
 }
 
 async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promise<string> {
@@ -143,6 +157,19 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       const [{ getPool }, { mirrorAll }] = await Promise.all([import("../pg"), import("../pg-mirror")]);
       return (await mirrorAll(await getPool(), deps.db)).summary;
     }
+    case "backup": {
+      if (!deps.backupStore) throw new Error("Backups aren't set up in this runner.");
+      const { runBackup } = await import("../backup");
+      const { todayIso } = await import("../forms");
+      const { reportTimeZone } = await import("../reports");
+      let shopify: ShopifyClient | null = null;
+      try {
+        shopify = deps.shopify();
+      } catch {
+        shopify = null;
+      }
+      return runBackup({ db: deps.db, shopify, store: deps.backupStore(), date: todayIso(reportTimeZone()) });
+    }
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
@@ -164,6 +191,9 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
       // Last, so the copy has this morning's sync and sample updates.
       const { pgAvailable } = await import("../pg");
       if (pgAvailable()) steps.push("db-mirror");
+      // Every other week, after everything else (it reads the freshest data).
+      const { backupDue } = await import("../backup");
+      if (deps.backupStore && backupDue(await lastBackupAt(deps.db).catch(() => null), new Date())) steps.push("backup");
       for (const step of steps) {
         try {
           parts.push(await runOnce(step, deps));

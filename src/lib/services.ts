@@ -8,6 +8,7 @@ import { GmailMailer, MemoryMailer, type Mailer } from "./mail";
 import type { JobDeps } from "./jobs";
 import { GmailDesk, type CsMail } from "./cs/gmail";
 import { GcsFiles, MemoryFiles, type FileStore } from "./files";
+import { DriveBackupStore, MemoryBackupStore, type BackupStore } from "./backup";
 import { shipheroConfigured, shipheroPing } from "./shiphero";
 import { qbPing, qbStatus } from "./quickbooks";
 import { pgAvailable } from "./pg";
@@ -104,8 +105,15 @@ export async function connections() {
 
 export const isDemo = demo;
 
+let backupStore: BackupStore | null = null;
+/** The Shared drive for off-site backups (memory in demo mode). */
+export function getBackupStore(): BackupStore {
+  backupStore ??= demo() ? new MemoryBackupStore() : new DriveBackupStore();
+  return backupStore;
+}
+
 export function jobDeps(sendEmail = true): JobDeps {
-  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps };
+  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore };
 }
 
 const GMAIL_SCOPE = { send: "https://www.googleapis.com/auth/gmail.send", modify: "https://www.googleapis.com/auth/gmail.modify" };
