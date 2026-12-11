@@ -5,6 +5,7 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { INVALID, parseInput } from "@/lib/forms";
 import { saveRecordEdits } from "@/lib/records";
+import { hasLookups, lookupProblems, readLookupLists } from "@/lib/lookups";
 import { getColumn, sameValue, validateValue } from "@/lib/schema";
 import { PRODUCT_EDITABLE_FIELDS, products } from "@/schema/db";
 import type { CellValue } from "@/schema/types";
@@ -42,6 +43,10 @@ export async function bulkEditProductsAction(_prev: BulkResult | null, form: For
       wanted.set(sku, { ...(wanted.get(sku) ?? {}), [key]: { next, before } });
     }
   });
+  if (wanted.size && hasLookups("products", fields)) {
+    const lists = await readLookupLists(getDb());
+    for (const [sku, cells] of wanted) errors.push(...lookupProblems("products", Object.fromEntries(Object.entries(cells).map(([k, c]) => [k, c.next])), lists, `${sku}: `));
+  }
   if (errors.length) return { ok: false, message: `Nothing saved. ${errors.slice(0, 5).join(" ")}` };
   if (!wanted.size) return { ok: true, message: "No changes." };
 

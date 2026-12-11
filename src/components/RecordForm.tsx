@@ -14,7 +14,7 @@ export interface FieldDef {
   wide?: boolean;
   multiline?: boolean;
   required?: boolean;
-  /** Suggestions for a text field (datalist). */
+  /** A pick list for a text field that must name an existing record (e.g. a vendor). */
   suggestions?: string[];
   /** Pick any number of these (stored comma-separated in one cell). */
   choices?: string[];
@@ -70,6 +70,12 @@ export function RecordForm({
               <select name={`f_${f.key}`} defaultValue={str(values[f.key]) || f.options?.[0]}>
                 {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
+            ) : f.suggestions ? (
+              <select name={`f_${f.key}`} defaultValue={str(values[f.key])} required={f.required}>
+                <option value="">(none)</option>
+                {str(values[f.key]) && !f.suggestions.includes(str(values[f.key])) && <option value={str(values[f.key])}>{str(values[f.key])} (not in list)</option>}
+                {f.suggestions.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
             ) : f.multiline ? (
               <textarea name={`f_${f.key}`} rows={f.key === "body" ? 16 : 3} defaultValue={str(values[f.key])} />
             ) : (
@@ -78,15 +84,9 @@ export function RecordForm({
                 type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
                 step={f.type === "number" ? "any" : undefined}
                 defaultValue={str(values[f.key])}
-                list={f.suggestions ? `dl-${f.key}` : undefined}
               />
             )}
             {mode === "edit" && <input type="hidden" name={`o_${f.key}`} value={str(values[f.key])} />}
-            {f.suggestions && (
-              <datalist id={`dl-${f.key}`}>
-                {f.suggestions.map((s) => <option key={s} value={s} />)}
-              </datalist>
-            )}
           </label>
         ))}
       </fieldset>
