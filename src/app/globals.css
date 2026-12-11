@@ -391,3 +391,16 @@ button.pill { border: none; }
 .comments li { border-left: 3px solid var(--line); padding: 4px 10px; margin-bottom: 10px; }
 .comments .who { font-size: 12px; color: var(--muted); }
 .comment-form textarea { width: 100%; min-height: 70px; }
+/* Section tabs (e.g. Products / Issues / COGS vs Shopify). */
+.subnav { display: flex; gap: 2px; border-bottom: 2px solid var(--line); margin: 4px 0 14px; }
+.subnav a { padding: 8px 14px; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -2px; font-weight: 600; }
+.subnav a:hover { color: var(--charcoal); }
+.subnav a.active { color: var(--charcoal); border-bottom-color: var(--red); }
+/* Toolbar for ticked rows: grouped, and greyed out until something is ticked. */
+.sel-toolbar { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.sel-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-left: auto; }
+.tool-group { display: inline-flex; align-items: center; gap: 6px; }
+.tool-group + .tool-group { border-left: 1px solid var(--line); padding-left: 14px; }
+.tool-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+form[data-selected="0"] .sel-actions button { opacity: .45; pointer-events: none; }
+form:not([data-selected="0"]) .sel-hint { display: none; }

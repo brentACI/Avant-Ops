@@ -22,6 +22,7 @@ export function SelectAll({ name, prefix, label = "Select all" }: { name?: strin
     const showCount = () => {
       const n = boxes().filter((b) => b.checked).length;
       form.querySelectorAll<HTMLElement>("[data-selected-count]").forEach((el) => (el.textContent = n ? `${n} selected` : ""));
+      form.dataset.selected = String(n);
     };
     let last: HTMLInputElement | null = null;
     const onClick = (e: MouseEvent) => {

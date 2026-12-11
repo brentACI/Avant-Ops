@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Link from "next/link";
+import { ProductsNav } from "@/components/ProductsNav";
 import type { Metadata } from "next";
 import { products } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "COGS vs Shopify" };
 export default function ShopifyCostsPage() {
   return (
     <section>
-      <p><Link href="/products" className="back">← All products</Link></p>
       <h1>COGS vs Shopify</h1>
+      <ProductsNav active="/products/shopify-costs" />
       <p className="muted">
         Compares each product&apos;s COGS in this app with the unit cost in Shopify, live. Tick the ones to fix and push the
         app&apos;s COGS to Shopify. Replaces the old &quot;Shopify Sync&quot; menu in Product MASTER.
