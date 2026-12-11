@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { poLines, products, PO_STATUSES, PO_EDITABLE_FIELDS } from "@/schema/db";
 import { buildPoLines, nextPoNumber, outstanding, poShared, receiveAllChanges, type NewLineInput } from "@/lib/po";
 import { syncLeadTimes } from "@/lib/po-sync";
-import { createRecords } from "@/lib/records";
+import { createRecords, saveRecordEdits } from "@/lib/records";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { diffForm, todayIso } from "@/lib/forms";
@@ -48,6 +48,17 @@ async function saveLine(
   } catch (e) {
     return `Saved, but the Change Log entry failed: ${errorMessage(e)}`;
   }
+}
+
+/**
+ * Writes many PO lines in one go (one read to re-check the rows, one batched write, one Change Log
+ * append), so whole-PO actions stay fast and under Google's write limits. Stamps Last Updated/By.
+ */
+async function saveLines(email: string, edits: { record: SheetRecord; changes: Record<string, CellValue> }[]): Promise<string | null> {
+  if (!edits.length) return null;
+  const today = todayIso();
+  const { warning } = await saveRecordEdits(getDb(), email, poLines, edits.map((e) => ({ record: e.record, changes: { ...e.changes, lastUpdated: today, updatedBy: email } })), "PO");
+  return warning;
 }
 
 /** Saves the changed fields of one PO line. */
@@ -98,13 +109,15 @@ export async function setPoStatus(_prev: ActionResult | null, form: FormData): P
   if (toChange.length === 0) return { ok: true, message: `Every line on PO ${poNumber} is already ${status}.` };
 
   const failed: string[] = [];
+  const batch: { record: SheetRecord; changes: Record<string, CellValue> }[] = [];
   for (const line of toChange) {
-    try {
-      const warning = await saveLine(user.email, line, { status }, { status: line.values.status });
-      if (warning) failed.push(`${line.values.sku}: ${warning}`);
-    } catch (e) {
-      failed.push(`${line.values.sku}: ${errorMessage(e)}`);
-    }
+    batch.push({ record: line, changes: { status } });
+  }
+  try {
+    const warning = await saveLines(user.email, batch);
+    if (warning) failed.push(warning);
+  } catch (e) {
+    failed.push(errorMessage(e));
   }
   refresh();
   if (failed.length) {
@@ -139,6 +152,7 @@ export async function receivePo(_prev: ActionResult | null, form: FormData): Pro
   let saved = 0;
   let full = 0;
   let partial = 0;
+  const batch: { record: SheetRecord; changes: Record<string, CellValue> }[] = [];
   for (const line of lines) {
     const id = String(line.values.lineId);
     if (!form.has(`rcv_${id}_us`) && !form.has(`rcv_${id}_nl`) && !form.has(`rcv_${id}_of`)) continue;
@@ -175,13 +189,14 @@ export async function receivePo(_prev: ActionResult | null, form: FormData): Pro
       expected.status = line.values.status;
     }
     if (left > 0 && got) partial++;
-    try {
-      const warning = await saveLine(user.email, line, changes, expected);
-      if (warning) problems.push(`${line.values.sku}: ${warning}`);
+    batch.push({ record: line, changes: changes });
       saved++;
-    } catch (e) {
-      problems.push(`${line.values.sku}: ${errorMessage(e)}`);
-    }
+  }
+  try {
+    const warning = await saveLines(user.email, batch);
+    if (warning) problems.push(warning);
+  } catch (e) {
+    problems.push(errorMessage(e));
   }
   refresh();
   if (problems.length) return { ok: false, message: `${saved} line${saved === 1 ? "" : "s"} saved. Problems: ${problems.join(" ")}` };
@@ -211,6 +226,7 @@ export async function closePo(_prev: ActionResult | null, form: FormData): Promi
   const today = todayIso();
   const problems: string[] = [];
   let short = 0;
+  const batch: { record: SheetRecord; changes: Record<string, CellValue> }[] = [];
   for (const line of lines) {
     const changes: Record<string, CellValue> = { status: "Closed" };
     const expected: Record<string, CellValue> = { status: line.values.status };
@@ -223,12 +239,13 @@ export async function closePo(_prev: ActionResult | null, form: FormData): Promi
       expected.notes = line.values.notes ?? null;
       short++;
     }
-    try {
-      const warning = await saveLine(user.email, line, changes, expected);
-      if (warning) problems.push(`${line.values.sku}: ${warning}`);
-    } catch (e) {
-      problems.push(`${line.values.sku}: ${errorMessage(e)}`);
-    }
+    batch.push({ record: line, changes: changes });
+  }
+  try {
+    const warning = await saveLines(user.email, batch);
+    if (warning) problems.push(warning);
+  } catch (e) {
+    problems.push(errorMessage(e));
   }
   refresh();
   if (problems.length) return { ok: false, message: `Problems closing PO ${poNumber}: ${problems.join(" ")}` };
@@ -330,17 +347,19 @@ export async function receiveAllAndClose(_prev: ActionResult | null, form: FormD
   if (!lines.length) return { ok: true, message: `PO ${poNumber} is already closed.` };
   const today = todayIso();
   const problems: string[] = [];
+  const batch: { record: SheetRecord; changes: Record<string, CellValue> }[] = [];
   for (const line of lines) {
     const rcv = receiveAllChanges(line.values);
     const changes: Record<string, CellValue> = { ...rcv, status: "Closed", ...(Object.keys(rcv).length ? { receivedDate: today } : {}) };
     const expected: Record<string, CellValue> = { status: line.values.status };
     for (const k of Object.keys(rcv)) expected[k] = line.values[k] ?? null;
-    try {
-      const warning = await saveLine(user.email, line, changes, expected);
-      if (warning) problems.push(`${line.values.sku}: ${warning}`);
-    } catch (e) {
-      problems.push(`${line.values.sku}: ${errorMessage(e)}`);
-    }
+    batch.push({ record: line, changes: changes });
+  }
+  try {
+    const warning = await saveLines(user.email, batch);
+    if (warning) problems.push(warning);
+  } catch (e) {
+    problems.push(errorMessage(e));
   }
   refresh();
   if (problems.length) return { ok: false, message: `Problems on PO ${poNumber}: ${problems.join(" ")}` };
@@ -367,6 +386,7 @@ export async function setPoDetails(_prev: ActionResult | null, form: FormData): 
   const norm = (v: CellValue | undefined) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim());
   const problems: string[] = [];
   let changed = 0;
+  const batch: { record: SheetRecord; changes: Record<string, CellValue> }[] = [];
   for (const line of lines) {
     const changes: Record<string, CellValue> = {};
     const expected: Record<string, CellValue> = {};
@@ -379,13 +399,14 @@ export async function setPoDetails(_prev: ActionResult | null, form: FormData): 
       expected.expectedOverride = line.values.expectedOverride ?? null;
     }
     if (!Object.keys(changes).length) continue;
-    try {
-      const warning = await saveLine(user.email, line, changes, expected);
-      if (warning) problems.push(`${line.values.sku}: ${warning}`);
+    batch.push({ record: line, changes: changes });
       changed++;
-    } catch (e) {
-      problems.push(`${line.values.sku}: ${errorMessage(e)}`);
-    }
+  }
+  try {
+    const warning = await saveLines(user.email, batch);
+    if (warning) problems.push(warning);
+  } catch (e) {
+    problems.push(errorMessage(e));
   }
   await syncLeadTimes(getDb(), user.email, { poNumber }).catch(() => 0);
   refresh();
