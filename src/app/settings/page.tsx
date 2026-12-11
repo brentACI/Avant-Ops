@@ -30,6 +30,6 @@ async function Settings() {
   } catch (e) {
     return <SheetError error={e} />;
   }
-  const defs = SETTING_DEFS.map((d) => ({ key: d.key, label: d.label, multiline: /address|terms/.test(d.key) || d.key.startsWith("warehouse.") }));
+  const defs = SETTING_DEFS.map((d) => ({ key: d.key, label: d.label, multiline: /address|terms|billTo|requirements/.test(d.key) || d.key.startsWith("warehouse.") }));
   return <SettingsForm defs={defs} values={values} />;
 }

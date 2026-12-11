@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
 
+/** The Avant Customer Service Desk (a Claude artifact for now; may move into this app later). */
+const CUSTOMER_SERVICE_URL = "https://claude.ai/artifact/LVgnYXzNTQgbKqYUkWhq11";
+
 export const metadata: Metadata = {
   title: { default: "Avant Ops", template: "%s · Avant Ops" },
   description: "Avant Climbing Innovations internal operations app",
@@ -24,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/vendors">Vendors</Link>
             <Link href="/notes">Notes</Link>
             <Link href="/settings">Settings</Link>
+            <a href={CUSTOMER_SERVICE_URL} target="_blank" rel="noreferrer">Customer service ↗</a>
           </nav>
         </header>
         <main className="content">{children}</main>

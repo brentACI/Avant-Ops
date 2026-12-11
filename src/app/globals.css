@@ -114,3 +114,17 @@ textarea { font: inherit; width: 100%; resize: vertical; }
 .note-body { white-space: pre-wrap; line-height: 1.6; font-size: 15px; }
 .edit-note summary { list-style: none; margin-bottom: 12px; }
 .edit-note summary::-webkit-details-marker { display: none; }
+.doc-facts { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 0; }
+.doc-bottom { display: flex; justify-content: space-between; gap: 24px; margin-top: 16px; align-items: flex-start; }
+.doc-notes { flex: 1; }
+.doc-notes h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 4px; }
+.doc-notes p { white-space: pre-line; font-size: 13px; }
+.doc-totals { border-collapse: collapse; min-width: 240px; }
+.doc-totals th { text-align: left; font-weight: 500; padding: 4px 12px 4px 0; color: var(--muted); }
+.doc-totals td { text-align: right; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.doc-totals .grand th, .doc-totals .grand td { font-weight: 700; color: var(--fg); border-top: 2px solid var(--charcoal); padding-top: 6px; }
+.doc-footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); text-align: center; }
+.doc-page2 { margin-top: 40px; }
+.doc-page2 h2 { font-size: 18px; margin-bottom: 8px; }
+.doc-page2 .doc-terms { color: var(--fg); font-size: 12.5px; }
+@media print { .doc-page2 { break-before: page; margin-top: 0; } }
