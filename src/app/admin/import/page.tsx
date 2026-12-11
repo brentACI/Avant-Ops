@@ -57,6 +57,13 @@ async function ImportTools() {
         values that differ from the app are listed and left alone. Safe to run twice.
       </p>
       <TicketImportForm kind="productData" />
+      <h2>Warehouse product export (.csv)</h2>
+      <p className="muted small">
+        A product CSV from the warehouse (ShipHero product table export or upload sheet). Uses the SKU, Tariff Code, Country Of Manufacture,
+        Customs Description, Weight (lb), Height, Width and Length columns it has; other columns are ignored. Fills only blank fields, lists
+        differences, safe to run twice.
+      </p>
+      <TicketImportForm kind="productData" />
     </>
   );
 }

@@ -16,3 +16,15 @@ describe("product customs & dimensions import", () => {
     expect(plan.unknown).toEqual(["9999"]);
   });
 });
+
+describe("warehouse csv", () => {
+  it("reads ShipHero columns, ignores the rest; HS codes compare by digits", async () => {
+    const { parseWarehouseCsv } = await import("@/lib/product-import");
+    const rows = parseWarehouseCsv('Name,On Hand,SKU,Tariff Code,Country Of Manufacture,Weight\n"Tee, XL",2,SHRT-XL,61091000,CN,0.3\n');
+    expect(rows).toEqual([{ sku: "SHRT-XL", values: { hsCode: "61091000", countryOfOrigin: "China", weightLbs: 0.3 } }]);
+    const products = [{ values: { sku: "SHRT-XL", hsCode: "6109.10.00", countryOfOrigin: "", weightLbs: null } }] as unknown as SheetRecord[];
+    const plan = planProductData(rows, products);
+    expect(plan.differs).toEqual([]);
+    expect(plan.edits[0].changes).toEqual({ countryOfOrigin: "China", weightLbs: 0.3 });
+  });
+});
