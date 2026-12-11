@@ -19,6 +19,7 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 10. Customer Service Desk | Desk at /cs (from the artifact), Claude triage job, guardrailed order changes, permissions change log | Customer Service Desk artifact | Live |
 | 11. Connections + alerts | Settings → Connections: live status dots, write-only API keys in Secret Manager, hourly check that emails admin@ on breakage; renamed Avant HQ | Manual gcloud secret steps | Live |
 | 12. Alert once + menu counts | One email per failure (not hourly); menu badges: open CS tickets, SKUs to order now; Home tiles by role (open tickets for CS; stock tiles need Inventory + POs); Inventory vendor column follows access; CS has no Products access by default | Hourly alerts | Live |
+| 13a. Product issues | Board under Products (was Trello): cards by priority, SKU filter, Done/Reopen, issues on each product page and on Create POs; Trello import | Trello "Product Issue Tracker" | In review |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
 
 ### Switch-over checklist (Brent)
@@ -102,13 +103,13 @@ Notes.** Steps the app can check itself (a product is Active in Shopify, a PO ex
 | Shipping revamp, bank changeover | One-off Notes checklists; shipping archived (done), bank changeover open (Backblaze, Allstate left). |
 
 Phases:
-1. Checklists in App Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Then archive the Google Doc with a link to App Notes.
+1. Checklists in App Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Every note and checklist gets an **Assigned role** dropdown (All, Admin, Purchasing, Product developer, Customer service): your role's items come first, and a due checklist shows on Home for that role. Then archive the Google Doc with a link to App Notes.
 2. PO placing/receiving checklist on the PO page.
 3. Product development data (stage, quotes, timeline, notes); move the 1026–1031 notes in.
 4. Self-checking launch checklist (may need the publications read scope).
 5. Automation: Shopify transfer from a PO (transfer scopes already granted), pre-filled finance numbers (payouts read scope), VIES check.
 
-Open: are the product stage names right? Move the Trello product issues tracker onto product pages? Finances checklist Admin-only?
+Open: are the product stage names right? Finances checklist Admin-only? (Trello product issues: moved into the app, see 13a.)
 
 ### Later
 
