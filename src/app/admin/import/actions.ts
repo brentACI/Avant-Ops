@@ -15,7 +15,7 @@ import { addTickets, parseTicketImport } from "@/lib/cs/store";
 import { addIssues, parseTrello } from "@/lib/issues";
 import { addNotes } from "@/lib/note-import";
 import { addImportedNotes, parseProductNotes } from "@/lib/product-notes";
-import { parseProductData, planProductData } from "@/lib/product-import";
+import { parseProductData, parseWarehouseCsv, planProductData } from "@/lib/product-import";
 import { saveRecordEdits } from "@/lib/records";
 import { products } from "@/schema/db";
 
@@ -178,9 +178,10 @@ export async function importProductData(_prev: ImportResult | null, form: FormDa
   const user = await getCurrentUser("import");
   if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
   const file = form.get("file");
-  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose a .json file first." };
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose a file first." };
   try {
-    const rows = parseProductData(JSON.parse(await file.text()));
+    const text = await file.text();
+    const rows = /\.csv$/i.test(file.name) || !text.trim().startsWith("[") ? parseWarehouseCsv(text) : parseProductData(JSON.parse(text));
     const db = getDb();
     const { edits, differs, unknown } = planProductData(rows, await db.readTable(products));
     const cells = edits.reduce((n, e) => n + Object.keys(e.changes).length, 0);
