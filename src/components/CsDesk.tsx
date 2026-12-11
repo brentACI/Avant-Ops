@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   approveAllDesk,
   loadDesk,
+  syncDesk,
   replanDesk,
   runDeskAction,
   saveDeskAnswers,
@@ -152,6 +153,17 @@ export function CsDesk({ initial }: { initial: DeskData }) {
     setLoadError(null);
     setData(r);
   }, []);
+
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const sync = useCallback(async () => {
+    setSyncing(true);
+    setSyncMsg(null);
+    const r = await syncDesk().catch((e: unknown) => ({ ok: false, message: e instanceof Error ? e.message : String(e) }));
+    setSyncMsg(r);
+    setSyncing(false);
+    await reload();
+  }, [reload]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -329,6 +341,12 @@ export function CsDesk({ initial }: { initial: DeskData }) {
             ))}
             {data.conn.demo && <span className="pill">Demo data</span>}
           </span>
+          {data.canEdit && (
+            <button className="pill setbtn" onClick={sync} disabled={syncing} title="Look for new customer email now (it also runs every 15 minutes)">
+              {syncing ? "Checking mail…" : "Check mail now"}
+            </button>
+          )}
+          {syncMsg && <span className={`pill ${syncMsg.ok ? "good" : "bad"}`}>{syncMsg.message}</span>}
           <span className={`pill${data.settings.autoApprove ? " good" : ""}`}>Auto Order Change - {data.settings.autoApprove ? "On" : "Off"}</span>
           {data.canSettings && (
             <button className="pill setbtn" aria-expanded={settingsOpen} aria-controls="cs-settings" onClick={() => setSettingsOpen((o) => !o)}>

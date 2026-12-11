@@ -57,6 +57,16 @@ export async function loadDesk(): Promise<DeskData | { error: string }> {
   }
 }
 
+/** "Check mail" on the desk: runs triage now (same as the 15-minute job) and logs it in Job Runs. */
+export async function syncDesk(): Promise<{ ok: boolean; message: string }> {
+  const user = await editor();
+  if (!user) return { ok: false, message: NO_ACCESS };
+  const { runJob } = await import("@/lib/jobs");
+  const { jobDeps } = await import("@/lib/services");
+  const { ok, summary } = await runJob("cs-triage", jobDeps(false), `desk (${user.email})`);
+  return { ok, message: summary };
+}
+
 async function editor() {
   return getCurrentUser("cs.edit");
 }
