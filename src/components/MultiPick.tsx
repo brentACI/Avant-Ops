@@ -14,11 +14,15 @@ export function MultiPick({ name, value, choices, disabled }: { name: string; va
   // Untouched picks send the cell back exactly as it was, so saving doesn't log a change.
   const out = joinVendors(picked) === joinVendors(splitVendors(value)) ? value : joinVendors(picked);
   const toggle = (c: string) => setPicked((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]));
+  // Collapsed: only the picked ones, so a long vendor list doesn't take over the form.
+  const [open, setOpen] = useState(false);
+  const shown = open ? all : all.filter((c) => picked.includes(c));
   return (
-    <span className="multi-pick">
+    <span className={`multi-pick${picked.length ? "" : " is-empty"}`}>
       <input type="hidden" name={name} value={out} />
       {all.length === 0 && <span className="muted small">No vendors yet.</span>}
-      {all.map((c) => (
+      {!open && !picked.length && all.length > 0 && <span className="muted small">None picked.</span>}
+      {shown.map((c) => (
         <button
           key={c}
           type="button"
@@ -30,6 +34,11 @@ export function MultiPick({ name, value, choices, disabled }: { name: string; va
           {picked.includes(c) ? "✓ " : ""}{c}
         </button>
       ))}
+      {all.length > picked.length && !disabled && (
+        <button type="button" className="chip more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? "▴ Show picked only" : `▾ Pick from ${all.length - picked.length} more`}
+        </button>
+      )}
     </span>
   );
 }

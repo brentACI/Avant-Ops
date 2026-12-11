@@ -38,6 +38,7 @@ export function RecordForm({
   fields,
   values,
   readOnly,
+  highlightEmpty,
 }: {
   mode: "edit" | "create";
   table: EditableTableKey;
@@ -47,6 +48,8 @@ export function RecordForm({
   values: Record<string, CellValue>;
   /** Show the values without letting this person save (their role can't edit this table). */
   readOnly?: boolean;
+  /** Yellow background on every field that's still blank (product page). */
+  highlightEmpty?: boolean;
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(
     mode === "edit" ? saveRecordAction : createRecordAction,
@@ -61,7 +64,7 @@ export function RecordForm({
           <input type="hidden" name="rowNumber" value={rowNumber} />
         </>
       )}
-      <fieldset className="fields" disabled={readOnly}>
+      <fieldset className={`fields${highlightEmpty ? " highlight-empty" : ""}`} disabled={readOnly}>
         {fields.map((f) => (
           <label key={f.key} className={f.wide ? "wide" : undefined}>
             {f.label}
@@ -79,13 +82,14 @@ export function RecordForm({
                 {f.suggestions.map((o) => <option key={o} value={o}>{f.suggestionLabels?.[o] ?? o}</option>)}
               </select>
             ) : f.multiline ? (
-              <textarea name={`f_${f.key}`} rows={f.key === "body" ? 16 : 3} defaultValue={str(values[f.key])} />
+              <textarea name={`f_${f.key}`} rows={f.key === "body" ? 16 : 3} defaultValue={str(values[f.key])} placeholder=" " />
             ) : (
               <input
                 name={`f_${f.key}`}
                 type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
                 step={f.type === "number" ? "any" : undefined}
                 defaultValue={str(values[f.key])}
+                placeholder=" "
               />
             )}
             {mode === "edit" && <input type="hidden" name={`o_${f.key}`} value={str(values[f.key])} />}

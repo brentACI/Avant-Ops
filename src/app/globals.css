@@ -487,3 +487,11 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .brand-thumb img { max-width: 90%; max-height: 100px; object-fit: contain; }
 .brand-thumb span { font-weight: 700; color: var(--muted); font-size: 20px; }
 .brand-meta { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; font-size: 13px; word-break: break-all; }
+
+/* Blank fields stand out (product page). Updates as you type: inputs carry placeholder=" ". */
+.highlight-empty input:placeholder-shown,
+.highlight-empty textarea:placeholder-shown,
+.highlight-empty select:has(option[value=""]:checked),
+.highlight-empty .multi-pick.is-empty { background: #fff4b8; border-color: #e6c84f; }
+.highlight-empty .multi-pick.is-empty { border: 1px solid #e6c84f; border-radius: 6px; padding: 4px; }
+.multi-pick .chip.more { border-style: dashed; color: var(--muted); }
