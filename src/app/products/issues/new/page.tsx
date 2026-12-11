@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { ISSUE_EDITABLE_FIELDS, productIssues, products } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
-import { fieldDefs } from "@/lib/fields";
+import { fieldDefs, skuLabels } from "@/lib/fields";
 import { RecordForm } from "@/components/RecordForm";
 import { SheetError } from "@/components/SheetError";
 
@@ -37,7 +37,7 @@ async function NewIssue({ searchParams }: { searchParams: PageProps<"/products/i
       mode="create"
       table="issues"
       values={{ sku: typeof sku === "string" ? sku : null, status: "Open", priority: "Fix Soon" }}
-      fields={fieldDefs(productIssues, ISSUE_EDITABLE_FIELDS, { sku: productRows.map((r) => String(r.values.sku)) })}
+      fields={fieldDefs(productIssues, ISSUE_EDITABLE_FIELDS, { sku: productRows.map((r) => String(r.values.sku)) }, {}, { sku: skuLabels(productRows) })}
     />
   );
 }

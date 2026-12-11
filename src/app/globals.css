@@ -344,7 +344,9 @@ fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .board-col.prio-monitor { border-top-color: #e3c24a; }
 .issue-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
 .issue-card p { margin: 0; }
-.issue-title { font-weight: 600; color: inherit; text-decoration: none; }
+.issue-title { font-weight: 400; color: inherit; text-decoration: none; }
+.issue-product { margin-bottom: 2px; }
+.issue-product strong { font-weight: 700; color: var(--charcoal); }
 .issue-title:hover { color: var(--red-2); }
 .issue-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .issue-actions .pill, td form .pill { font-size: 12px; padding: 2px 9px; cursor: pointer; }
