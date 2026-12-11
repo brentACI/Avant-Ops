@@ -40,8 +40,8 @@ async function BulkEdit({ searchParams }: { searchParams: PageProps<"/products/b
   }
   const chosen = skus.flatMap((sku) => rows.filter((r) => String(r.values.sku) === sku));
   const fields = PRODUCT_EDITABLE_FIELDS.map((k) => products.columns.find((c) => c.key === k)!)
-    // Subvendors are a multi-pick: edit them on the product page.
-    .filter((c) => !c.readOnly && !["updatedAt", "updatedBy", "subvendors"].includes(c.key))
+    // Subvendors are a multi-pick and launch checklist ticks are made on the product page.
+    .filter((c) => !c.readOnly && !["updatedAt", "updatedBy", "subvendors", "launchChecklist"].includes(c.key))
     .map((c) => ({ key: c.key, label: c.header, type: c.type, options: c.key === "primaryVendor" ? ["", ...vendorNames] : c.options }));
   const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
   return (
