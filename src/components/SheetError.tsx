@@ -6,7 +6,7 @@ export function SheetError({ error }: { error: unknown }) {
   const message = error instanceof Error ? error.message : String(error);
   return (
     <div className="error" role="alert">
-      <strong>{isSchema ? "The sheet's headers don't match" : "Couldn't load data from Google Sheets"}</strong>
+      <strong>{isSchema ? "The sheet's headers don't match" : "Couldn't load data from the database"}</strong>
       <pre>{message}</pre>
     </div>
   );
