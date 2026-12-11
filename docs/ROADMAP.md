@@ -113,6 +113,52 @@ Phases:
 
 Open: are the product stage names right? Finances checklist Admin-only? (Trello product issues: moved into the app, see 13a.)
 
+### 14. Marketing (new role and tab)
+
+A **Marketing** role and a **Marketing** tab in the top menu. Content creation stays in Trello and media
+stays in Air for now; the tab links out to them and replaces the "Avant Weekly Metrics Tracker" sheet
+(Google Sheet `1ZVVll3q…`, filled by the Marketing Director every Wednesday by 4 pm for the week before,
+then screenshotted to Brent).
+
+**Quick links** (top of the tab): Air (app.air.inc), Google Ads overview, Meta Ads Manager, the content
+Trello board (URL to add), Shopify Analytics. Editable in Settings.
+
+**Weekly dashboard**, one row per week (Mon–Sun), same columns as the sheet:
+
+| Column in the sheet | Source in the app |
+| --- | --- |
+| Week #, week start, week end | Auto (calendar) |
+| Total retail sales | **Auto, Shopify** (same retail/wholesale split as the daily report) |
+| 1st-time customers | **Auto, Shopify** (retail customers whose first order was that week) |
+| Average order value | **Auto, Shopify** (retail sales ÷ retail orders). The sheet's example row uses sales ÷ first-time customers; real rows were typed in as AOV, so the app uses true AOV. |
+| Emails sent | Auto if campaigns go out through Shopify Email (marketing activities API); otherwise entered |
+| Reels, photos posted | Entered by Marketing (later: Meta Graph API) |
+| FB + IG reach | Entered by Marketing as two numbers, FB and IG (the sheet adds them in one cell) (later: Meta Graph API) |
+| Total ad spend, ROAS average | Entered by Marketing from Google Ads + Meta Ads (later: Google Ads and Meta Marketing APIs) |
+| MD role cost | Auto from a Setting (now 1.1 × $3,450 / month ÷ 4 per week) |
+| Hardware / shooting gear; talent, contractors and other | Entered by Marketing |
+| Total marketing cost, % of retail sales (target < 15%), CAC (target < $15) | Auto (calculated) |
+| Monthly bonus: 1% of (month's retail sales − month's marketing cost) | Auto (calculated at month end, over that month's weeks) |
+
+**Weekly task:** each Monday the app opens last week's row with the Shopify numbers filled in. Until
+Marketing submits it, the Marketing menu item shows a badge and Home shows "Weekly metrics due Wed
+4 pm". On submit the row locks (admins can reopen) and Brent gets an email summary, which replaces the
+screenshot text. Targets show green or red.
+
+**Storage:** a "Marketing Weekly" tab in the DB (week start is the identity) holding only the entered
+numbers; Shopify numbers are recalculated live (a week that's past is cached). One-time import of the
+sheet's history (2025 week 1 onward) so charts start full.
+
+Phases:
+1. Marketing role + access area, tab with quick links.
+2. Weekly dashboard with Shopify numbers, entry form, badge and Home reminder, submit email, history import.
+3. Trends: sales, CAC and % of sales over time, target lines.
+4. Later: pull ad spend/ROAS from Google Ads and Meta, reach and post counts from Meta, so the weekly
+   entry shrinks to costs only.
+
+Open: the Trello board URL; whether Marketing should see sales numbers outside this tab (today Home's
+sales block needs "Sales" access); who besides Brent gets the weekly summary.
+
 ### Later
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags
