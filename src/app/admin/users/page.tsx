@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { adminEmails, AREAS, buildMatrix, parseRoles } from "@/lib/access";
-import { ROLES, roleAccess, users } from "@/schema/db";
+import { changeLog, ROLES, roleAccess, users } from "@/schema/db";
 import { SheetError } from "@/components/SheetError";
 import { AccessMatrixForm, UserForm } from "@/components/UsersForms";
 
@@ -23,10 +23,10 @@ export default function UsersPage() {
 async function Users() {
   const me = await getCurrentUser("users");
   if (!me) return <p className="error">Only admins can manage users and access.</p>;
-  let rows, access;
+  let rows, access, log;
   try {
     const db = getDb();
-    [rows, access] = await Promise.all([db.readTableIfExists(users), db.readTableIfExists(roleAccess)]);
+    [rows, access, log] = await Promise.all([db.readTableIfExists(users), db.readTableIfExists(roleAccess), db.readTableIfExists(changeLog)]);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -63,6 +63,58 @@ async function Users() {
       <h2>What each role can do</h2>
       <p className="muted small">None hides the area. View shows it read-only. Edit allows changes. Admins always have full access.</p>
       <AccessMatrixForm roles={others} areas={AREAS.map((a) => ({ id: a.id, title: a.title, help: a.help, levels: a.levels }))} matrix={matrix} />
+
+      <PermissionsLog rows={log.map((r) => r.values)} />
     </>
   );
+}
+
+const AREA_TITLES: Record<string, string> = Object.fromEntries(AREAS.map((a) => [a.id, a.title]));
+
+/** Every change to people and role access, newest first (from the Change Log). */
+function PermissionsLog({ rows }: { rows: Record<string, unknown>[] }) {
+  const entries = rows.filter((r) => r.table === users.name || r.table === roleAccess.name).reverse().slice(0, 300);
+  const what = (r: Record<string, unknown>) => {
+    const rec = String(r.recordId ?? "");
+    if (r.table === roleAccess.name) {
+      const [role, area] = rec.split(" / ");
+      return `${role}: ${AREA_TITLES[area] ?? area}`;
+    }
+    return rec;
+  };
+  const field = (r: Record<string, unknown>) =>
+    r.table === roleAccess.name ? "Access" : ({ email: "Added", name: "Name", roles: "Roles", active: "Active" } as Record<string, string>)[String(r.field)] ?? String(r.field);
+  return (
+    <>
+      <h2>Permissions change log</h2>
+      <p className="muted small">Who changed people or role access, and when (Pacific time). Newest first; the full history is in the Change Log tab.</p>
+      {entries.length === 0 ? (
+        <p className="muted">No changes yet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="grid">
+            <thead><tr><th>When</th><th>Changed by</th><th>Person or role</th><th>What</th><th>From</th><th>To</th></tr></thead>
+            <tbody>
+              {entries.map((r, i) => (
+                <tr key={i}>
+                  <td className="num">{fmtWhen(r.timestamp)}</td>
+                  <td>{String(r.user ?? "")}</td>
+                  <td>{what(r)}</td>
+                  <td>{field(r)}</td>
+                  <td>{String(r.oldValue ?? "")}</td>
+                  <td>{String(r.newValue ?? "")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+function fmtWhen(v: unknown): string {
+  const d = new Date(String(v ?? ""));
+  if (Number.isNaN(d.getTime())) return String(v ?? "");
+  return d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
