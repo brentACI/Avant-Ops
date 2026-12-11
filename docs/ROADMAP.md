@@ -16,6 +16,7 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 5. Products & COGS | Product and vendor editing, COGS History, per-product History, COGS vs Shopify check and push, spreadsheet-style bulk edit with "Apply to all", margin column | Label Generator COGS and "Shopify Sync" menus, COG History onEdit | Live |
 | 6. Labels | Case labels (4×6 in) and unit barcodes (60×25 mm, with or without origin), drawn in the app; one PDF per label with the old file names; ShipHero OTW upload CSV | Label Generator label menus, "Create OTW Upload" | Live (PDF download in PR "stockout-setting") |
 | 7. Shopify + scheduled jobs | Nightly Shopify sync into the DB, daily report on Home and by email, weekly retail email, Scheduled jobs page, Cloud Run job + Cloud Scheduler | Shopify Daily Automations (sync, daily and weekly triggers) | Live; scheduler and the Cloud Build switch in SETUP §8 |
+| 10. Customer Service Desk | Desk at /cs (from the artifact), Claude triage job, guardrailed order changes, permissions change log | Customer Service Desk artifact | In review |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
 
 ### Switch-over checklist (Brent)
@@ -57,6 +58,7 @@ Rollout checklist:
       the run.app URL: a DNS record at the domain host plus a Cloud Run domain mapping or load balancer
       that works with IAP
 - [ ] Verify the signed IAP JWT (`x-goog-iap-jwt-assertion`) instead of trusting the email header
+- Admin "View as" (Users & access): preview the app as one person or one role, with a glowing frame and an Exit button.
 
 ### 9. Remaining scripts
 
@@ -70,22 +72,24 @@ Rollout checklist:
   bigger, separate step.
 - **GMAIL to SHEETS:** Mantas's personal inbox logger. Not planned for the app; it can keep running as is.
 
-### 10. Customer Service Desk (after roles)
+### 10. Customer Service Desk (in review)
 
-The Avant Customer Service Desk is a Claude artifact today (tickets in its own database, Shopify
-through the connector); the app's "Customer service ↗" menu opens it. Decided 2026-12-11: after roles
-ship, build the desk into this app.
+The desk moved from the Claude artifact into the app (`/cs`, open to every role by default). It looks
+and works like the artifact: queue and ticket, draft reply, proposed actions with Approve all / Skip /
+Undo, $0 replacement orders, order edits and cancels with guardrails, "Update the plan" with Claude.
 
-- Tickets in the DB (a Tickets tab), the Customer service role and its matrix row, Change Log on every change.
-- Email: replies sent from **support@avantclimbing.com**, signed with the agent's name. support@ must
-  become a real Workspace user (it's a group alias today); the app sends as it the same way it sends the
-  reports, and reads its inbox to create tickets (needs Gmail read access for that one mailbox).
-- Carry over the desk's guardrails: separate edit and cancel windows (default 2 hours), cancel refund
-  cap $75, no address or shipping changes, reply stays open until sent.
-- Move the artifact's open tickets in, then retire the artifact.
+- Tickets in the "CS Tickets" tab; every approved step is in the Change Log.
+- Triage job `cs-triage` (every 15 minutes) turns new Support / Orders@ / spam mail into tickets with
+  Claude and the playbook. Nothing is sent without someone approving it.
+- Guardrail settings (admins): auto-approve (off), edit and cancel windows (3 hours), edit cap $75,
+  cancel cap none. These match the artifact's last settings, except auto-approve.
+- Setup: docs/SETUP.md §9 (Gmail read scope, Shopify write scopes, Claude API key, schedule).
+- Next: replies signed by the agent who sends them, once others use the desk; retire the artifact.
 
 ### Later
 
+- Talk through desk tickets by voice in Claude (as in the artifact): an app connector (MCP) so a Claude
+  voice chat can list tickets, update a plan and approve actions. Until then Claude can read the CS Tickets tab.
 - Product fields that live only in the app (dimensions, customs data), with an optional push to Shopify per field.
 - Refine ABC tiers (a dominant lone seller can land in C).
 - Transfer ownership of the three old sheets from the personal Gmail account to Workspace, then archive them.

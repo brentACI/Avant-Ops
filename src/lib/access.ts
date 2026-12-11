@@ -13,6 +13,7 @@ export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
 /** Areas of the app. `levels` lists the choices that make sense for the area. */
 export const AREAS = [
+  { id: "cs", title: "Customer service desk", levels: ["None", "View", "Edit"], help: "Ticket queue; Edit sends replies and runs approved Shopify actions" },
   { id: "sales", title: "Sales report", levels: ["None", "View"], help: "Daily sales numbers on Home (the daily email)" },
   { id: "po", title: "POs", levels: ["None", "View", "Edit"], help: "PO lines, PO and RFQ documents; Edit creates and changes POs" },
   { id: "inventory", title: "Inventory", levels: ["None", "View", "Edit"], help: "Dashboard; Edit changes pre-books and order multiples" },
@@ -29,9 +30,9 @@ export type Area = (typeof AREAS)[number]["id"];
 export type Permission = "home" | "users" | "import" | "settings.edit" | `${Area}.view` | `${Area}.edit`;
 
 export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>> = {
-  Purchasing: { sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View" },
-  "Product developer": { sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "None" },
-  "Customer service": { sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None" },
+  Purchasing: { cs: "Edit", sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View" },
+  "Product developer": { cs: "Edit", sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "None" },
+  "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None" },
 };
 
 export type AccessMatrix = Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>>;
@@ -108,4 +109,41 @@ export function resolveRoles(email: string, rows: UserRow[], admins = adminEmail
   const roles = new Set<Role>(row?.roles ?? []);
   if (admins.includes(e)) roles.add("Admin");
   return { roles: ROLES.filter((r) => roles.has(r)), setupMode };
+}
+
+/** "View as" (admins): the cookie that holds who an admin is previewing the app as. */
+export const VIEW_AS_COOKIE = "avant_view_as";
+
+export interface ViewAs {
+  kind: "role" | "user";
+  /** A role name, or a person's email. */
+  value: string;
+  /** What the frame's banner says. */
+  label: string;
+}
+
+/** Reads the cookie value ("role:Purchasing" or "user:pat@avantclimbing.com"). Unknown values are ignored. */
+export function parseViewAs(raw: string | undefined | null, rows: UserRow[], names: Record<string, string> = {}): ViewAs | null {
+  if (!raw) return null;
+  const i = raw.indexOf(":");
+  const kind = raw.slice(0, i);
+  const value = raw.slice(i + 1).trim();
+  if (kind === "role") {
+    const role = ROLES.find((r) => r === value);
+    return role ? { kind, value: role, label: `the ${role} role` } : null;
+  }
+  if (kind === "user") {
+    const row = rows.find((r) => r.email.toLowerCase() === value.toLowerCase());
+    return row ? { kind, value: row.email.toLowerCase(), label: names[row.email.toLowerCase()] || row.email } : null;
+  }
+  return null;
+}
+
+/** The roles someone being previewed has: one role, or the person's active roles (none if inactive). */
+export function viewAsRoles(v: ViewAs, rows: UserRow[], admins = adminEmails()): Role[] {
+  if (v.kind === "role") return [v.value as Role];
+  const row = rows.find((r) => r.email.toLowerCase() === v.value && r.active);
+  const roles = new Set<Role>(row?.roles ?? []);
+  if (admins.includes(v.value)) roles.add("Admin");
+  return ROLES.filter((r) => roles.has(r));
 }

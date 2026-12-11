@@ -121,3 +121,12 @@ describe("COGS check", () => {
     expect(cogsMismatch({ cogs: null, unitCost: 1 })).toBeNull();
   });
 });
+
+import { customerTagQuery } from "@/lib/shopify";
+describe("wholesale customer tags", () => {
+  it("matches any of several comma-separated tags", () => {
+    expect(customerTagQuery("wholesale, wholesale-DDP")).toBe("tag:'wholesale' OR tag:'wholesale-DDP'");
+    expect(customerTagQuery("wholesale")).toBe("tag:'wholesale'");
+    expect(customerTagQuery(" , ")).toBeNull();
+  });
+});

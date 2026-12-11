@@ -1,0 +1,233 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { SheetsDb } from "@/lib/sheets";
+import { DB_TABLES, changeLog, csTickets } from "@/schema/db";
+import { FakeSheet } from "./fake-sheet";
+import { demoShopify } from "@/lib/demo-shopify";
+import { demoAsk, demoInbox, demoTickets } from "@/lib/cs/demo";
+import { MemoryDesk, rawReply, messageText } from "@/lib/cs/gmail";
+import { addTickets, csSettingsFrom, readTickets, rowFromTicket, saveTicket, ticketFromRow } from "@/lib/cs/store";
+import { approveAll, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
+import { BadPlanError, replan, sanitizeActions } from "@/lib/cs/plan";
+import { evaluateGuardrails, allPass, type OrderFacts } from "@/lib/cs/guardrails";
+import { buildTicket, customerAddress, orderNumbers, triage, TRIAGED_LABEL } from "@/lib/cs/triage";
+import { FALLBACK_CATALOG } from "@/lib/cs/shopify-ops";
+import { extractJson } from "@/lib/cs/claude";
+import { isPlaceholder, type Ticket } from "@/lib/cs/types";
+import type { SheetRecord } from "@/schema/types";
+
+beforeEach(() => {
+  process.env.AVANT_OPS_DB_SHEET_ID = "db";
+});
+
+const ME = "agent@avantclimbing.com";
+
+async function desk() {
+  const db = new SheetsDb(new FakeSheet({}));
+  await db.ensureTables(DB_TABLES);
+  await addTickets(db, demoTickets());
+  const shop = demoShopify();
+  const mail = new MemoryDesk();
+  const deps: DeskDeps = { db, shopify: () => shop, mail: () => mail };
+  return { db, shop, mail, deps };
+}
+const get = async (db: SheetsDb, id: string) => (await readTickets(db)).find((t) => t.id === id)!;
+
+describe("ticket storage", () => {
+  it("round-trips a ticket through a sheet row", () => {
+    const t = demoTickets()[0];
+    const row = rowFromTicket(t);
+    expect(row.customerEmail).toBe("maya@example.com");
+    const back = ticketFromRow({ values: row } as unknown as SheetRecord)!;
+    expect(back).toMatchObject({ id: t.id, title: t.title, draft: t.draft, actions: t.actions });
+  });
+
+  it("merges a save into the ticket as it is in the sheet", async () => {
+    const { db } = await desk();
+    await saveTicket(db, "demo-maya", { brentNote: "note" }, ME);
+    await saveTicket(db, "demo-maya", { answers: ["a"] }, "other@avantclimbing.com");
+    const t = await get(db, "demo-maya");
+    expect(t.brentNote).toBe("note");
+    expect(t.answers).toEqual(["a"]);
+    expect(t.updatedBy).toBe("other@avantclimbing.com");
+  });
+
+  it("reads guardrail settings, with none meaning no limit", () => {
+    const s = csSettingsFrom({ "cs.autoApprove": "Yes", "cs.editWindowHours": "3", "cs.cancelWindowHours": "none", "cs.editCap": "$75", "cs.cancelCap": "", "cs.signature": "a\\nb" });
+    expect(s).toEqual({ autoApprove: true, editWindowHours: 3, cancelWindowHours: null, editCap: 75, cancelCap: null, signature: "a\nb" });
+  });
+});
+
+describe("running actions", () => {
+  it("sends the reply, archives the thread and logs it", async () => {
+    const { db, mail, deps } = await desk();
+    const t = await runAction(deps, "demo-maya", 0, "send", ME);
+    expect(t.actions![0]).toMatchObject({ state: "done", by: ME, result: { text: "Sent and archived." } });
+    expect(mail.sent[0]).toMatchObject({ to: ["maya@example.com"], cc: ["support@avantclimbing.com"], subject: "Re: Snack pack drawstring" });
+    expect(mail.archived).toEqual(["demo-thread"]);
+    const log = await db.readTable(changeLog);
+    expect(log.at(-1)!.values).toMatchObject({ table: csTickets.name, recordId: "demo-maya", field: "Send reply", oldValue: "pending" });
+  });
+
+  it("won't send a reply with a placeholder", async () => {
+    const { deps, mail } = await desk();
+    expect(isPlaceholder("Hi [your answer on X]")).toBe(true);
+    await expect(runAction(deps, "demo-sam", 0, "send", ME)).rejects.toThrow(/bracketed/);
+    expect(mail.sent).toHaveLength(0);
+  });
+
+  it("creates a $0 order with the Free Offer rate and closes the ticket when all is done", async () => {
+    const { db, shop, deps } = await desk();
+    await runAction(deps, "demo-maya", 1, "send", ME);
+    expect(shop.desk.created).toHaveLength(1);
+    expect(shop.desk.created[0].input).toMatchObject({ appliedDiscount: { title: "Warranty Unit - #9493", value: 100, valueType: "PERCENTAGE" }, shippingLine: { shippingRateHandle: "free-offer" } });
+    expect((await get(db, "demo-maya")).status).toBe("open");
+    const t = await runAction(deps, "demo-maya", 0, "draft", ME);
+    expect(t.actions![0].result!.text).toMatch(/draft/);
+    expect(t.status).toBe("done");
+    expect(t.closedAt).toBeTruthy();
+  });
+
+  it("doesn't run a done action twice", async () => {
+    const { shop, deps } = await desk();
+    await runAction(deps, "demo-maya", 1, "send", ME);
+    await runAction(deps, "demo-maya", 1, "send", ME);
+    expect(shop.desk.created).toHaveLength(1);
+  });
+
+  it("refuses an action someone else is running, and lets a stale one be checked", async () => {
+    const { db, deps } = await desk();
+    const t = await get(db, "demo-maya");
+    const at = new Date().toISOString();
+    await saveTicket(db, "demo-maya", { actions: t.actions!.map((a, i) => (i === 1 ? { ...a, state: "running" as const, at } : a)) }, ME);
+    await expect(runAction(deps, "demo-maya", 1, "send", ME)).rejects.toThrow(/already running/);
+    const later = settleStale(await get(db, "demo-maya"), Date.now() + 10 * 60_000);
+    expect(later.actions![1].state).toBe("unknown");
+  });
+
+  it("edits an unfulfilled order, reports what's owed, and can undo it", async () => {
+    const { shop, deps } = await desk();
+    let t = await runAction(deps, "demo-jonas", 0, "send", ME);
+    expect(t.actions![0].result!.text).toMatch(/#20412 updated.*owe \$5\.00/);
+    expect(shop.desk.orders.find((o) => o.name === "#20412")!.lines.map((l) => l.variantId)).toEqual(["gid://shopify/ProductVariant/54192094314780"]);
+    t = await undoEdit(deps, "demo-jonas", 0, ME);
+    expect(t.actions![0].undone).toBe(true);
+    expect(shop.desk.orders.find((o) => o.name === "#20412")!.lines.map((l) => l.variantId)).toEqual(["gid://shopify/ProductVariant/51509638005020"]);
+  });
+
+  it("won't change an order that already shipped", async () => {
+    const { db, shop, deps } = await desk();
+    shop.desk.orders.find((o) => o.name === "#20412")!.fulfillment = "FULFILLED";
+    const t = await runAction(deps, "demo-jonas", 0, "send", ME);
+    expect(t.actions![0].state).toBe("failed");
+    expect(t.actions![0].result!.text).toMatch(/fulfilled now/);
+    expect((await get(db, "demo-jonas")).status).toBe("open");
+  });
+
+  it("approve all runs in order and stops at a cancellation", async () => {
+    const { db, deps } = await desk();
+    const t = await get(db, "demo-jonas");
+    await saveTicket(db, "demo-jonas", { actions: [...t.actions!, { type: "shopify_cancel", label: "Cancel #20412", params: { orderId: "gid://shopify/Order/20412" }, state: "pending" }] }, ME);
+    const r = await approveAll(deps, "demo-jonas", ME);
+    expect(r.message).toMatch(/cancellation/);
+    expect(r.ticket.actions!.map((a) => a.state)).toEqual(["done", "done", "pending"]);
+  });
+
+  it("skipping the last open action closes the ticket", async () => {
+    const { deps } = await desk();
+    const t = await skipAction(deps, "demo-sam", 0, ME);
+    expect(t.status).toBe("done");
+  });
+});
+
+describe("guardrails", () => {
+  const order: OrderFacts = { name: "#1", createdAt: "2026-12-11T10:00:00Z", email: "a@example.com", financialStatus: "PAID", fulfillmentStatus: "UNFULFILLED", cancelled: false, total: 120, linePrices: { r: 24.95 } };
+  const settings = { autoApprove: true, editWindowHours: 3, cancelWindowHours: 2, editCap: 75, cancelCap: 75, signature: "" };
+  const now = new Date("2026-12-11T11:00:00Z");
+
+  it("passes a small in-window edit from the order's email", () => {
+    const g = evaluateGuardrails({ action: { type: "shopify_edit", label: "", params: { add: [{ variantId: "h", quantity: 1 }], remove: [{ variantId: "r", quantity: 1 }] } }, order, variants: { h: { price: 29.95, available: 4 } }, settings, requesterEmail: "A@example.com", earlierAutoChange: false, now });
+    expect(allPass(g)).toBe(true);
+    expect(g.map((x) => x.label)).toContain("Price change +$5.00 (cap $75.00)");
+  });
+
+  it("fails a cancel over the refund cap, out of the window or from another address", () => {
+    const late = new Date("2026-12-11T13:00:00Z");
+    const g = evaluateGuardrails({ action: { type: "shopify_cancel", label: "" }, order, variants: {}, settings, requesterEmail: "b@example.com", earlierAutoChange: true, now: late });
+    expect(g.filter((x) => !x.ok).map((x) => x.label)).toEqual(["Ordered 3 hours ago (window 2 hours)", "Refund $120.00 (cap $75.00)", "Request didn't come from the order's email", "Order already had an automatic change"]);
+  });
+
+  it("treats a missing window or cap as no limit", () => {
+    const g = evaluateGuardrails({ action: { type: "shopify_cancel", label: "" }, order, variants: {}, settings: { ...settings, cancelWindowHours: null, cancelCap: null }, requesterEmail: "a@example.com", earlierAutoChange: false, now: new Date("2027-01-01") });
+    expect(allPass(g)).toBe(true);
+  });
+});
+
+describe("Update the plan", () => {
+  const ids = new Set(FALLBACK_CATALOG.map((c) => c[1]));
+  it("keeps only catalog products and Free Offer shipping", () => {
+    expect(() => sanitizeActions([{ type: "shopify_replacement", label: "x", params: { lineItems: [{ variantId: "gid://nope", quantity: 1 }], shippingTitle: "Free Offer Shipping" } }], [], ids)).toThrow(BadPlanError);
+    expect(() => sanitizeActions([{ type: "shopify_order", label: "x", params: { lineItems: [{ variantId: FALLBACK_CATALOG[0][1], quantity: 1 }], shippingTitle: "Express" } }], [], ids)).toThrow(/Free Offer/);
+    const [a] = sanitizeActions([{ type: "shopify_order", label: "x", params: { lineItems: [{ variantId: FALLBACK_CATALOG[0][1], quantity: 99 }], shippingTitle: "Free Offer Shipping" } }, { type: "refund_everything", label: "no" }], [], ids);
+    expect(a.params!.lineItems).toEqual([{ variantId: FALLBACK_CATALOG[0][1], quantity: 20 }]);
+  });
+
+  it("keeps the original order on an order change", () => {
+    const [a] = sanitizeActions([{ type: "shopify_cancel", label: "x", params: { orderId: "gid://shopify/Order/999" } }], [{ type: "shopify_cancel", label: "", params: { orderId: "gid://shopify/Order/1" } }], ids);
+    expect(a.params!.orderId).toBe("gid://shopify/Order/1");
+  });
+
+  it("rewrites the reply and keeps done actions", async () => {
+    const t = demoTickets().find((x) => x.id === "demo-sam")!;
+    const patch = await replan(demoAsk, { ticket: t, answers: [{ question: t.questions![0], answer: "Plush" }], note: "", catalog: FALLBACK_CATALOG, signature: "--" });
+    expect(patch.draft!.body).toMatch(/Plush/);
+    expect(patch.lastChange).toBe("Updated: Filled in your answer.");
+    await expect(replan(demoAsk, { ticket: t, answers: [], note: "", catalog: FALLBACK_CATALOG, signature: "--" })).rejects.toThrow(/answer or a note/);
+  });
+
+  it("finds the JSON in Claude's answer", () => {
+    expect(extractJson('Here: ```json\n{"a": "}", "b": {"c": 1}}\n```')).toEqual({ a: "}", b: { c: 1 } });
+  });
+});
+
+describe("triage", () => {
+  it("makes a ticket from a new customer email and labels the thread", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    const summary = await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk });
+    expect(summary).toMatch(/^1 new ticket/);
+    const t = await get(db, "demo-msg-alex");
+    expect(t).toMatchObject({ status: "open", category: "Warranty", customer: { email: "alex@example.com" }, threadId: "demo-thread-alex" });
+    expect(t.draft).toMatchObject({ to: "alex@example.com", replyToMessageId: "demo-msg-alex" });
+    expect(t.actions!.map((a) => a.type)).toEqual(["gmail_reply", "manual"]);
+    expect(mail.labels["demo-thread-alex"]).toEqual([TRIAGED_LABEL]);
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk })).toMatch(/^0 new tickets/);
+  });
+
+  it("drops order changes for orders that aren't the customer's", () => {
+    const last = { id: "m1", from: "A <a@example.com>", to: "", cc: "", replyTo: "", subject: "Hi", date: "Thu, 10 Dec 2026 10:00:00 +0000", labels: [], text: "" };
+    const t = buildTicket(
+      { category: "Order change", title: "x", actions: [{ type: "shopify_cancel", label: "Cancel someone else's order", params: { orderId: "gid://shopify/Order/777" } }] },
+      { id: "m1", threadId: "t1", mailbox: "support@avantclimbing.com", last, customerEmail: "a@example.com", orders: [], catalogIds: new Set() },
+    ) as Ticket;
+    expect(t.actions).toEqual([]);
+    expect(t.facts!.join(" ")).toMatch(/isn't this customer's/);
+  });
+
+  it("reads the customer's address from a contact form and finds order numbers", () => {
+    expect(customerAddress({ id: "1", from: "Shopify <mailer@shopify.com>", to: "", cc: "", replyTo: "", subject: "New customer message on December 10", date: "", labels: [], text: "Name: Pat\nEmail: pat@example.com\nBody: hi" })).toBe("pat@example.com");
+    expect(orderNumbers("Re: Order #20412 and order number 9493, call 5551234567")).toEqual(["20412", "9493"]);
+  });
+});
+
+describe("gmail", () => {
+  it("builds a threaded plain-text reply", () => {
+    const raw = Buffer.from(rawReply("support@avantclimbing.com", "Avant Climbing", { to: ["a@example.com"], cc: ["orders@avantclimbing.com"], subject: "Re: Hallo é", body: "Hi\n" }, "<abc@mail>"), "base64url").toString();
+    expect(raw).toMatch(/^From: Avant Climbing <support@avantclimbing.com>\r\nTo: a@example.com\r\nCc: orders@avantclimbing.com\r\nSubject: =\?UTF-8\?B\?/);
+    expect(raw).toContain("In-Reply-To: <abc@mail>\r\nReferences: <abc@mail>");
+  });
+
+  it("reads html-only messages as text", () => {
+    const data = Buffer.from("<p>Hello&nbsp;there</p><style>x{}</style><br>Bye").toString("base64url");
+    expect(messageText({ mimeType: "multipart/alternative", parts: [{ mimeType: "text/html", body: { data } }] })).toBe("Hello there\n\nBye");
+  });
+});

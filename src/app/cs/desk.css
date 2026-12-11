@@ -1,0 +1,131 @@
+/* Customer Service Desk, ported from the desk artifact's styles (light theme, to match the app).
+   Everything is scoped under .csdesk so it can't leak into the rest of the app. */
+.csdesk-host { margin: -28px -24px; }
+.csdesk {
+  --bg: #f6f5f1; --panel: #ffffff; --ink: #1f2328; --mute: #5f6670; --line: #e3e0d8; --accent: #b30f22;
+  --brand: linear-gradient(90deg, #c3081f 0%, #930019 30%, #5e0011 60%, #2e0008 82%, #000 100%);
+  --soft-accent: #f8e9ea; --accentInk: #fff; --hi: #b3261e; --ok: #2e7d4f; --soft: #f0eee8; --warn: #fff4d6;
+  background: var(--bg); color: var(--ink); font: 15.5px/1.5 var(--cs-font, "IBM Plex Sans"), system-ui, sans-serif;
+}
+.csdesk *, .csdesk *::before, .csdesk *::after { box-sizing: border-box; min-width: 0; }
+.csdesk button, .csdesk input, .csdesk textarea, .csdesk select { font: inherit; color: inherit; }
+.csdesk a { color: inherit; text-decoration: underline; }
+.csdesk h1, .csdesk h2, .csdesk h3 { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .csdesk *, .csdesk *::before, .csdesk *::after { animation: none !important; transition: none !important; } }
+
+.csdesk .top { position: relative; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 16px max(3vw, 16px) 15px; background: var(--panel); }
+.csdesk .top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--brand); }
+.csdesk .brand { display: flex; align-items: center; gap: 16px; }
+.csdesk .eyebrow { font: 600 11.5px/1 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.csdesk .top h1 { margin: 0; font: 700 26px/1.1 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; letter-spacing: -.01em; }
+.csdesk .top .sum { color: var(--mute); font-size: 14px; }
+.csdesk .top .sum b { color: var(--ink); }
+.csdesk .conn { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; align-items: center; }
+.csdesk .pill { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: var(--panel); color: var(--ink); font-size: 13px; }
+.csdesk .pill.bad { border-color: var(--hi); color: var(--hi); }
+.csdesk .pill.good::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+.csdesk .setbtn { cursor: pointer; }
+
+.csdesk .settings { border-bottom: 1px solid var(--line); background: var(--panel); padding: 16px max(3vw, 16px); }
+.csdesk .settings h3 { margin: 0 0 4px; font: 700 18px/1.2 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; }
+.csdesk .sgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px; margin: 12px 0; max-width: 980px; }
+.csdesk .sgrid label { display: block; font-size: 14px; color: var(--mute); margin-bottom: 4px; }
+.csdesk .sgrid input[type=number] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; background: var(--bg); font-size: 16px; }
+.csdesk .tog { display: flex !important; align-items: center; gap: 10px; font-weight: 600; color: var(--ink) !important; }
+.csdesk .tog input { width: 22px; height: 22px; }
+.csdesk .caprow { display: flex; align-items: center; gap: 12px; }
+.csdesk .caprow input[type=number] { flex: 1; }
+.csdesk .caprow input:disabled { opacity: .45; }
+.csdesk .nocap { display: flex !important; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; cursor: pointer; margin: 0 !important; }
+.csdesk .nocap input { width: 20px; height: 20px; }
+.csdesk .gr { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13.5px; }
+.csdesk .gr li { margin: 2px 0; }
+.csdesk .gr .y { color: var(--ok); }
+.csdesk .gr .n { color: var(--hi); }
+.csdesk .tag.auto { background: var(--ok); color: #fff; }
+
+@media (min-width: 761px) {
+  .csdesk { height: calc(100vh - 62px); display: flex; flex-direction: column; overflow: hidden; }
+  .csdesk .top, .csdesk .settings { flex: none; }
+}
+.csdesk .wrap { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); flex: 1; min-height: 0; }
+.csdesk .queue { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.csdesk .tabs { display: flex; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.csdesk .tabs button { border: 0; background: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; color: var(--mute); min-height: 40px; }
+.csdesk .tabs button[aria-selected=true] { background: var(--soft-accent); color: var(--accent); font-weight: 600; }
+.csdesk .list { flex: 1; min-height: 0; overscroll-behavior: contain; list-style: none; margin: 0; padding: 6px; overflow: auto; }
+.csdesk .item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 12px; border-radius: 10px; cursor: pointer; border-left: 3px solid transparent; }
+.csdesk .item:hover { background: var(--soft); }
+.csdesk .item[aria-current=true] { background: var(--soft-accent); border-left-color: var(--accent); }
+.csdesk .item .who { font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.csdesk .item .what { color: var(--mute); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.csdesk .tag { font: 600 12px/1 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; padding: 4px 7px; border-radius: 5px; background: var(--soft); color: var(--mute); white-space: nowrap; }
+.csdesk .tag.high { background: var(--hi); color: #fff; }
+.csdesk .tag.brent { background: var(--warn); color: var(--ink); }
+.csdesk .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.csdesk .empty { padding: 24px; color: var(--mute); }
+@media (max-width: 760px) {
+  .csdesk .wrap { grid-template-columns: 1fr; }
+  .csdesk .queue { border-right: 0; border-bottom: 1px solid var(--line); }
+  .csdesk .list { max-height: 40vh; }
+}
+
+.csdesk .detail { padding: clamp(16px, 3vw, 36px); overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.csdesk .detail > * { max-width: 980px; }
+@media (max-width: 760px) { .csdesk .detail { overflow: visible; } }
+.csdesk .detail h2 { margin: 4px 0 6px; font: 700 clamp(24px, 3vw, 32px)/1.1 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; text-wrap: balance; }
+.csdesk .meta { color: var(--mute); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.csdesk .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-top: 18px; }
+.csdesk .card h3 { margin: 0 0 10px; font: 600 13px/1.2 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; color: var(--mute); }
+.csdesk .facts { margin: 0; padding-left: 18px; }
+.csdesk .facts li { margin: 3px 0; }
+.csdesk .order { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; font-size: 14.5px; }
+.csdesk .order dt { color: var(--mute); }
+.csdesk .order dd { margin: 0; }
+.csdesk .field { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; align-items: center; margin-bottom: 8px; }
+.csdesk .field label { color: var(--mute); font-size: 14px; }
+.csdesk .field input, .csdesk textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; background: var(--bg); font-size: 16px; }
+.csdesk textarea { min-height: 260px; resize: vertical; line-height: 1.5; }
+.csdesk input:focus-visible, .csdesk textarea:focus-visible, .csdesk button:focus-visible, .csdesk a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.csdesk .hint { font-size: 13px; color: var(--mute); margin-top: 6px; }
+.csdesk .hint.warn { color: var(--hi); }
+.csdesk .hint:empty { display: none; }
+.csdesk .act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
+.csdesk .act:first-of-type { border-top: 0; padding-top: 4px; }
+.csdesk .act .t { font-weight: 600; }
+.csdesk .act .d { color: var(--mute); font-size: 14px; white-space: pre-line; }
+.csdesk .act .res { font-size: 14px; margin-top: 4px; }
+.csdesk .act .res.ok { color: var(--ok); }
+.csdesk .act .res.err { color: var(--hi); }
+.csdesk .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 9px; padding: 10px 16px; min-height: 44px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.csdesk .btn.go { background: var(--accent); border-color: var(--accent); color: var(--accentInk); }
+.csdesk .btn:disabled { opacity: .45; cursor: not-allowed; }
+.csdesk .btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.csdesk .closed { display: flex; align-items: center; gap: 14px; background: var(--ok); color: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
+.csdesk .closed > div { flex: 1; }
+.csdesk .closed b { display: block; font: 700 20px/1.2 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; }
+.csdesk .closed span { font-size: 14px; opacity: .95; }
+.csdesk .closed .check { font-size: 26px; line-height: 1; }
+.csdesk .closed .btn { background: transparent; border-color: rgba(255, 255, 255, .7); color: #fff; }
+.csdesk .dim { opacity: .6; }
+.csdesk .viewbar { display: flex; justify-content: flex-end; margin: -8px 0 8px; }
+.csdesk .btn.ghost { background: none; border-color: transparent; color: var(--mute); min-height: 36px; padding: 6px 10px; font-weight: 500; }
+.csdesk .btn.ghost:hover { color: var(--ink); background: var(--soft); }
+.csdesk .cardhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+.csdesk .cardhead h3 { margin: 0; }
+.csdesk .q { margin-bottom: 12px; }
+.csdesk .q label { display: block; margin-bottom: 5px; font-size: 14.5px; }
+.csdesk .q textarea { min-height: 56px; }
+.csdesk .planrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.csdesk .planrow .hint { margin-top: 0; }
+.csdesk .foot { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-top: 22px; }
+.csdesk .state { font: 600 12px/1 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; padding: 4px 7px; border-radius: 5px; }
+.csdesk .state.done { background: var(--ok); color: #fff; }
+.csdesk .state.skipped { background: var(--soft); color: var(--mute); }
+.csdesk .state.unknown { background: var(--warn); }
+.csdesk details summary { cursor: pointer; }
+@media (max-width: 600px) {
+  .csdesk .act { grid-template-columns: 1fr; }
+  .csdesk .btns { justify-content: flex-start; }
+  .csdesk .field { grid-template-columns: 1fr; }
+}

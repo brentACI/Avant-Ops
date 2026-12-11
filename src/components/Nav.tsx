@@ -2,10 +2,8 @@ import Link from "next/link";
 import { getAppUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
 
-/** The Avant Customer Service Desk (a Claude artifact for now; planned to move into this app). */
-const CUSTOMER_SERVICE_URL = "https://claude.ai/artifact/LVgnYXzNTQgbKqYUkWhq11";
-
 const ITEMS: { href: string; label: string; perm: Permission }[] = [
+  { href: "/cs", label: "Customer service", perm: "cs.view" },
   { href: "/po", label: "POs", perm: "po.view" },
   { href: "/inventory", label: "Inventory", perm: "inventory.view" },
   { href: "/products", label: "Products", perm: "products.view" },
@@ -24,7 +22,6 @@ export async function Nav() {
       {ITEMS.filter((i) => user.can(i.perm)).map((i) => (
         <Link key={i.href} href={i.href}>{i.label}</Link>
       ))}
-      <a href={CUSTOMER_SERVICE_URL} target="_blank" rel="noreferrer">Customer service ↗</a>
     </nav>
   );
 }

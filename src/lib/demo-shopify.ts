@@ -4,6 +4,7 @@
  */
 import type { ShopifyClient, ShopifyOrder } from "./shopify";
 import { dateInZone } from "./reports";
+import { deskDemoAnswer, deskDemoState, type DeskDemoState } from "./cs/demo";
 
 export interface DemoStore {
   locations: { id: string; name: string }[];
@@ -81,13 +82,16 @@ export function demoStore(now = new Date()): DemoStore {
 }
 
 /** A ShopifyClient backed by a DemoStore. Records unit-cost updates in `store.items`. */
-export function demoShopify(store: DemoStore = demoStore()): ShopifyClient & { store: DemoStore } {
+export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState = deskDemoState()): ShopifyClient & { store: DemoStore; desk: DeskDemoState } {
   return {
     store,
+    desk,
     async graphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
       const q = query.replace(/\s+/g, " ");
-      let data: unknown;
-      if (q.includes("locations(")) {
+      let data: unknown = deskDemoAnswer(desk, q, variables);
+      if (data !== undefined) {
+        // answered by the desk's demo store
+      } else if (q.includes("locations(")) {
         data = { locations: { nodes: store.locations } };
       } else if (q.includes("inventoryItems(")) {
         const level = (n: number) => ({ updatedAt: "2026-12-10T18:19:35Z", quantities: [{ name: "available", quantity: n }] });

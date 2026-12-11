@@ -58,7 +58,7 @@ async function Settings() {
   );
 }
 
-const SHOWN_JOBS = ["sync-inventory", "daily-report", "weekly-report"] as const;
+const SHOWN_JOBS = ["sync-inventory", "daily-report", "weekly-report", "cs-triage"] as const;
 
 /** Scheduled jobs live on their own page (run history, Run now); this card makes them easy to find. */
 function JobsCard({ runs }: { runs: Record<string, unknown>[] }) {

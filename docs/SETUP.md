@@ -156,3 +156,45 @@ or use "Run now" on the app's Jobs page.
 **After the first good runs**, turn off the old triggers so emails don't arrive twice: Apps Script →
 Shopify Daily Automations → Triggers → delete `sendDailySalesReportFromShopify`,
 `sendWeeklyMarketingSalesReportFromShopify` and the time-based `syncInventoryToSheet`.
+
+## 9. Customer Service Desk (Gmail inbox, Shopify order changes, Claude)
+
+The desk (`/cs`) reads the customer service mailbox, sends replies from it, and creates or changes
+Shopify orders when someone approves a step. Triage (job `cs-triage`) uses Claude to turn new emails
+into tickets with your playbook (`src/lib/cs/playbook.ts`).
+
+1. **Gmail read access.** Workspace admin console → Security → API controls → Manage domain-wide
+   delegation → edit the app's entry (from §7) and set the scopes to both, comma-separated:
+   `https://www.googleapis.com/auth/gmail.send,https://www.googleapis.com/auth/gmail.modify`
+2. **Which mailbox.** The desk uses `CS_MAILBOX`, or `MAIL_FROM` if that isn't set. Today the Support
+   and Orders@ labels live in Brent's mailbox, so `MAIL_FROM` already works. If support@ later becomes
+   its own Workspace user, set `CS_MAILBOX=support@avantclimbing.com` (and move the labels there).
+   `CS_FROM_NAME` sets the sender name (default "Avant Climbing").
+3. **Shopify scopes.** The desk's order changes need `write_draft_orders`, `write_order_edits` and
+   `write_orders` on the Shopify token, plus `read_products` for the product list. Add them to the
+   app in Shopify (Settings → Apps → Develop apps → the app → Configuration), reinstall, and if the
+   token changes, add a new version of the `shopify-admin-token` secret (§6).
+4. **Claude.** Create an API key at console.anthropic.com (Settings → API keys). It's billed separately
+   from a Claude.ai plan; expect a few cents per email. In Cloud Shell, paste the key when the command
+   waits, press Enter, then Ctrl-D:
+
+```bash
+gcloud secrets create anthropic-api-key --replication-policy=automatic --data-file=-
+gcloud secrets add-iam-policy-binding anthropic-api-key \
+  --member=serviceAccount:avant-ops-app@avant-ops.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor
+gcloud run services update avant-ops --region us-west1 --update-secrets ANTHROPIC_API_KEY=anthropic-api-key:latest
+gcloud run jobs update avant-ops-jobs --region us-west1 --update-secrets ANTHROPIC_API_KEY=anthropic-api-key:latest
+```
+
+5. **Triage schedule**, every 15 minutes from 6 AM to 10 PM Pacific. In a new Cloud Shell session, paste
+   the variable lines and the `run()` definition from §8 first:
+
+```bash
+run avant-ops-cs-triage "*/15 6-22 * * *" cs-triage
+```
+
+Test it first from the Jobs page ("Customer service triage" → Run now). Guardrails for automatic
+order changes are under the desk's Settings button (admins only). Auto-approve ships **off**.
+
+The old desk artifact's tickets stay in the artifact (all are closed). Retire it once the app's desk
+has handled a few days of mail.

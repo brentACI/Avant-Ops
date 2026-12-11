@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
+import { ViewAsFrame } from "@/components/ViewAsFrame";
 import "./globals.css";
 
 
@@ -25,6 +26,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </Suspense>
         </header>
         <main className="content">{children}</main>
+        <Suspense fallback={null}>
+          <ViewAsFrame />
+        </Suspense>
       </body>
     </html>
   );
