@@ -108,7 +108,7 @@ Phases:
 4. Self-checking launch checklist (may need the publications read scope).
 5. Automation: Shopify transfer from a PO (transfer scopes already granted), pre-filled finance numbers (payouts read scope), VIES check.
 
-Open: move the Trello product issues tracker onto product pages? Finances checklist Admin-only?
+Open: are the product stage names right? Move the Trello product issues tracker onto product pages? Finances checklist Admin-only?
 
 ### Later
 
