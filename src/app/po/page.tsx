@@ -107,7 +107,7 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
               <td className="num">{fmtNum(t.orderQty)}</td>
               <td className="num">{fmtMoney(r.values.unitCost)}</td>
               <td className="num">{fmtMoney(t.landed)}</td>
-              <td title={t.overridden ? `Manual override. Calculated from lead time: ${t.calculatedArrival ?? "—"}` : undefined}>{expectedLabel(t)}{late && <span className="pill pill-overdue">Overdue</span>}</td>
+              <td className={t.overridden ? "overridden-cell" : undefined} title={t.overridden ? `Manual override. Calculated from lead time: ${t.calculatedArrival ?? "—"}` : undefined}>{expectedLabel(t)}{late && <span className="pill pill-overdue">Overdue</span>}</td>
             </tr>
             );
           })}

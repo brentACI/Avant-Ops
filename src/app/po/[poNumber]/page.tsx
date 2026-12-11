@@ -53,6 +53,7 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
   const ship = poShared(lines.map((l) => l.values), "shippingMethod");
   const over = poShared(lines.map((l) => l.values), "expectedOverride");
   const calculated = lines.map((l) => lineTotals(l.values).calculatedArrival ?? "").filter(Boolean).sort().pop() ?? null;
+  const created = lines.map((l) => String(l.values.dateCreated ?? "")).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0] ?? null;
   let leadBySku = new Map<string, number | null>();
   try {
     leadBySku = new Map((await getDb().readTable(products)).map((p) => [String(p.values.sku), typeof p.values.leadTimeDays === "number" ? p.values.leadTimeDays : null]));
@@ -87,6 +88,7 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         override={over.value}
         mixed={[ship.mixed ? "shipping method" : "", over.mixed ? "expected arrival" : ""].filter(Boolean)}
         calculated={calculated}
+        created={created}
         choices={shippingMethods}
       />
       {user.can("po.edit") && us.length > 0 && (
