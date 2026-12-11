@@ -71,13 +71,6 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
       <VendorLinks primary={product.values.primaryVendor} subs={product.values.subvendors} known={vendorNames} canView={user.can("vendors.view")} />
       {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
       <OpenIssues sku={sku} rows={issueRows.filter((r) => r.values.sku === sku)} canEdit={user.can("products.edit")} />
-      <ProductNotes
-        family={family}
-        rows={noteRows}
-        topic={topic}
-        basePath={`/products/${encodeURIComponent(sku)}`}
-        user={{ email: user.email, isAdmin: user.roles.includes("Admin") || user.setupMode, canEdit: user.can("products.edit") }}
-      />
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
         mode="edit"
@@ -127,6 +120,13 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
       ) : (
         <p className="muted">No changes recorded since the import.</p>
       )}
+      <ProductNotes
+        family={family}
+        rows={noteRows}
+        topic={topic}
+        basePath={`/products/${encodeURIComponent(sku)}`}
+        user={{ email: user.email, isAdmin: user.roles.includes("Admin") || user.setupMode, canEdit: user.can("products.edit") }}
+      />
     </>
   );
 }
