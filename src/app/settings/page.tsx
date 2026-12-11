@@ -51,9 +51,6 @@ async function Settings() {
       <SettingsForm
         groups={groups}
         values={values}
-        pages={[
-          { href: "/admin/vat", title: "VAT export (download)" },
-        ]}
       />
     </>
   );

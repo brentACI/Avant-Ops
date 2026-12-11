@@ -3,7 +3,7 @@
 /**
  * The Customer Service Desk screen, ported from the desk artifact: same layout, words and
  * behaviour. The queue is on the left, the open ticket on the right. Work happens in server
- * actions (src/app/cs/actions.ts); the screen re-reads the tickets every 20 seconds so several
+ * actions (src/app/customerservice/actions.ts); the screen re-reads the tickets every 20 seconds so several
  * people can work the queue at once.
  */
 import { stripSignature } from "@/lib/cs/signature";
@@ -29,7 +29,7 @@ import {
   unskipDeskAction,
   type DeskData,
   type DeskResult,
-} from "@/app/cs/actions";
+} from "@/app/customerservice/actions";
 import type { CsSettings, Ticket, TicketAction } from "@/lib/cs/types";
 
 type Settings = Omit<CsSettings, "signature">;

@@ -12,6 +12,7 @@ export const metadata: Metadata = { title: "VAT export" };
 export default function VatPage() {
   return (
     <section>
+      <p><Link href="/admin/jobs" className="back">← Scheduled jobs</Link></p>
       <h1>Monthly VAT export</h1>
       <p className="muted">
         NL-fulfilled orders with their Shopify VAT invoice numbers,. It&apos;s emailed
