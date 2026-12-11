@@ -232,6 +232,8 @@ export const SETTING_DEFS = [
   { key: "vat.cc", group: "vat", label: "CC (e.g. the VAT broker, once you're happy with the file)", default: "" },
   { key: "vat.tag", group: "vat", label: "Order tag that marks EU (NL-fulfilled) orders", default: "NL Fulfillment" },
   { key: "vat.timeZone", group: "vat", label: "Months and invoice dates in this time zone", default: "Europe/Amsterdam" },
+  // Not on the Settings page (no "system" group there): changed only by Settings → Database's switch buttons.
+  { key: "db.tables", group: "system", label: "Tables that live in the database (Postgres) instead of the Sheet", default: "" },
   { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tags that mark wholesale (B2B) orders (comma-separated; a customer with any of them counts)", default: "wholesale" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];

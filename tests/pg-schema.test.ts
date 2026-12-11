@@ -39,9 +39,8 @@ describe("values", () => {
   it("converts and reports misfits", () => {
     expect(toPg(num, "$1,200.50").value).toBe(1200.5);
     expect(toPg(num, "abc").problem).toContain("isn't a number");
-    expect(toPg(date, "2026-12-11T10:00:00Z").value).toBe("2026-12-11");
-    expect(toPg(date, "soon").problem).toBeTruthy();
-    expect(toPg(str, true).value).toBe("TRUE");
+    expect(toPg(date, "2026-12-11T10:00:00Z").value).toBe("2026-12-11T10:00:00Z"); // lossless (0002)
+    expect(toPg(str, true).value).toBe("true");
     expect(toPg(str, "").value).toBeNull();
   });
   it("builds rows in column order with the sheet row first", () => {

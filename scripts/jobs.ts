@@ -6,7 +6,7 @@
 import { GcsFiles } from "@/lib/files";
 import { isJobName, JOBS, runJob } from "@/lib/jobs";
 import { GmailMailer } from "@/lib/mail";
-import { SheetsDb } from "@/lib/sheets";
+import { createDb } from "@/lib/sheets";
 import { createShopifyClient } from "@/lib/shopify";
 import { GmailDesk } from "@/lib/cs/gmail";
 import { askClaudeJson } from "@/lib/cs/claude";
@@ -22,7 +22,7 @@ async function main() {
   const noMail = process.argv.includes("--no-email");
   const { ok, summary } = await runJob(
     name,
-    { db: new SheetsDb(), shopify: () => createShopifyClient(), mailer: noMail ? null : new GmailMailer(), deskMail: () => new GmailDesk(), ask: askClaudeJson, files: () => (process.env.FILES_BUCKET ? new GcsFiles(process.env.FILES_BUCKET) : null), alertMailer: new GmailMailer(), checks: checkDeps, backupStore: () => new DriveBackupStore() },
+    { db: createDb(), shopify: () => createShopifyClient(), mailer: noMail ? null : new GmailMailer(), deskMail: () => new GmailDesk(), ask: askClaudeJson, files: () => (process.env.FILES_BUCKET ? new GcsFiles(process.env.FILES_BUCKET) : null), alertMailer: new GmailMailer(), checks: checkDeps, backupStore: () => new DriveBackupStore() },
     "schedule",
   );
   console.log(JSON.stringify({ severity: ok ? "INFO" : "ERROR", job: name, message: summary }));

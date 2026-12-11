@@ -10,6 +10,8 @@ import type { SheetsDb } from "./sheets";
 import { DB_TABLES } from "@/schema/db";
 import { MIGRATIONS } from "@/db/migrations";
 import { META, pgColumn, pgTable, q, toPg } from "./pg-schema";
+import { parseDbTables } from "./pg-transport";
+import { readSettings } from "./records";
 
 export interface Queryable {
   query: Pool["query"];
@@ -92,14 +94,99 @@ export async function copyTable(pool: Pool, sheets: SheetsDb, t: TableSchema): P
   return { table: t.name, rows: rows.length, problems };
 }
 
-/** Migrations, then a fresh copy of every table. One summary line for the Jobs page. */
+
+/** Numbers rows 2, 3, 4… in their current order, so the Sheet and the database line up row for row. */
+async function renumber(c: Pick<Pool, "query">, t: TableSchema) {
+  await c.query(
+    `update ${q(pgTable(t))} x set ${q(META.row)} = y.n from (select ctid, row_number() over (order by ${q(META.row)}) + ${t.headerRow} as n from ${q(pgTable(t))}) y where x.ctid = y.ctid`,
+  );
+}
+
+/** For a table that lives in Postgres: rewrites the Sheet copy from it (row for row), fixing any drift. */
+export async function copyToSheet(pool: Pool, sheets: SheetsDb, t: TableSchema): Promise<CopyResult> {
+  await inTransaction(pool, (c) => renumber(c, t));
+  const cols = t.columns.map(pgColumn).map(q).join(", ");
+  const r = await pool.query<Record<string, unknown>>(`select ${cols} from ${q(pgTable(t))} order by ${q(META.row)}`);
+  const records = r.rows.map((row) => Object.fromEntries(t.columns.map((c) => [c.key, row[pgColumn(c)] === null || row[pgColumn(c)] === undefined ? "" : (row[pgColumn(c)] as string | number)])));
+  await sheets.replaceRows(t, records, { asIs: true });
+  return { table: t.name, rows: records.length, problems: [] };
+}
+
+/**
+ * Moving one table to Postgres: a fresh copy from the Sheet, rows numbered to match, the Sheet rewritten
+ * the same way. Best done when nobody is editing that table.
+ */
+/** Before moving a table to Postgres (the caller then adds it to the "db.tables" setting). */
+export async function prepareSwitchToDatabase(pool: Pool, sheets: SheetsDb, t: TableSchema): Promise<CopyResult> {
+  await migrate(pool);
+  const res = await copyTable(pool, sheets, t);
+  if (res.problems.length) throw new Error(`${t.name} has values that don't fit (${res.problems.slice(0, 3).join("; ")}). Fix them in the Sheet first.`);
+  await copyToSheet(pool, sheets, t);
+  return res;
+}
+
+/** Before moving a table back to the Sheet: the Sheet is rewritten from Postgres, so nothing saved is lost. */
+export async function prepareSwitchToSheet(pool: Pool, sheets: SheetsDb, t: TableSchema): Promise<void> {
+  await copyToSheet(pool, sheets, t);
+}
+
+export interface CompareResult {
+  table: string;
+  sheetRows: number;
+  dbRows: number;
+  /** Cells that differ, plus rows only on one side. */
+  differences: number;
+  examples: string[];
+}
+
+const same = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 1e-9 : (a ?? null) === (b ?? null));
+
+/** Value-by-value check of one table: the Sheet (as it would be copied) against the database, row by row. */
+export async function compareTable(pool: Pool, sheets: SheetsDb, t: TableSchema): Promise<CompareResult> {
+  const { rows: want } = toRows(t, await sheets.readTableIfExists(t));
+  const cols = [META.row, ...t.columns.map(pgColumn)].map(q).join(", ");
+  const r = await pool.query<Record<string, unknown>>(`select ${cols} from ${q(pgTable(t))} order by ${q(META.row)}`);
+  const have = new Map(r.rows.map((row) => [Number(row[META.row]), [Number(row[META.row]), ...t.columns.map((c) => row[pgColumn(c)] ?? null)]]));
+  const examples: string[] = [];
+  let differences = 0;
+  const note = (s: string) => {
+    differences++;
+    if (examples.length < 5) examples.push(s);
+  };
+  const seen = new Set<number>();
+  for (const w of want) {
+    const n = Number(w[0]);
+    seen.add(n);
+    const h = have.get(n);
+    if (!h) {
+      note(`row ${n} is only in the Sheet`);
+      continue;
+    }
+    t.columns.forEach((c, i) => {
+      if (!same(w[i + 1], h[i + 1])) note(`row ${n}, ${c.header}: Sheet "${w[i + 1] ?? ""}" vs database "${h[i + 1] ?? ""}"`);
+    });
+  }
+  for (const n of have.keys()) if (!seen.has(n)) note(`row ${n} is only in the database`);
+  return { table: t.name, sheetRows: want.length, dbRows: have.size, differences, examples };
+}
+
+/**
+ * Migrations, then a fresh copy of every table that still lives in the Sheet; tables that live in
+ * Postgres are copied the other way, so the Sheet stays a faithful copy. One summary line for the Jobs page.
+ * `sheets` must talk to Google Sheets directly (not routed).
+ */
 export async function mirrorAll(pool: Pool, sheets: SheetsDb): Promise<{ summary: string; results: CopyResult[] }> {
   const ran = await migrate(pool);
+  const onDb = parseDbTables((await readSettings(sheets)).values["db.tables"]);
   const results: CopyResult[] = [];
   const failed: string[] = [];
+  const back: string[] = [];
   for (const t of DB_TABLES) {
     try {
-      results.push(await copyTable(pool, sheets, t));
+      if (onDb.has(t.name)) {
+        await copyToSheet(pool, sheets, t);
+        back.push(t.name);
+      } else results.push(await copyTable(pool, sheets, t));
     } catch (e) {
       failed.push(`${t.name} (${e instanceof Error ? e.message : String(e)})`);
     }
@@ -108,7 +195,8 @@ export async function mirrorAll(pool: Pool, sheets: SheetsDb): Promise<{ summary
   const problems = results.reduce((n, r) => n + r.problems.length, 0);
   const summary = [
     ran.length ? `Ran migrations ${ran.join(", ")}.` : "",
-    `Copied ${results.length} of ${DB_TABLES.length} tables (${rows.toLocaleString("en-US")} rows) from the Sheet to the database.`,
+    `Copied ${results.length} of ${DB_TABLES.length - back.length} tables (${rows.toLocaleString("en-US")} rows) from the Sheet to the database.`,
+    back.length ? `Refreshed the Sheet copy of ${back.join(", ")} (they live in the database).` : "",
     problems ? `${problems} value${problems === 1 ? "" : "s"} didn't fit their column type (left empty).` : "",
     failed.length ? `Failed: ${failed.join("; ")}.` : "",
   ]

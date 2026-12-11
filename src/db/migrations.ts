@@ -371,4 +371,24 @@ create table if not exists "job_runs" (
 create index if not exists "job_runs_identity" on "job_runs" ("started_at", "job");
 `,
   },
+{
+    id: "0002_text_dates",
+    // Date columns become text: some hold full timestamps, and the copy must be lossless.
+    sql: `
+alter table "po_lines" alter column "date_created" type text using "date_created"::text;
+alter table "po_lines" alter column "last_updated" type text using "last_updated"::text;
+alter table "po_lines" alter column "expected_override" type text using "expected_override"::text;
+alter table "po_lines" alter column "received_date" type text using "received_date"::text;
+alter table "inventory_inputs" alter column "updated_at" type text using "updated_at"::text;
+alter table "notes" alter column "updated_at" type text using "updated_at"::text;
+alter table "product_issues" alter column "created_at" type text using "created_at"::text;
+alter table "product_issues" alter column "closed_at" type text using "closed_at"::text;
+alter table "product_issues" alter column "updated_at" type text using "updated_at"::text;
+alter table "shops" alter column "last_touch" type text using "last_touch"::text;
+alter table "shops" alter column "follow_up" type text using "follow_up"::text;
+alter table "shops" alter column "sample_sent" type text using "sample_sent"::text;
+alter table "shops" alter column "sample_delivered" type text using "sample_delivered"::text;
+alter table "shops" alter column "updated_at" type text using "updated_at"::text;
+`,
+  },
 ];
