@@ -1,4 +1,5 @@
 "use client";
+import { SelectAll } from "@/components/SelectAll";
 
 import Link from "next/link";
 import { useActionState } from "react";
@@ -54,7 +55,7 @@ export function PoLinesForm({
         <table className="grid">
           <thead>
             <tr>
-              {useSelection && <th></th>}
+              {useSelection && <th><SelectAll prefix="sel_" label="Select all" /></th>}
               <th>SKU</th><th>Name</th>
               {infoHeaders.map((h) => <th key={h} className="num">{h}</th>)}
               <th className="num">Case</th>

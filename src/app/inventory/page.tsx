@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { loadInventory } from "@/lib/inventory-data";
-import { fmtDays, type InventoryRow, type Region } from "@/lib/inventory";
+import { atStockoutRisk, fmtDays, stockoutRule, type InventoryRow, type Region } from "@/lib/inventory";
 import { InventoryTable, type InventoryTableRow } from "@/components/InventoryTable";
 import { PoLinesForm, type QtyRow } from "@/components/PoLinesForm";
 import { SheetError } from "@/components/SheetError";
@@ -113,7 +113,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
       daysUntilOrderValue: s.daysUntilOrder,
       daysOfInventory: fmtDays(s.daysOfInventory),
       daysToStockout: fmtDays(s.daysToStockout),
-      stockoutBeforeLead: s.sales90 > 0 && s.daysToStockout < r.leadTimeDays,
+      stockoutBeforeLead: atStockoutRisk(s, r.leadTimeDays, settings),
       available: s.available,
       current: s.current,
       openPo: s.openPo,
@@ -131,7 +131,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
       <div className="kpis">
         <Kpi label="SKUs to order now" value={toOrder.length} note={`${toOrder.filter((r) => r[region].tier === "A").length} are A tier`} tone={toOrder.length ? "alert" : undefined} />
         <Kpi label="Units to order" value={toOrder.reduce((s, r) => s + r[region].suggested, 0).toLocaleString("en-US")} />
-        <Kpi label="Stock out before a reorder could land" value={rows.filter((r) => r[region].sales90 > 0 && r[region].daysToStockout < r.leadTimeDays).length} note="days to stockout < lead time" />
+        <Kpi label="Stockout risk" value={rows.filter((r) => atStockoutRisk(r[region], r.leadTimeDays, settings)).length} note={stockoutRule(settings)} />
         <Kpi label="Units on open POs" value={rows.reduce((s, r) => s + r[region].openPo, 0).toLocaleString("en-US")} />
       </div>
       {rules}

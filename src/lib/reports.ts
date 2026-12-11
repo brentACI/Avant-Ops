@@ -239,12 +239,12 @@ export const usd = (x: number) => x.toLocaleString("en-US", { style: "currency",
 const H3 = 'style="margin:25px 0 10px;text-transform:uppercase;font-size:15px;color:#930519"';
 const P = 'style="margin:5px 0"';
 
-function lowCoverHtml(list: LowCover[], region: string, threshold: number): string {
+function lowCoverHtml(list: LowCover[], region: string, threshold: number, appUrl?: string): string {
   if (!list.length) return `<li>None (all SKUs with 90d ${region}-fulfilled sales have ≥ ${threshold} days of ${region} inventory).</li>`;
   return list
     .map(
       (i) =>
-        `<li>${escapeHtml(i.name)} (${escapeHtml(i.sku)}) – ~${i.days.toFixed(0)} days cover (Avail: ${i.available}, On order: ${i.incoming}, 90d sales: ${i.sales90})</li>`,
+        `<li>${escapeHtml(i.name)} (${appUrl ? `<a href="${escapeHtml(`${appUrl.replace(/\/$/, "")}/products/${encodeURIComponent(i.sku)}`)}">${escapeHtml(i.sku)}</a>` : escapeHtml(i.sku)}) – ~${i.days.toFixed(0)} days cover (Avail: ${i.available}, On order: ${i.incoming}, 90d sales: ${i.sales90})</li>`,
     )
     .join("");
 }
@@ -259,7 +259,7 @@ export function dailyEmailHtml(r: DailyReport, appUrl?: string): string {
   const kpis = k
     ? `<h3 ${H3}>Inventory &amp; POs</h3>
 <p ${P}><strong>SKUs to order now:</strong> ${k.skusToOrder} (${k.aSkusToOrder} A tier)</p>
-<p ${P}><strong>Stockout risk (runs out before a reorder could arrive):</strong> ${k.stockoutRisk.length}${k.stockoutRisk.length ? ` – ${escapeHtml(k.stockoutRisk.slice(0, 10).join(", "))}${k.stockoutRisk.length > 10 ? "…" : ""}` : ""}</p>
+<p ${P}><strong>Stockout risk (${escapeHtml(k.stockoutRule ?? "runs out before a reorder could arrive")}):</strong> ${k.stockoutRisk.length}${k.stockoutRisk.length ? ` – ${escapeHtml(k.stockoutRisk.slice(0, 10).join(", "))}${k.stockoutRisk.length > 10 ? "…" : ""}` : ""}</p>
 <p ${P}><strong>Open POs:</strong> ${k.openPos} (${usd(k.openPoValue)} landed, ${k.openPoUnits.toLocaleString("en-US")} units)</p>
 <p ${P}><strong>Overdue POs:</strong> ${k.overduePos.length ? escapeHtml(k.overduePos.join(", ")) : "None"}</p>
 <p ${P}><strong>Inventory on hand (at COGS):</strong> ${usd(k.inventoryValue)} (${k.inventoryUnits.toLocaleString("en-US")} units)</p>`
@@ -277,9 +277,9 @@ export function dailyEmailHtml(r: DailyReport, appUrl?: string): string {
 <div style="margin-bottom:25px">${top}</div>
 <hr style="border:0;border-top:1px solid #ccc;margin:20px 0">
 <h3 style="font-size:16px;margin-bottom:10px">SKUs with &lt; ${r.lowCover.thresholdDays} days of US inventory (based on last 90 days US-fulfilled sales)</h3>
-<ul style="padding-left:20px;margin-bottom:25px">${lowCoverHtml(r.lowCover.us, "US", r.lowCover.thresholdDays)}</ul>
+<ul style="padding-left:20px;margin-bottom:25px">${lowCoverHtml(r.lowCover.us, "US", r.lowCover.thresholdDays, appUrl)}</ul>
 <h3 style="font-size:16px;margin-bottom:10px">SKUs with &lt; ${r.lowCover.thresholdDays} days of NL inventory (based on last 90 days NL-fulfilled sales)</h3>
-<ul style="padding-left:20px">${lowCoverHtml(r.lowCover.nl, "NL", r.lowCover.thresholdDays)}</ul>
+<ul style="padding-left:20px">${lowCoverHtml(r.lowCover.nl, "NL", r.lowCover.thresholdDays, appUrl)}</ul>
 ${kpis}
 <hr style="border:0;border-top:1px solid #ccc;margin:20px 0">
 <p style="color:#777;font-size:12px">Generated automatically by Avant Ops from Shopify orders${appUrl ? ` · <a href="${escapeHtml(appUrl)}">Open the app</a>` : ""}</p>

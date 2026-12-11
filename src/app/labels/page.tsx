@@ -60,7 +60,14 @@ async function Labels({ searchParams }: { searchParams: PageProps<"/labels">["se
             </Link>
           ))}
         </nav>
-        {labels.length > 0 && <PrintButton label="Print / Save as PDF" />}
+        {labels.length > 0 && (
+          <span className="head-actions">
+            <a className="button" href={`/labels/pdf?type=${type}&${labels.map((l) => `sku=${encodeURIComponent(l.sku)}`).join("&")}`}>
+              {labels.length === 1 ? "Download PDF" : `Download ${labels.length} PDFs (.zip)`}
+            </a>
+            <PrintButton label="Print" />
+          </span>
+        )}
       </div>
       {skipped.length > 0 && (
         <div className="no-print fail small">

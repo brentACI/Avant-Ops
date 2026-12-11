@@ -7,6 +7,9 @@
  *   Available units          = current + open POs − pre-books committed
  *   Days of inventory        = available / (90-day sales / 90)        (999 if no sales)
  *   Days to stockout         = current / (90-day sales / 90)          (999 if no sales; ignores open POs)
+ *   Days of stock in transit = (current + units on Ordered POs − pre-books) / daily sales  (999 if no sales)
+ *   Stockout risk            = days of stock in transit < lead time (or the Settings threshold, if set):
+ *                              it runs out before a new order could arrive
  *   Days until I need to order = days of inventory − lead time
  *   ABC tier                 = Pareto on 90-day sales within the warehouse: a SKU is A while the
  *                              share of sales from SKUs selling at least as much is ≤ 80%, B ≤ 95%, else C;
@@ -33,6 +36,8 @@ export interface InventorySettings {
   seaLeadDays: number;
   tierA: number;
   tierB: number;
+  /** Stockout risk when stock incl. units in transit lasts fewer than this many days; null = the SKU's lead time. */
+  stockoutRiskDays: number | null;
 }
 
 export const NO_SALES_DAYS = 999;
@@ -43,6 +48,10 @@ export interface RegionStock {
   preBooks: number;
   available: number;
   sales90: number;
+  /** Units on POs with status Ordered (in production or on the way); a subset of openPo. */
+  inTransit: number;
+  /** (current + in transit − pre-books) / daily sales. */
+  daysWithTransit: number;
   daysOfInventory: number;
   daysToStockout: number;
   daysUntilOrder: number;
@@ -86,10 +95,10 @@ export function abcTiers(sales: number[], tierA = 0.8, tierB = 0.95): Tier[] {
   });
 }
 
-export function openPoBySku(poLines: Values[]): Map<string, { us: number; nl: number }> {
+export function openPoBySku(poLines: Values[], statuses: readonly string[] = OPEN_PO_STATUSES): Map<string, { us: number; nl: number }> {
   const map = new Map<string, { us: number; nl: number }>();
   for (const l of poLines) {
-    if (!OPEN_PO_STATUSES.includes(String(l.status))) continue;
+    if (!statuses.includes(String(l.status))) continue;
     const sku = String(l.sku);
     const cur = map.get(sku) ?? { us: 0, nl: 0 };
     cur.us += n(l.usQty);
@@ -102,6 +111,7 @@ export function openPoBySku(poLines: Values[]): Map<string, { us: number; nl: nu
 function regionStock(
   current: number,
   openPo: number,
+  inTransit: number,
   preBooks: number,
   sales90: number,
   lead: number,
@@ -113,6 +123,7 @@ function regionStock(
   const available = current + openPo - preBooks;
   const daysOfInventory = sales90 > 0 ? available / daily : NO_SALES_DAYS;
   const daysToStockout = sales90 > 0 ? current / daily : NO_SALES_DAYS;
+  const daysWithTransit = sales90 > 0 ? (current + inTransit - preBooks) / daily : NO_SALES_DAYS;
   const daysUntilOrder = daysOfInventory - lead;
   const due = sales90 > 0 && daysUntilOrder <= s.orderWindowDays;
   const need = (lead + s.cycle[tier] + s.safetyDays) * daily - available;
@@ -122,6 +133,8 @@ function regionStock(
     preBooks,
     available,
     sales90,
+    inTransit,
+    daysWithTransit,
     daysOfInventory,
     daysToStockout,
     daysUntilOrder,
@@ -141,6 +154,7 @@ export function planInventory(
   const bySku = new Map(products.map((p) => [String(p.sku), p]));
   const inputBySku = new Map(inputs.map((i) => [String(i.sku), i]));
   const open = openPoBySku(poLines);
+  const transit = openPoBySku(poLines, ["Ordered"]);
   const active = inventory.filter((inv) => {
     const sku = String(inv.sku ?? "");
     if (!sku || String(inv.status ?? "Active").toLowerCase() !== "active") return false;
@@ -156,6 +170,7 @@ export function planInventory(
     const lead = n(p?.leadTimeDays);
     const multiple = n(input?.orderMultiple) > 0 ? n(input?.orderMultiple) : s.roundTo;
     const po = open.get(sku) ?? { us: 0, nl: 0 };
+    const tr = transit.get(sku) ?? { us: 0, nl: 0 };
     return {
       sku,
       name: String(p?.name ?? inv.name ?? ""),
@@ -164,10 +179,17 @@ export function planInventory(
       caseQty: typeof p?.caseQty === "number" && p.caseQty > 0 ? p.caseQty : null,
       cogs: typeof p?.cogs === "number" ? p.cogs : null,
       orderMultiple: multiple,
-      us: regionStock(n(inv.usAvailable), po.us, n(input?.usPreBooks), n(inv.usSales90), lead, usTiers[k], multiple, s),
-      nl: regionStock(n(inv.nlAvailable), po.nl, n(input?.nlPreBooks), n(inv.nlSales90), lead, nlTiers[k], multiple, s),
+      us: regionStock(n(inv.usAvailable), po.us, tr.us, n(input?.usPreBooks), n(inv.usSales90), lead, usTiers[k], multiple, s),
+      nl: regionStock(n(inv.nlAvailable), po.nl, tr.nl, n(input?.nlPreBooks), n(inv.nlSales90), lead, nlTiers[k], multiple, s),
     };
   });
+}
+
+/** Blank (or not a number) means "not set". */
+function optionalNum(raw: string | undefined): number | null {
+  if (raw === undefined || String(raw).trim() === "") return null;
+  const x = Number(raw);
+  return Number.isFinite(x) && x >= 0 ? x : null;
 }
 
 export function inventorySettings(values: Record<string, string>): InventorySettings {
@@ -183,7 +205,21 @@ export function inventorySettings(values: Record<string, string>): InventorySett
     seaLeadDays: num("inventory.seaLeadDays", 90),
     tierA: num("inventory.tierA", 0.8),
     tierB: num("inventory.tierB", 0.95),
+    stockoutRiskDays: optionalNum(values["inventory.stockoutRiskDays"]),
   };
+}
+
+/**
+ * A selling SKU whose stock, counting units in transit (Ordered POs), runs out before a new order
+ * could arrive: within its lead time, or within the Settings threshold when one is set.
+ */
+export function atStockoutRisk(r: Pick<RegionStock, "sales90" | "daysWithTransit">, leadTimeDays: number, s: Pick<InventorySettings, "stockoutRiskDays">): boolean {
+  return r.sales90 > 0 && r.daysWithTransit < (s.stockoutRiskDays ?? leadTimeDays);
+}
+
+/** Words for the rule, for labels. */
+export function stockoutRule(s: Pick<InventorySettings, "stockoutRiskDays">): string {
+  return s.stockoutRiskDays === null ? "runs out (incl. in transit) before a reorder could arrive" : `under ${s.stockoutRiskDays} days of stock incl. in transit`;
 }
 
 /** Days shown the way the old sheet did: whole days, 999 for "no sales". */

@@ -56,7 +56,7 @@ export async function buildDailyReport(db: SheetsDb, shopify: ShopifyClient, now
     unfulfilledLate,
     unfulfilledBefore: subtractBusinessDays(today, 2),
     lowCover: lowCoverAlerts(stock.map((r) => r.values), lines.map((r) => r.values), threshold),
-    kpis: computeKpis(inv.poLines.map((r) => r.values), inv.rows, inv.products.map((r) => r.values), today),
+    kpis: computeKpis(inv.poLines.map((r) => r.values), inv.rows, inv.products.map((r) => r.values), today, inv.settings),
     generatedAt: now.toISOString(),
   };
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SETTING_DEFS, SETTING_GROUPS } from "@/schema/db";
@@ -40,5 +41,16 @@ async function Settings() {
       multiline: /address|terms|billTo|requirements/.test(d.key) || d.key.startsWith("warehouse."),
     })),
   }));
-  return <SettingsForm groups={groups} values={values} />;
+  return (
+    <>
+      <SettingsForm groups={groups} values={values} />
+      <Link href="/admin/jobs" className="settings-banner">
+        <span>
+          <strong>Scheduled jobs</strong>
+          <span className="muted">Nightly Shopify sync, daily and weekly report emails: last runs, and Run now.</span>
+        </span>
+        <span aria-hidden="true">→</span>
+      </Link>
+    </>
+  );
 }

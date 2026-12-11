@@ -67,6 +67,7 @@ export const vendors: TableSchema = {
     { key: "addressChinese", header: "Address (Chinese)", type: "string" },
     { key: "paymentTerms", header: "Payment Terms", type: "string" },
     { key: "notes", header: "Notes", type: "string" },
+    { key: "website", header: "Website / Store URL", type: "string", addedLater: true },
   ],
 };
 
@@ -180,6 +181,7 @@ export const SETTING_DEFS = [
   { key: "inventory.orderWindowDays", group: "inventory", label: "Suggest an order when it's due within this many days", default: "30" },
   { key: "inventory.roundTo", group: "inventory", label: "Round suggested orders up to this many units (unless a SKU sets its own)", default: "25" },
   { key: "inventory.seaLeadDays", group: "inventory", label: "Lead times of this many days or more ship by Sea, shorter by Air", default: "90" },
+  { key: "inventory.stockoutRiskDays", group: "inventory", label: "Stockout risk: flag a SKU when stock incl. units in transit lasts fewer than this many days (blank = each SKU's lead time)", default: "" },
   { key: "inventory.tierA", group: "inventory", label: "A tier = top share of 90-day sales (0.8 = 80%)", default: "0.8" },
   { key: "inventory.tierB", group: "inventory", label: "B tier = up to this share of 90-day sales (0.95 = 95%)", default: "0.95" },
   { key: "report.dailyTo", group: "reports", label: "Daily sales report: send to (comma-separated emails)", default: "" },

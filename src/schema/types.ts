@@ -25,6 +25,11 @@ export interface ColumnSchema {
    * so the formula is never overwritten.
    */
   readOnly?: boolean;
+  /**
+   * Added to the schema after the tab already existed. If its header is missing from an
+   * Avant Ops DB tab, the app adds it at the end of the header row (never moves other columns).
+   */
+  addedLater?: boolean;
 }
 
 export interface TableSchema {
