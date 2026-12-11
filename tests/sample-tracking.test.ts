@@ -30,3 +30,11 @@ describe("matchPastSamples", () => {
     expect(m.has("b")).toBe(false);
   });
 });
+
+import { DB_TABLES } from "@/schema/db";
+describe("schema", () => {
+  it("columns added after a tab existed are marked addedLater (so the app adds the header itself)", () => {
+    const shopsTable = DB_TABLES.find((t) => t.name === "Shops" || t.tab === "Shops");
+    expect(shopsTable?.columns.find((c) => c.key === "sampleTracking")?.addedLater).toBe(true);
+  });
+});

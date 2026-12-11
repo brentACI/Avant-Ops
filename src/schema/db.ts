@@ -605,7 +605,7 @@ export const shops: TableSchema = {
     { key: "sampleOrderId", header: "Sample Order ID", type: "string" },
     { key: "sampleStatus", header: "Sample Delivery", type: "string" },
     { key: "sampleDelivered", header: "Sample Delivered", type: "date" },
-    { key: "sampleTracking", header: "Sample Tracking", type: "string" },
+    { key: "sampleTracking", header: "Sample Tracking", type: "string", addedLater: true },
     { key: "sampleDraftId", header: "Sample Draft ID", type: "string" },
     { key: "buyer", header: "Buyer / Contact Name", label: "Buyer Name", type: "string" },
     { key: "email", header: "Buyer / Store Email", type: "string" },
