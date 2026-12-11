@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { products, PRODUCT_STATUSES } from "@/schema/db";
@@ -12,6 +12,10 @@ import { ProductsNav } from "@/components/ProductsNav";
 import { heatScale } from "@/lib/heat";
 import { parseSort, sortBy } from "@/lib/sort";
 import { cogsMismatch } from "@/lib/cogs-check";
+import { pickColumns, readPref } from "@/lib/prefs";
+import { DEFAULT_PRODUCT_COLUMNS, PRODUCT_COLUMN_KEYS, PRODUCT_COLUMN_LABELS, type ProductColumn } from "@/lib/product-columns";
+import { saveProductColumns } from "./actions";
+import { PendingButton } from "@/components/PendingButton";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -39,12 +43,13 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
   const q = typeof params.q === "string" ? params.q.trim().toLowerCase() : "";
   const status = typeof params.status === "string" ? params.status : "Active";
 
-  let rows;
+  let rows, savedCols;
   try {
-    rows = await getDb().readTable(products);
+    [rows, savedCols] = await Promise.all([getDb().readTable(products), readPref(getDb(), user.email, "products.columns").catch(() => null)]);
   } catch (e) {
     return <SheetError error={e} />;
   }
+  const cols = pickColumns(savedCols, PRODUCT_COLUMN_KEYS, DEFAULT_PRODUCT_COLUMNS) as ProductColumn[];
   const shown = rows.filter((r) => {
     if (status !== "all" && r.values.status !== status) return false;
     if (!q) return true;
@@ -57,6 +62,28 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
   const th = (label: string, col: ProductSort, num?: boolean) => (
     <SortTh label={label} col={col} path="/products" params={params} sort={sort} num={num} />
   );
+
+  const cell = (c: ProductColumn, v: Values) => {
+    switch (c) {
+      case "name": return <td className="name-cell">{String(v.name ?? "")}</td>;
+      case "status": return <td>{String(v.status ?? "")}</td>;
+      case "vendor": return <td>{v.primaryVendor && user.can("vendors.view") ? <Link className="plain-link" href={`/vendors/${encodeURIComponent(String(v.primaryVendor))}`}>{String(v.primaryVendor)}</Link> : String(v.primaryVendor ?? "")}</td>;
+      case "barcode": return <td>{String(v.unitBarcode ?? "")}</td>;
+      case "caseQty": return <td className="num">{fmtNum(v.caseQty)}</td>;
+      case "unitCost": return <td className="num">{fmtMoney(v.unitCost)}</td>;
+      case "shipEst": return <td className="num">{fmtMoney(v.shippingCostEstimate)}</td>;
+      case "cogs": return <td className={`num${cogsMismatch(v as never) ? " cell-warn" : ""}`} title={cogsMismatch(v as never) ?? undefined}>{fmtMoney(v.cogs)}</td>;
+      case "retail": return <td className="num">{fmtMoney(v.retailPrice)}</td>;
+      case "margin": return <td className="num" style={marginColor(margin(v))}>{fmtPct(margin(v))}</td>;
+      case "leadTime": return <td className="num">{fmtNum(v.leadTimeDays)}</td>;
+      case "origin": return <td>{String(v.countryOfOrigin ?? "")}</td>;
+      case "hsCode": return <td>{String(v.hsCode ?? "")}</td>;
+      case "weight": return <td className="num">{fmtNum(v.weightLbs)}</td>;
+      case "dims": return <td className="num">{dims(v)}</td>;
+      case "launchGroup": return <td>{String(v.launchGroup ?? "")}</td>;
+      case "gaps": { const g = productGaps(v); return <td className="warn small">{g.length ? `No ${g.join(", ")}` : ""}</td>; }
+    }
+  };
 
   return (
     <>
@@ -74,6 +101,21 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
           </Link>
         ))}
       </nav>
+      <details className="col-picker">
+        <summary className="button secondary">Columns ({cols.length})</summary>
+        <form action={saveProductColumns} className="col-picker-panel">
+          <p className="muted small">Pick what the table shows. Saved for you on every device.</p>
+          <div className="col-picker-grid">
+            {PRODUCT_COLUMN_KEYS.map((k) => (
+              <label key={k}><input type="checkbox" name="col" value={k} defaultChecked={cols.includes(k)} /> {PRODUCT_COLUMN_LABELS[k]}</label>
+            ))}
+          </div>
+          <div className="row-actions">
+            <PendingButton pendingText="Saving…">Save view</PendingButton>
+            <button type="submit" name="reset" value="1" className="secondary">Reset to default</button>
+          </div>
+        </form>
+      </details>
       <form method="get" action="/labels">
       <div className="bulk-bar sel-toolbar">
         <span className="sel-hint muted">{shown.length} products. Tick rows (shift-click for a range) to act on them.</span>
@@ -102,31 +144,21 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
         </span>
       </div>
       <div className="table-wrap">
-        <table className="grid">
+        <table className="grid products-table">
           <thead>
             <tr>
-              <th><SelectAll name="sku" label="Select all shown products" /></th>{th("SKU", "sku")}{th("Name", "name")}{th("Vendor", "vendor")}{th("Case qty", "caseQty", true)}
-              {th("Unit cost", "unitCost", true)}{th("COGS", "cogs", true)}{th("Retail", "retail", true)}
-              {th("Margin", "margin", true)}{th("Lead time", "leadTime", true)}{th("Gaps", "gaps")}
+              <th><SelectAll name="sku" label="Select all shown products" /></th>{th("SKU", "sku")}
+              {cols.map((c) => <Fragment key={c}>{th(PRODUCT_COLUMN_LABELS[c], c, NUMERIC.has(c))}</Fragment>)}
             </tr>
           </thead>
           <tbody>
             {ordered.map((r) => {
               const v = r.values;
-              const gaps = productGaps(v);
               return (
                 <tr key={r.rowNumber}>
                   <td><input type="checkbox" name="sku" value={String(v.sku)} aria-label={`Select ${v.sku}`} /></td>
                   <td><Link className="po-link" href={`/products/${encodeURIComponent(String(v.sku))}`}>{v.sku}</Link></td>
-                  <td>{v.name}</td>
-                  <td>{v.primaryVendor && user.can("vendors.view") ? <Link className="plain-link" href={`/vendors/${encodeURIComponent(String(v.primaryVendor))}`}>{v.primaryVendor}</Link> : v.primaryVendor}</td>
-                  <td className="num">{fmtNum(v.caseQty)}</td>
-                  <td className="num">{fmtMoney(v.unitCost)}</td>
-                  <td className={`num${cogsMismatch(v) ? " cell-warn" : ""}`} title={cogsMismatch(v) ?? undefined}>{fmtMoney(v.cogs)}</td>
-                  <td className="num">{fmtMoney(v.retailPrice)}</td>
-                  <td className="num" style={marginColor(margin(v))}>{fmtPct(margin(v))}</td>
-                  <td className="num">{fmtNum(v.leadTimeDays)}</td>
-                  <td className="warn small">{gaps.length ? `No ${gaps.join(", ")}` : ""}</td>
+                  {cols.map((c) => <Fragment key={c}>{cell(c, v)}</Fragment>)}
                 </tr>
               );
             })}
@@ -138,7 +170,9 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
   );
 }
 
-const PRODUCT_SORTS = ["sku", "name", "vendor", "caseQty", "unitCost", "cogs", "retail", "margin", "leadTime", "gaps"] as const;
+const PRODUCT_SORTS = ["sku", ...PRODUCT_COLUMN_KEYS] as const;
+const NUMERIC = new Set<ProductColumn>(["caseQty", "unitCost", "shipEst", "cogs", "retail", "margin", "leadTime", "weight"]);
+const dims = (v: Values) => (["lengthIn", "widthIn", "heightIn"].some((k) => num(v[k]) !== null) ? ["lengthIn", "widthIn", "heightIn"].map((k) => fmtNum(v[k]) || "–").join(" × ") : "");
 type ProductSort = (typeof PRODUCT_SORTS)[number];
 type Values = Record<string, unknown>;
 
@@ -175,5 +209,13 @@ function productSortValue(v: Values, key: ProductSort): string | number | null {
     case "margin": return margin(v);
     case "leadTime": return num(v.leadTimeDays);
     case "gaps": return productGaps(v).length || null;
+    case "status": return String(v.status ?? "");
+    case "barcode": return String(v.unitBarcode ?? "");
+    case "shipEst": return num(v.shippingCostEstimate);
+    case "origin": return String(v.countryOfOrigin ?? "");
+    case "hsCode": return String(v.hsCode ?? "");
+    case "weight": return num(v.weightLbs);
+    case "dims": return num(v.lengthIn);
+    case "launchGroup": return String(v.launchGroup ?? "");
   }
 }
