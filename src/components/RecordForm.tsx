@@ -30,6 +30,10 @@ function str(v: CellValue | undefined): string {
  * Edit or create form for one product or vendor. In edit mode only changed
  * fields are sent, with the values shown at load time for the conflict check.
  */
+
+/** What a blank optional list choice means, where "None" would mislead. */
+const BLANK_LABEL: Record<string, string> = { assignedRole: "All", repeats: "Never" };
+
 export function RecordForm({
   mode,
   table,
@@ -72,9 +76,10 @@ export function RecordForm({
             {f.choices ? (
               <MultiPick name={`f_${f.key}`} value={str(values[f.key])} choices={f.choices} disabled={readOnly} />
             ) : f.type === "enum" ? (
-              // Optional lists start with "None" (blank), so a note can repeat never, or have no assigned role.
+              // Optional lists start with a blank choice: a note with no assigned role is for everyone ("All"),
+              // one with no repeat never repeats.
               <select name={`f_${f.key}`} defaultValue={str(values[f.key]) || (f.required ? f.options?.[0] : "")}>
-                {!f.required && <option value="">None</option>}
+                {!f.required && <option value="">{BLANK_LABEL[f.key] ?? "None"}</option>}
                 {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             ) : f.suggestions ? (

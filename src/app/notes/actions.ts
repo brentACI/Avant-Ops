@@ -7,6 +7,8 @@ import { todayIso } from "@/lib/forms";
 import { saveRecord } from "@/lib/records";
 import { setItem } from "@/lib/checklist";
 import { notes } from "@/schema/db";
+import { redirect } from "next/navigation";
+import { logChanges } from "@/lib/changelog";
 
 export interface TickResult {
   ok: boolean;
@@ -33,4 +35,28 @@ export async function tickChecklistItem(form: FormData): Promise<void> {
   if (next === null || next === body) return;
   await saveRecord(db, user.email, notes, record, { body: next }, { body });
   refresh();
+}
+
+/**
+ * Deletes a note (Brent, 2026-12-11: "Delete note" under Edit, with an "Are you sure?" step).
+ * Needs Edit on Team Notes. The row is re-checked before it goes, and its title, body and the rest
+ * are kept in the Change Log, so a deleted note can be read back (and re-created) from there.
+ */
+export async function deleteNote(_prev: TickResult | null, form: FormData): Promise<TickResult> {
+  const user = await getCurrentUser("notes.edit");
+  if (!user) return { ok: false, message: "Your role can't delete notes. Ask an Avant HQ admin." };
+  if (form.get("confirm") !== "yes") return { ok: false, message: "Confirm first." };
+  const id = String(form.get("id") ?? "");
+  const db = getDb();
+  try {
+    const note = (await db.readTable(notes)).find((r) => r.values.id === id);
+    if (!note) return { ok: false, message: "That note is already gone." };
+    const before = await db.deleteRecord(notes, note);
+    const gone = Object.fromEntries(Object.keys(before).filter((k) => before[k] !== null && before[k] !== "").map((k) => [k, null]));
+    await logChanges(db, user.email, notes, id, before, gone).catch(() => undefined);
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+  refresh();
+  redirect(`/notes?deleted=${encodeURIComponent(id)}`);
 }

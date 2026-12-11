@@ -31,6 +31,18 @@ beforeEach(() => {
 });
 
 describe("SheetsDb", () => {
+  it("deletes a row only if it still holds the same record", async () => {
+    const sheet = dbWith(HEADER);
+    const db = new SheetsDb(sheet);
+    const [first, second] = await db.readTable(poLines);
+    const before = await db.deleteRecord(poLines, first);
+    expect(before.lineId).toBe(first.values.lineId);
+    expect((await db.readTable(poLines)).map((r) => r.values.lineId)).toEqual([second.values.lineId]);
+    // The second record moved up a row: its old row number no longer holds it.
+    await expect(db.deleteRecord(poLines, second)).rejects.toBeInstanceOf(RowMovedError);
+    expect(sheet.deleted).toEqual([{ tab: "PO Lines", row: 2 }]);
+  });
+
   it("reads a table and writes one cell by header, not position", async () => {
     const sheet = dbWith(HEADER);
     const db = new SheetsDb(sheet);

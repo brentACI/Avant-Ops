@@ -12,7 +12,7 @@ export interface BrandResult {
 
 /** Adds files to Brand assets (web or print). Same name replaces the old file. */
 export async function uploadBrandAssets(form: FormData): Promise<BrandResult> {
-  const user = await getCurrentUser("settings.edit");
+  const user = await getCurrentUser("notes.edit");
   if (!user) return { error: "Only admins can change brand assets." };
   const store = getFiles();
   if (!store) return { error: "File storage isn't set up yet (docs/SETUP.md §11)." };
@@ -28,7 +28,7 @@ export async function uploadBrandAssets(form: FormData): Promise<BrandResult> {
 }
 
 export async function deleteBrandAsset(path: string): Promise<BrandResult> {
-  const user = await getCurrentUser("settings.edit");
+  const user = await getCurrentUser("notes.edit");
   if (!user) return { error: "Only admins can change brand assets." };
   const store = getFiles();
   if (!store || !validPath(path) || !path.startsWith("brand/")) return { error: "That file isn't a brand asset." };

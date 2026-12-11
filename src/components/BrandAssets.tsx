@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import { deleteBrandAsset, uploadBrandAssets, type BrandResult } from "@/app/settings/brand/actions";
+import { deleteBrandAsset, uploadBrandAssets, type BrandResult } from "@/app/notes/brand/actions";
 import type { BrandKind, StoredFile } from "@/lib/files";
 
 const fileUrl = (path: string, download = false) => `/files/${path.split("/").map(encodeURIComponent).join("/")}${download ? "?download=1" : ""}`;

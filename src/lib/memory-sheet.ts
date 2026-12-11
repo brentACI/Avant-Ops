@@ -49,6 +49,11 @@ export class MemorySheet implements SheetsTransport {
     const titles = Object.keys(this.tabs);
     for (const i of sheetIds) this.protectedTabs.add(titles[i]);
   }
+  deleted: { tab: string; row: number }[] = [];
+  async deleteRow(_id: string, tab: string, rowNumber: number) {
+    this.rows(tab).splice(rowNumber - 1, 1);
+    this.deleted.push({ tab, row: rowNumber });
+  }
   async getSheetTitles() {
     return Object.keys(this.tabs);
   }
