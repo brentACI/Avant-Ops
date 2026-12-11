@@ -235,7 +235,7 @@ run avant-ops-connection-check "5 * * * *" connection-check
 
 ## 11. File storage (brand logos, reply attachments)
 
-App Notes → **Brand assets** keeps logos (web, print, black and white), and the desk attaches files to replies (uploads or
+Team Notes → **Brand assets** keeps logos (web, print, black and white), and the desk attaches files to replies (uploads or
 logos; donation and sponsorship replies get the logos on their own). Files live in a private Cloud Storage
 bucket the app's service account can read and write. One time (Cloud Shell, Avant account):
 

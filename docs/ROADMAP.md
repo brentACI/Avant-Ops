@@ -45,7 +45,7 @@ So employees can use the app with only what their job needs.
   the most access any of them gives.
 - **Access matrix** (Users & access page, admins only): areas down the side, roles across the top,
   None / View / Edit in each cell. Areas: Sales report, POs, Inventory, Products, Push COGS to Shopify,
-  Labels & OTW file, Vendors, App Notes, Scheduled jobs. Admins always have full access;
+  Labels & OTW file, Vendors, Team Notes, Scheduled jobs. Admins always have full access;
   Settings, Users & access and Import are admin-only. Saved in the "Role Access" tab, every change in the Change Log.
 - **Enforced on the server:** each page checks View and every save checks Edit; the menu and Home
   only show what the person can open; forms are read-only without Edit.
@@ -100,12 +100,12 @@ Notes.** Steps the app can check itself (a product is Active in Shopify, a PO ex
 | Monthly inventory ordering: placing + receiving | Checklist on each PO page, tied to PO status. "Check open POs vs Shopify" and "add to the Inventory Tracker" drop out (the app is the record). |
 | Product launch (Shopify) | Self-checking launch list on the product page: Active, instructions page live, collections, catalogs. |
 | Product development (1026–1031, Friction Clip) | Product data: a stage (Idea → Prototyping → Sampling → Quoting → Production ordered → Launched), quotes table (vendor, date, qty, unit price, tooling, shipping, total), timeline, dated notes and test results; "In development" filter on Products. |
-| Monthly finances | Recurring App Notes checklist (resets on the 1st, due on Home). Pre-filled: NL fulfilled orders × $17.50 accrual, inventory at COGS + open POs, Shopify payout totals. Journal entry how-tos become Notes pages. |
-| EU B2B wholesale onboarding | App Notes checklist + Roelof's VAT rules as a Notes page. Later: VIES check and Tax ID / tax exempt on the customer (needs `write_customers`). |
+| Monthly finances | Recurring Team Notes checklist (resets on the 1st, due on Home). Pre-filled: NL fulfilled orders × $17.50 accrual, inventory at COGS + open POs, Shopify payout totals. Journal entry how-tos become Notes pages. |
+| EU B2B wholesale onboarding | Team Notes checklist + Roelof's VAT rules as a Notes page. Later: VIES check and Tax ID / tax exempt on the customer (needs `write_customers`). |
 | Shipping revamp, bank changeover | One-off Notes checklists; shipping archived (done), bank changeover open (Backblaze, Allstate left). |
 
 Phases:
-1. Checklists in App Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Every note and checklist gets an **Assigned role** dropdown (All, Admin, Purchasing, Product developer, Customer service): your role's items come first, and a due checklist shows on Home for that role. Then archive the Google Doc with a link to App Notes. **Shipped (#21).** Until phase 2, monthly inventory ordering is a Notes checklist too (Purchasing, monthly).
+1. Checklists in Team Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Every note and checklist gets an **Assigned role** dropdown (All, Admin, Purchasing, Product developer, Customer service): your role's items come first, and a due checklist shows on Home for that role. Then archive the Google Doc with a link to Team Notes. **Shipped (#21).** Until phase 2, monthly inventory ordering is a Notes checklist too (Purchasing, monthly).
 2. PO placing/receiving checklist on the PO page.
 3. Product development data. **First pass in review:** Product Developer Notes, a signed Trello-style feed on each product page (shared by a product's colors and spare parts), with topics (Note, Quote, Timeline, Testing, Sourcing, Decision), edit-your-own, a Product Developer Notes tab, and an import for the doc's 1026–1031 notes. Still to come: a stage field and a structured quotes table.
 4. Self-checking launch checklist (may need the publications read scope).
@@ -158,8 +158,13 @@ numbers; Shopify numbers are recalculated live (a week that's past is cached). O
 sheet's history (2025 week 1 onward) so charts start full.
 
 Phases:
-1. Marketing role + access area, tab with quick links.
-2. Weekly dashboard with Shopify numbers, entry form, badge and Home reminder, submit email, history import.
+1. Marketing role + access area, tab with quick links. **Shipped (#46).**
+2. Weekly dashboard with Shopify numbers, entry form, badge, submit email, history import. **Shipped (#46)**,
+   with these differences from the plan above: the Shopify numbers are saved on the row (refreshed on
+   every save and frozen at submit) rather than recalculated live; emails are entered by hand for now;
+   the reminder is the Marketing menu badge only (no Home line yet). First-time customer = a retail
+   order that is the customer's first order ever. History before the app: import
+   `marketing-weekly-history.json` on /admin/import (retail orders weren't in the sheet, so those are blank).
 3. Trends: sales, CAC and % of sales over time, target lines.
 4. Later: pull ad spend/ROAS from Google Ads and Meta, reach and post counts from Meta, so the weekly
    entry shrinks to costs only.
@@ -203,5 +208,5 @@ code and guardrails as the desk screen and is logged under the signed-in person.
 ## Data cleanup (parallel, in the sheets)
 
 - ~10 active products missing cost, barcode, vendor or case qty (see the Home tile).
-- Stray cells from the old sheets (UPC generator link etc.) should be copied into App Notes by hand.
+- Stray cells from the old sheets (UPC generator link etc.) should be copied into Team Notes by hand.
 - Field owners: Shopify owns product names, status and stock; the app owns cost, vendor, lead time and specs.

@@ -1,4 +1,4 @@
-/** Bulk-adding App Notes from a .json list (e.g. the old ops notes Google Doc, converted). */
+/** Bulk-adding Team Notes from a .json list (e.g. the old ops notes Google Doc, converted). */
 import { NOTE_CATEGORIES, NOTE_REPEATS, ROLES, notes } from "@/schema/db";
 import type { CellValue } from "@/schema/types";
 import { slugify } from "./migrate";

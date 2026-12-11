@@ -72,7 +72,9 @@ export function RecordForm({
             {f.choices ? (
               <MultiPick name={`f_${f.key}`} value={str(values[f.key])} choices={f.choices} disabled={readOnly} />
             ) : f.type === "enum" ? (
-              <select name={`f_${f.key}`} defaultValue={str(values[f.key]) || f.options?.[0]}>
+              // Optional lists start with "None" (blank), so a note can repeat never, or have no assigned role.
+              <select name={`f_${f.key}`} defaultValue={str(values[f.key]) || (f.required ? f.options?.[0] : "")}>
+                {!f.required && <option value="">None</option>}
                 {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             ) : f.suggestions ? (

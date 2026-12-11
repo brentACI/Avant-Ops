@@ -8,24 +8,30 @@ import { openTickets } from "@/lib/cs/triage";
 import { loadInventory } from "@/lib/inventory-data";
 import { computeKpis } from "@/lib/kpis";
 import { todayIso } from "@/lib/forms";
+import { marketingWeekly } from "@/schema/db";
+import { pendingWeeks } from "@/lib/marketing";
+import { reportTimeZone } from "@/lib/reports";
 
-const ITEMS: { href: string; label: string; perm: Permission; badge?: "tickets" | "toOrder" }[] = [
+type Badge = "tickets" | "toOrder" | "marketingDue";
+
+const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge }[] = [
   { href: "/cs", label: "Customer service", perm: "cs.view", badge: "tickets" },
   { href: "/po", label: "POs", perm: "po.view" },
   { href: "/inventory", label: "Inventory", perm: "inventory.view", badge: "toOrder" },
   { href: "/products", label: "Products", perm: "products.view" },
+  { href: "/marketing", label: "Marketing", perm: "marketing.view", badge: "marketingDue" },
   { href: "/vendors", label: "Vendors", perm: "vendors.view" },
-  { href: "/notes", label: "App Notes", perm: "notes.view" },
+  { href: "/notes", label: "Team Notes", perm: "notes.view" },
   { href: "/settings", label: "Settings", perm: "settings.edit" },
   { href: "/admin/users", label: "Users", perm: "users" },
 ];
 
-const BADGE_TITLE = { tickets: "open customer service tickets", toOrder: "SKUs to order now" } as const;
+const BADGE_TITLE = { tickets: "open customer service tickets", toOrder: "SKUs to order now", marketingDue: "marketing week(s) to submit" } as const;
 
 /** Open desk tickets, and SKUs the Inventory page says to order now. A count that can't be read is left off. */
-async function counts(can: (p: Permission) => boolean): Promise<Partial<Record<"tickets" | "toOrder", number>>> {
+async function counts(can: (p: Permission) => boolean): Promise<Partial<Record<Badge, number>>> {
   const db = getDb();
-  const [tickets, toOrder] = await Promise.all([
+  const [tickets, toOrder, marketingDue] = await Promise.all([
     can("cs.view") ? readTickets(db).then((ts) => openTickets(ts).length).catch(() => undefined) : undefined,
     // Ordering is purchasing work, so the count goes to people who can see POs too.
     can("inventory.view") && can("po.view")
@@ -35,8 +41,16 @@ async function counts(can: (p: Permission) => boolean): Promise<Partial<Record<"
           return computeKpis(d.poLines.map((r) => r.values), d.rows, d.products.map((r) => r.values), todayIso(), d.settings).skusToOrder;
         })().catch(() => undefined)
       : undefined,
+    // Weeks Marketing still has to submit (last week from Monday on), for people who enter them.
+    can("marketing.edit")
+      ? (async () => {
+          await io(); // today's date
+          const rows = (await db.readTableIfExists(marketingWeekly)).map((r) => r.values);
+          return pendingWeeks(rows, todayIso(reportTimeZone())).length;
+        })().catch(() => undefined)
+      : undefined,
   ]);
-  return { tickets, toOrder };
+  return { tickets, toOrder, marketingDue };
 }
 
 /** Top menu: only the areas this person's roles can open, with counts on Customer service and Inventory. */

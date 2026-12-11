@@ -164,6 +164,7 @@ export const SETTING_GROUPS = [
   { id: "alerts", title: "Alerts", text: "Where the app emails errors: a connection that stops working, or a scheduled job that fails." },
   { id: "shopify", title: "Shopify", text: "How the nightly sync and the reports read Shopify." },
   { id: "cs", title: "Customer service desk", text: "Order-change guardrails (also on the desk's Settings button) and how replies are signed." },
+  { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, and the Marketing Director cost per week." },
 ] as const;
 
 export const SETTING_DEFS = [
@@ -198,11 +199,15 @@ export const SETTING_DEFS = [
   { key: "cs.editCap", group: "cs", label: "Edit price-change cap in $ (none = no cap)", default: "75" },
   { key: "cs.cancelCap", group: "cs", label: "Cancel refund cap in $ (none = no cap)", default: "none" },
   { key: "cs.signature", group: "cs", label: "Reply signature, added to every desk reply when it's sent. {name} and {title} become the sender's name and title from Users.", default: "----\n{name}\n{title}\nAvant Climbing Innovations\nwww.avantclimbing.com" },
+  { key: "marketing.summaryTo", group: "marketing", label: "Weekly marketing summary: send to (comma-separated emails), when Marketing submits a week", default: "" },
+  { key: "marketing.links", group: "marketing", label: "Quick links on the Marketing tab, one per line: Label | URL", default: "Air (media library) | https://app.air.inc/all\nGoogle Ads overview | https://ads.google.com/aw/overview\nMeta Ads Manager | https://adsmanager.facebook.com/adsmanager/manage/campaigns\nContent creation flow (Trello) | https://trello.com/b/67c9ac35caee498f9cdcf2d2/content-creation-flow" },
+  { key: "marketing.mdMonthly", group: "marketing", label: "Marketing Director pay per month ($)", default: "3450" },
+  { key: "marketing.mdMultiplier", group: "marketing", label: "Marketing Director cost multiplier (taxes, etc.; weekly cost = pay × this ÷ 4)", default: "1.1" },
   { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tags that mark wholesale (B2B) orders (comma-separated; a customer with any of them counts)", default: "wholesale" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
 
-export const ROLES = ["Admin", "Purchasing", "Product developer", "Customer service"] as const;
+export const ROLES = ["Admin", "Purchasing", "Product developer", "Customer service", "Marketing"] as const;
 export type Role = (typeof ROLES)[number];
 
 /**
@@ -469,6 +474,39 @@ export const csTickets: TableSchema = {
 };
 
 /** Every DB table, in tab order. */
+/**
+ * One row per week (Monday start) of the Marketing weekly metrics, replacing the "Avant Weekly
+ * Metrics Tracker" sheet. Marketing enters the counts and costs; the Shopify numbers and the
+ * Marketing Director cost are filled in by the app and frozen when the week is submitted.
+ */
+export const marketingWeekly: TableSchema = {
+  name: "Marketing Weekly",
+  spreadsheet: "db",
+  tab: "Marketing Weekly",
+  headerRow: 1,
+  identity: ["weekStart"],
+  columns: [
+    { key: "weekStart", header: "Week Start", type: "string", required: true },
+    { key: "retailSales", header: "Total Retail Sales", type: "number" },
+    { key: "retailOrders", header: "Retail Orders", type: "number" },
+    { key: "firstTimeCustomers", header: "1st Time Customers", type: "number" },
+    { key: "aov", header: "Average Order Value", type: "number" },
+    { key: "reels", header: "Reels", type: "number" },
+    { key: "photos", header: "Photos", type: "number" },
+    { key: "emails", header: "Emails", type: "number" },
+    { key: "fbReach", header: "FB Reach", type: "number" },
+    { key: "igReach", header: "IG Reach", type: "number" },
+    { key: "adSpend", header: "Total Ad Spend", type: "number" },
+    { key: "roas", header: "ROAS Average", type: "number" },
+    { key: "mdCost", header: "MD Role Cost", type: "number" },
+    { key: "hardware", header: "Hardware, Shooting Gear", type: "number" },
+    { key: "talent", header: "Talent, Contractors & Other", type: "number" },
+    { key: "notes", header: "Notes", type: "string" },
+    { key: "submittedAt", header: "Submitted", type: "string" },
+    { key: "submittedBy", header: "Submitted By", type: "string" },
+  ],
+};
+
 export const DB_TABLES = [
   users,
   roleAccess,
@@ -483,6 +521,7 @@ export const DB_TABLES = [
   productIssues,
   issueComments,
   productNotes,
+  marketingWeekly,
   cogsHistory,
   settings,
   changeLog,

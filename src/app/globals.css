@@ -365,7 +365,7 @@ button.pill { border: none; }
 .confirm-check { display: flex; gap: 8px; align-items: center; margin: 14px 0; font-weight: 600; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
-/* Checklists in App Notes. */
+/* Checklists in Team Notes. */
 .checklist { list-style: none; padding: 0; margin: 6px 0 10px; }
 .checklist li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
 .checklist li form { display: inline; }
@@ -497,3 +497,22 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .multi-pick .chip.more { border-style: dashed; color: var(--muted); }
 .grid td.wrap:first-child, .grid td.wrap a.po-link { white-space: normal; min-width: 220px; }
 .subnav .nav-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
+
+/* Marketing tab */
+.mk-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.mk-week h3 { display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; font-size: 16px; }
+.mk-week.overdue { border-color: var(--danger); }
+.mk-due { font-size: 13px; color: var(--muted); font-weight: normal; }
+.mk-due.late { color: var(--danger); font-weight: 600; }
+.mk-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
+.mk-auto div { background: #efefeb; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; }
+.mk-auto span { font-size: 12px; color: var(--muted); }
+.mk-auto strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.mk-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 8px 0; }
+.mk-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.mk-fields label.wide { grid-column: 1 / -1; }
+.mk-fields input { text-align: right; }
+.grid td.mk-miss { color: var(--danger); font-weight: 600; }
+.grid td.mk-hit { color: #1f6b2e; }
+.mk-status { white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+.mk-status button { background: none; border: 0; padding: 0; min-height: 0; color: var(--red-2); text-decoration: underline; cursor: pointer; font-size: 12px; }

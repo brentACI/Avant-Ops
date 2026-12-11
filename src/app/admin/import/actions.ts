@@ -6,7 +6,9 @@ import { getCurrentUser } from "@/lib/user";
 import { planImport } from "@/lib/migrate";
 import { readLegacy, writeImport } from "@/lib/legacy-import";
 import { todayIso } from "@/lib/forms";
-import { DB_TABLES } from "@/schema/db";
+import { DB_TABLES, marketingWeekly } from "@/schema/db";
+import { createRecords } from "@/lib/records";
+import { parseMarketingImport } from "@/lib/marketing";
 import { addTickets, parseTicketImport } from "@/lib/cs/store";
 import { addIssues, parseTrello } from "@/lib/issues";
 import { addNotes } from "@/lib/note-import";
@@ -86,7 +88,7 @@ export async function importIssues(_prev: ImportResult | null, form: FormData): 
   }
 }
 
-/** Adds App Notes from a .json list (title, category, body, assignedRole, repeats). Notes whose id is taken are skipped. */
+/** Adds Team Notes from a .json list (title, category, body, assignedRole, repeats). Notes whose id is taken are skipped. */
 export async function importNotes(_prev: ImportResult | null, form: FormData): Promise<ImportResult> {
   const user = await getCurrentUser("import");
   if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
@@ -111,6 +113,27 @@ export async function importProductNotes(_prev: ImportResult | null, form: FormD
     const { added, skipped } = await addImportedNotes(getDb(), parseProductNotes(await file.text()));
     refresh();
     return { ok: true, message: `Added ${added} developer note${added === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
+  } catch (e) {
+    return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/** Adds past weeks from the old Weekly Metrics Tracker (.json). Weeks already in Marketing Weekly are skipped. */
+export async function importMarketing(_prev: ImportResult | null, form: FormData): Promise<ImportResult> {
+  const user = await getCurrentUser("import");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose a .json file first." };
+  try {
+    const rows = parseMarketingImport(await file.text());
+    const db = getDb();
+    await db.ensureTables([marketingWeekly]);
+    const have = new Set((await db.readTable(marketingWeekly)).map((r) => String(r.values.weekStart)));
+    const add = rows.filter((r) => !have.has(String(r.weekStart)));
+    if (add.length) await createRecords(db, user.email, marketingWeekly, add);
+    refresh();
+    const skipped = rows.length - add.length;
+    return { ok: true, message: `Added ${add.length} week${add.length === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
   } catch (e) {
     return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
   }
