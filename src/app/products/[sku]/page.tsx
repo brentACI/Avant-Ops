@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { splitVendors } from "@/lib/subvendors";
-import { changeLog, cogsHistory, PRODUCT_EDITABLE_FIELDS, products, vendors } from "@/schema/db";
+import type { SheetRecord } from "@/schema/types";
+import { changeLog, cogsHistory, PRODUCT_EDITABLE_FIELDS, productIssues, products, vendors } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { fieldDefs } from "@/lib/fields";
@@ -26,14 +27,15 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const sku = decodeURIComponent((await params).sku);
 
-  let all, vendorRows, history, log;
+  let all, vendorRows, history, log, issueRows;
   try {
     const db = getDb();
-    [all, vendorRows, history, log] = await Promise.all([
+    [all, vendorRows, history, log, issueRows] = await Promise.all([
       db.readTable(products),
       db.readTable(vendors),
       db.readTable(cogsHistory),
       db.readTable(changeLog),
+      db.readTableIfExists(productIssues),
     ]);
   } catch (e) {
     return <SheetError error={e} />;
@@ -62,6 +64,7 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
       </div>
       <VendorLinks primary={product.values.primaryVendor} subs={product.values.subvendors} known={vendorNames} canView={user.can("vendors.view")} />
       {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
+      <OpenIssues sku={sku} rows={issueRows.filter((r) => r.values.sku === sku)} canEdit={user.can("products.edit")} />
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
         mode="edit"
@@ -137,5 +140,37 @@ function VendorLinks({ primary, subs, known, canView }: { primary: unknown; subs
         </>
       )}
     </p>
+  );
+}
+
+/** This product's open issues (the old Trello board), worst first, with a link to add one. */
+function OpenIssues({ sku, rows, canEdit }: { sku: string; rows: SheetRecord[]; canEdit: boolean }) {
+  const order = ["Fix ASAP", "Fix Soon", "Monitor"];
+  const rank = (p: unknown) => (order.includes(String(p)) ? order.indexOf(String(p)) : order.length);
+  const open = rows.filter((r) => r.values.status !== "Done").sort((a, b) => rank(a.values.priority) - rank(b.values.priority));
+  const done = rows.length - open.length;
+  const q = encodeURIComponent(sku);
+  return (
+    <div className="card product-issues">
+      <h3>
+        Open issues ({open.length})
+        <span className="head-actions small">
+          {done > 0 && <Link className="plain-link" href={`/products/issues?sku=${q}&view=done`}>{done} done</Link>}
+          {canEdit && <Link className="plain-link" href={`/products/issues/new?sku=${q}`}>+ New issue</Link>}
+        </span>
+      </h3>
+      {open.length ? (
+        <ul className="small">
+          {open.map((r) => (
+            <li key={String(r.values.id)}>
+              {r.values.priority ? <span className={`issue-prio prio-${String(r.values.priority).replace(/\W+/g, "-").toLowerCase()}`}>{String(r.values.priority)}</span> : null}{" "}
+              <Link className="plain-link" href={`/products/issues/${encodeURIComponent(String(r.values.id))}`}>{String(r.values.title)}</Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">None.</p>
+      )}
+    </div>
   );
 }

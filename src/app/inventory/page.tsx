@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getDb } from "@/lib/sheets";
+import { productIssues } from "@/schema/db";
 import { getCurrentUser } from "@/lib/user";
 import { loadInventory } from "@/lib/inventory-data";
 import { atStockoutRisk, fmtDays, stockoutRule, type InventoryRow, type Region } from "@/lib/inventory";
@@ -66,6 +67,10 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
   );
 
   if (view === "order") {
+    // Open product issues per SKU, so they're checked before ordering (the old "check Trello" step).
+    const issues = await getDb().readTableIfExists(productIssues).catch(() => []);
+    const openIssues = new Map<string, number>();
+    for (const r of issues) if (r.values.status !== "Done") openIssues.set(String(r.values.sku), (openIssues.get(String(r.values.sku)) ?? 0) + 1);
     const due = rows.filter((r) => r.us.suggested + r.nl.suggested > 0).sort((a, b) => a.vendor.localeCompare(b.vendor) || a.sku.localeCompare(b.sku));
     const qty: QtyRow[] = due.map((r) => ({
       sku: r.sku,
@@ -75,7 +80,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
       us: r.us.suggested,
       nl: r.nl.suggested,
       selected: true,
-      info: [r.leadTimeDays, r.us.tier, fmtDays(r.us.daysUntilOrder), r.nl.tier, fmtDays(r.nl.daysUntilOrder), r.leadTimeDays >= settings.seaLeadDays ? "Sea" : "Air"],
+      info: [r.leadTimeDays, r.us.tier, fmtDays(r.us.daysUntilOrder), r.nl.tier, fmtDays(r.nl.daysUntilOrder), r.leadTimeDays >= settings.seaLeadDays ? "Sea" : "Air", openIssues.get(r.sku) ? `${openIssues.get(r.sku)} open` : ""],
     }));
     return (
       <>
@@ -83,7 +88,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
         {rules}
         <PoLinesForm
           rows={qty}
-          infoHeaders={["Lead", "US ABC", "US days until order", "NL ABC", "NL days until order", "Ship by"]}
+          infoHeaders={["Lead", "US ABC", "US days until order", "NL ABC", "NL days until order", "Ship by", "Product issues"]}
           useSelection
           emptyText="Nothing is due to order right now."
           submitLabel="Create Draft POs (one per vendor)"

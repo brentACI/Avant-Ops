@@ -9,6 +9,7 @@ import { diffForm, INVALID, parseInput, todayIso } from "@/lib/forms";
 import { slugify } from "@/lib/migrate";
 import { createRecords, readSettings, saveRecord, setSetting, validateNew } from "@/lib/records";
 import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
+import { nextIssueId } from "@/lib/issues";
 import { getColumn } from "@/lib/schema";
 import { SETTING_DEFS } from "@/schema/db";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
@@ -25,7 +26,7 @@ function stamps(table: TableSchema, email: string): Record<string, CellValue> {
 }
 
 /** Who may change each editable table. */
-const EDIT_PERMISSION = { products: "products.edit", vendors: "vendors.edit", notes: "notes.edit" } as const satisfies Record<keyof typeof EDITABLE_TABLES, Permission>;
+const EDIT_PERMISSION = { products: "products.edit", vendors: "vendors.edit", notes: "notes.edit", issues: "products.edit" } as const satisfies Record<keyof typeof EDITABLE_TABLES, Permission>;
 
 const NO_USER = { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -53,7 +54,9 @@ export async function saveRecordAction(_prev: ActionResult | null, form: FormDat
       const current = (await db.readTable(table)).find((r) => r.rowNumber === record.rowNumber);
       if (current) record.values = { ...current.values, [idKey]: record.values[idKey] };
     }
-    warning = await saveRecord(db, user.email, table, record, { ...diff.changes, ...stamps(table, user.email) }, diff.expected);
+    // Issues: closing stamps the date; reopening clears it.
+    const closing: Record<string, CellValue> = key === "issues" && "status" in diff.changes ? { closedAt: diff.changes.status === "Done" ? todayIso() : null } : {};
+    warning = await saveRecord(db, user.email, table, record, { ...diff.changes, ...closing, ...stamps(table, user.email) }, diff.expected);
   } catch (e) {
     return { ok: false, message: msg(e) };
   }
@@ -92,6 +95,11 @@ export async function createRecordAction(_prev: ActionResult | null, form: FormD
       let nid = base;
       for (let k = 2; taken.has(nid); k++) nid = `${base}-${k}`;
       values.id = nid;
+    }
+    if (key === "issues") {
+      values.id = nextIssueId(existing.map((r) => String(r.values.id)));
+      values.status ??= "Open";
+      Object.assign(values, { createdAt: todayIso(), createdBy: user.email, ...(values.status === "Done" ? { closedAt: todayIso() } : {}) });
     }
     Object.assign(values, stamps(table, user.email));
     id = String(values[table.identity[0]] ?? "");

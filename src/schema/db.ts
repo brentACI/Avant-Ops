@@ -302,6 +302,33 @@ export const notes: TableSchema = {
 };
 export const NOTE_EDITABLE_FIELDS = ["title", "category", "body"] as const;
 
+/** Product issues (was the Trello "Product Issue Tracker" board): one card per problem to fix on a product. */
+export const ISSUE_PRIORITIES = ["Fix ASAP", "Fix Soon", "Monitor"] as const;
+export const ISSUE_STATUSES = ["Open", "Done"] as const;
+export const productIssues: TableSchema = {
+  name: "Product Issues",
+  spreadsheet: "db",
+  tab: "Product Issues",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Issue ID", type: "string", required: true },
+    { key: "sku", header: "SKU", type: "string", required: true },
+    { key: "title", header: "Issue", type: "string", required: true },
+    { key: "priority", header: "Priority", type: "enum", options: ISSUE_PRIORITIES },
+    { key: "status", header: "Status", type: "enum", options: ISSUE_STATUSES, required: true },
+    { key: "assignedRole", header: "Assigned Role", type: "enum", options: ROLES },
+    { key: "details", header: "Details", type: "string" },
+    { key: "createdAt", header: "Created", type: "date" },
+    { key: "createdBy", header: "Created By", type: "string" },
+    { key: "closedAt", header: "Closed", type: "date" },
+    { key: "updatedAt", header: "Last Updated", type: "date" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+    { key: "source", header: "Source", type: "string" },
+  ],
+};
+export const ISSUE_EDITABLE_FIELDS = ["sku", "title", "priority", "status", "assignedRole", "details"] as const;
+
 /**
  * Stock and 90-day sales per SKU from Shopify. Replaced in full by the nightly
  * sync (src/lib/jobs/sync-inventory.ts); never edited by hand or by a screen.
@@ -405,6 +432,7 @@ export const DB_TABLES = [
   shopifyInventory,
   reports,
   notes,
+  productIssues,
   cogsHistory,
   settings,
   changeLog,
