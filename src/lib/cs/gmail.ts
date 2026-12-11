@@ -30,6 +30,8 @@ export interface ThreadMessage {
   date: string;
   labels: string[];
   text: string;
+  /** The RFC Message-ID header: the same on every copy of one email (e.g. sent to support@ and cc brent@). */
+  messageId?: string;
 }
 
 export interface CsMail {
@@ -159,7 +161,7 @@ export class GmailDesk implements CsMail {
     const r = await this.call<{ messages: { id: string; labelIds?: string[]; payload: GmailPart }[] }>(`threads/${threadId}?format=full`);
     return r.messages.map((m) => {
       const h = (n: string) => m.payload.headers?.find((x) => x.name.toLowerCase() === n)?.value ?? "";
-      return { id: m.id, from: h("from"), to: h("to"), cc: h("cc"), replyTo: h("reply-to"), subject: h("subject"), date: h("date"), labels: m.labelIds ?? [], text: messageText(m.payload) };
+      return { id: m.id, from: h("from"), to: h("to"), cc: h("cc"), replyTo: h("reply-to"), subject: h("subject"), date: h("date"), labels: m.labelIds ?? [], text: messageText(m.payload), messageId: h("message-id") };
     });
   }
 }

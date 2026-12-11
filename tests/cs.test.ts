@@ -9,7 +9,7 @@ import { addTickets, csSettingsFrom, parseTicketImport, readTickets, rowFromTick
 import { approveAll, closeTicket, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
 import { BadPlanError, replan, sanitizeActions } from "@/lib/cs/plan";
 import { evaluateGuardrails, allPass, type OrderFacts } from "@/lib/cs/guardrails";
-import { buildTicket, customerAddress, orderNumbers, triage, TRIAGED_LABEL } from "@/lib/cs/triage";
+import { buildTicket, customerAddress, orderNumbers, sameEmail, triage, TRIAGED_LABEL } from "@/lib/cs/triage";
 import { FALLBACK_CATALOG } from "@/lib/cs/shopify-ops";
 import { extractJson } from "@/lib/cs/claude";
 import { isPlaceholder, type Ticket } from "@/lib/cs/types";
@@ -222,6 +222,27 @@ describe("triage", () => {
     expect(t.actions!.map((a) => a.type)).toEqual(["gmail_reply", "manual"]);
     expect(mail.labels["demo-thread-alex"]).toEqual([TRIAGED_LABEL]);
     expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk })).toMatch(/^0 new tickets/);
+  });
+
+  it("makes one ticket from an email that landed in two threads (cc'd to two addresses)", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    const [msg] = mail.threads["demo-thread-alex"];
+    msg.messageId = "<abc@mail.example.com>";
+    mail.threads["demo-thread-alex-cc"] = [{ ...msg, id: "demo-msg-alex-cc", date: new Date(Date.parse(msg.date) + 20_000).toUTCString() }];
+    const summary = await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk });
+    expect(summary).toMatch(/^1 new ticket.*1 copy of an email already ticketed archived/);
+    expect((await readTickets(db)).filter((t) => t.customer?.email === "alex@example.com")).toHaveLength(1);
+    expect(mail.archived).toContain("demo-thread-alex-cc");
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk })).toMatch(/^0 new tickets/);
+  });
+
+  it("matches a forwarded copy without a Message-ID by sender and time", () => {
+    const t = { id: "a", status: "open", threadId: "t1", receivedAt: "2026-12-11T15:00:00.000Z", customer: { email: "pat@example.com" } } as const;
+    const msg = { id: "b", from: "Pat <pat@example.com>", to: "", cc: "", replyTo: "", subject: "Help", labels: [], text: "" };
+    expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:02:00 +0000" }, "pat@example.com", "t2")?.id).toBe("a");
+    expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:10:00 +0000" }, "pat@example.com", "t2")).toBeUndefined();
+    expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:01:00 +0000" }, "pat@example.com", "t1")).toBeUndefined();
   });
 
   it("archives a thanks on a closed ticket and reopens one on a real follow-up", async () => {
