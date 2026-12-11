@@ -44,6 +44,27 @@ export function columnLetter(col1Based: number): string {
   return s;
 }
 
+export class ConflictError extends Error {
+  constructor(table: TableSchema, headers: string[]) {
+    super(
+      `Someone changed ${headers.join(", ")} in ${table.name} after you opened this page. ` +
+        `Nothing was saved. Reload to see the latest values, then make your change again.`,
+    );
+    this.name = "ConflictError";
+  }
+}
+
+/** Compares two cell values the way a person would ("4.2" equals 4.2, "" equals null). */
+export function sameValue(a: CellValue | undefined, b: CellValue | undefined): boolean {
+  const norm = (v: CellValue | undefined) => {
+    if (v === null || v === undefined || v === "") return "";
+    if (typeof v === "number") return String(v);
+    const n = Number(String(v).replace(/[$,\s]/g, ""));
+    return String(v).trim() !== "" && Number.isFinite(n) ? String(n) : String(v).trim();
+  };
+  return norm(a) === norm(b);
+}
+
 function describeProblems(table: TableSchema, problems: HeaderProblem[]): string {
   const where = `"${table.tab}" row ${table.headerRow}`;
   const lines = problems.map((p) =>
@@ -54,7 +75,7 @@ function describeProblems(table: TableSchema, problems: HeaderProblem[]): string
   return (
     `The ${table.name} sheet doesn't match what the app expects, so nothing was read or written.\n` +
     `Check the header row in ${where}:\n${lines.join("\n")}\n` +
-    `If a header was renamed on purpose, update src/schema/tables.ts to match.`
+    `If a header was renamed on purpose, update src/schema/db.ts to match.`
   );
 }
 

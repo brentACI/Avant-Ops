@@ -1,6 +1,7 @@
 import type { SpreadsheetKey } from "@/schema/types";
 
 const ENV_BY_SPREADSHEET: Record<SpreadsheetKey, string> = {
+  db: "AVANT_OPS_DB_SHEET_ID",
   productMaster: "PRODUCT_MASTER_SHEET_ID",
   poTracker: "PO_TRACKER_SHEET_ID",
   inventorySnapshot: "INVENTORY_SNAPSHOT_SHEET_ID",

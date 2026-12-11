@@ -22,8 +22,8 @@ gcloud services enable sheets.googleapis.com run.googleapis.com iap.googleapis.c
 gcloud iam service-accounts create avant-ops-app --display-name "Avant Ops app"
 ```
 
-Then **share each of the three sheets with**
-`avant-ops-app@avant-ops.iam.gserviceaccount.com` as **Editor** (Share button in each sheet, the same
+Then **share the Avant Ops Database sheet (and, until the import is done, the old Product MASTER and
+PO Tracker sheets) with** `avant-ops-app@avant-ops.iam.gserviceaccount.com` as **Editor** (Share button in each sheet, the same
 way you'd share with a person). The app can reach only sheets shared with it. No key file is created
 or needed.
 
@@ -33,7 +33,7 @@ or needed.
 gcloud run deploy avant-ops --source . --region us-west1 \
   --service-account avant-ops-app@avant-ops.iam.gserviceaccount.com \
   --no-allow-unauthenticated --iap \
-  --set-env-vars PRODUCT_MASTER_SHEET_ID=...,PO_TRACKER_SHEET_ID=...,INVENTORY_SNAPSHOT_SHEET_ID=...,ALLOWED_EMAIL_DOMAIN=avantclimbing.com
+  --set-env-vars AVANT_OPS_DB_SHEET_ID=...,PRODUCT_MASTER_SHEET_ID=...,PO_TRACKER_SHEET_ID=...,INVENTORY_SNAPSHOT_SHEET_ID=...,ALLOWED_EMAIL_DOMAIN=avantclimbing.com
 
 # Let IAP call the service (PROJECT_NUMBER is shown by: gcloud projects describe avant-ops)
 gcloud run services add-iam-policy-binding avant-ops --region us-west1 \

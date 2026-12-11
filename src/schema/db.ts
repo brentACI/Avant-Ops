@@ -1,0 +1,167 @@
+/**
+ * The clean Avant Ops DB: one spreadsheet in the company Shared Drive, one tab
+ * per table, headers in row 1, plain values only (no formulas, merges or colors).
+ * The app is the only writer. People get view access to read, filter and export.
+ *
+ * Rules:
+ * - Headers are the contract. Rename one only together with `header` here.
+ * - Never change a `key`.
+ * - Totals (order qty, subtotal, landed cost, expected arrival) are computed in
+ *   src/lib/po.ts, not stored, so they can never drift from their inputs.
+ * - Dates are stored as text "YYYY-MM-DD" and timestamps as ISO 8601 (UTC).
+ */
+import type { TableSchema } from "./types";
+
+export const PO_STATUSES = ["Draft", "Quote Requested", "Ordered", "Received", "Closed", "Canceled"] as const;
+export type PoStatus = (typeof PO_STATUSES)[number];
+/** Statuses that count as incoming stock. */
+export const OPEN_PO_STATUSES: readonly string[] = ["Draft", "Quote Requested", "Ordered"];
+
+export const PRODUCT_STATUSES = ["Active", "Draft", "Discontinued"] as const;
+
+export const products: TableSchema = {
+  name: "Products",
+  spreadsheet: "db",
+  tab: "Products",
+  headerRow: 1,
+  identity: ["sku"],
+  columns: [
+    { key: "sku", header: "SKU", type: "string", required: true },
+    { key: "name", header: "Name", type: "string", required: true },
+    { key: "status", header: "Status", type: "enum", options: PRODUCT_STATUSES, required: true },
+    { key: "unitBarcode", header: "Unit Barcode", type: "string" },
+    { key: "caseQty", header: "Case Qty", type: "number" },
+    { key: "caseIdBarcode", header: "Case ID Barcode", type: "string" },
+    { key: "primaryVendor", header: "Primary Vendor", type: "string" },
+    { key: "subvendors", header: "Subvendors", type: "string" },
+    { key: "leadTimeDays", header: "Lead Time (days)", type: "number" },
+    { key: "unitCost", header: "Unit Cost (USD)", type: "number" },
+    { key: "shippingCostEstimate", header: "Shipping Cost Estimate (USD)", type: "number" },
+    { key: "cogs", header: "COGS (USD)", type: "number" },
+    { key: "vendorCostNotes", header: "Vendor Cost Notes", type: "string" },
+    { key: "retailPrice", header: "Retail Price (USD)", type: "number" },
+    { key: "moldFee", header: "Mold Fee (USD)", type: "number" },
+    { key: "countryOfOrigin", header: "Country of Origin", type: "string" },
+    { key: "hsCode", header: "HS Code", type: "string" },
+    { key: "customsDescription", header: "Customs Description", type: "string" },
+    { key: "weightLbs", header: "Weight (lbs)", type: "number" },
+    { key: "heightIn", header: "Height (in)", type: "number" },
+    { key: "widthIn", header: "Width (in)", type: "number" },
+    { key: "lengthIn", header: "Length (in)", type: "number" },
+  ],
+};
+
+export const vendors: TableSchema = {
+  name: "Vendors",
+  spreadsheet: "db",
+  tab: "Vendors",
+  headerRow: 1,
+  identity: ["name"],
+  columns: [
+    { key: "name", header: "Vendor Name", type: "string", required: true },
+    { key: "capabilities", header: "Capabilities", type: "string" },
+    { key: "contactName", header: "Contact Name", type: "string" },
+    { key: "email", header: "Email", type: "string" },
+    { key: "phone", header: "Phone / WhatsApp", type: "string" },
+    { key: "addressEnglish", header: "Address (English)", type: "string" },
+    { key: "addressChinese", header: "Address (Chinese)", type: "string" },
+    { key: "paymentTerms", header: "Payment Terms", type: "string" },
+    { key: "notes", header: "Notes", type: "string" },
+  ],
+};
+
+/** One row per SKU per PO. `lineId` is permanent and unique (e.g. "83-1028-RED"). */
+export const poLines: TableSchema = {
+  name: "PO Lines",
+  spreadsheet: "db",
+  tab: "PO Lines",
+  headerRow: 1,
+  identity: ["lineId"],
+  columns: [
+    { key: "lineId", header: "Line ID", type: "string", required: true },
+    { key: "poNumber", header: "PO #", type: "string", required: true },
+    { key: "sku", header: "SKU", type: "string", required: true },
+    { key: "status", header: "Status", type: "enum", options: PO_STATUSES, required: true },
+    { key: "vendor", header: "Vendor", type: "string" },
+    { key: "productName", header: "Product Name", type: "string" },
+    { key: "unitBarcode", header: "Unit Barcode", type: "string" },
+    { key: "caseQty", header: "Case Qty", type: "number" },
+    { key: "caseIdBarcode", header: "Case ID Barcode", type: "string" },
+    { key: "usQty", header: "US Warehouse Qty", type: "number" },
+    { key: "nlQty", header: "NL Warehouse Qty", type: "number" },
+    { key: "officeQty", header: "Design Office Qty", type: "number" },
+    { key: "unitCost", header: "Unit Cost (USD)", type: "number" },
+    { key: "shippingCost", header: "Shipping Cost (USD)", type: "number" },
+    { key: "leadTimeDays", header: "Lead Time (days)", type: "number" },
+    { key: "shippingMethod", header: "Shipping Method", type: "string" },
+    { key: "dateCreated", header: "Date Created", type: "date", required: true },
+    { key: "lastUpdated", header: "Last Updated", type: "date" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+    { key: "notes", header: "Notes", type: "string" },
+  ],
+};
+
+/** PO line fields people can edit in the app. */
+export const PO_EDITABLE_FIELDS = [
+  "status",
+  "usQty",
+  "nlQty",
+  "officeQty",
+  "unitCost",
+  "shippingCost",
+  "leadTimeDays",
+  "shippingMethod",
+  "notes",
+] as const;
+
+export const cogsHistory: TableSchema = {
+  name: "COGS History",
+  spreadsheet: "db",
+  tab: "COGS History",
+  headerRow: 1,
+  identity: ["timestamp", "sku"],
+  columns: [
+    { key: "timestamp", header: "Timestamp", type: "string", required: true },
+    { key: "sku", header: "SKU", type: "string", required: true },
+    { key: "productName", header: "Product Name", type: "string" },
+    { key: "previousCogs", header: "Previous COGS (USD)", type: "number" },
+    { key: "newCogs", header: "New COGS (USD)", type: "number" },
+    { key: "notes", header: "Notes", type: "string" },
+    { key: "changedBy", header: "Changed By", type: "string" },
+  ],
+};
+
+/** Company settings: warehouse addresses, PO terms. One row per key. */
+export const settings: TableSchema = {
+  name: "Settings",
+  spreadsheet: "db",
+  tab: "Settings",
+  headerRow: 1,
+  identity: ["key"],
+  columns: [
+    { key: "key", header: "Key", type: "string", required: true },
+    { key: "value", header: "Value", type: "string" },
+    { key: "description", header: "Description", type: "string" },
+  ],
+};
+
+/** Every change made through the app: who, when, what, before and after. Append only. */
+export const changeLog: TableSchema = {
+  name: "Change Log",
+  spreadsheet: "db",
+  tab: "Change Log",
+  headerRow: 1,
+  identity: ["timestamp", "recordId", "field"],
+  columns: [
+    { key: "timestamp", header: "Timestamp", type: "string", required: true },
+    { key: "user", header: "User", type: "string", required: true },
+    { key: "table", header: "Table", type: "string", required: true },
+    { key: "recordId", header: "Record", type: "string", required: true },
+    { key: "field", header: "Field", type: "string", required: true },
+    { key: "oldValue", header: "Old Value", type: "string" },
+    { key: "newValue", header: "New Value", type: "string" },
+  ],
+};
+
+/** Every DB table, in tab order. */
+export const DB_TABLES = [products, vendors, poLines, cogsHistory, settings, changeLog] as const;

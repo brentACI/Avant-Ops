@@ -1,66 +1,130 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { SheetsDb, type SheetsTransport } from "@/lib/sheets";
-import { poLines } from "@/schema/tables";
-import { RowMovedError, SchemaMismatchError } from "@/lib/schema";
+import { SheetsDb } from "@/lib/sheets";
+import { poLines, DB_TABLES, changeLog } from "@/schema/db";
+import { legacyPoLines } from "@/schema/legacy";
+import { ConflictError, RowMovedError, SchemaMismatchError } from "@/lib/schema";
 import type { CellValue } from "@/schema/types";
+import { FakeSheet } from "./fake-sheet";
 
-const HEADER = ["PO #", "Order Qty (Units)", "Total Landed Cost", "SKU", "Date Created", "Last Updated", "Status",
-  "Vendor", "Product Name", "Product Barcode", "Case QTY", "Case ID Barcode", "US Warehouse Qty",
-  "NL/EU Warehouse Qty", "US Design Office Qty", "Unit Cost", "Line Subtotal", "Total PO Shipping",
-  "Lead Time (Days)", "Expected Arrival", "Shipping Method", "Notes"];
+const HEADER = poLines.columns.map((c) => c.header);
 
-/** In-memory sheet: rows[0] is sheet row 1. */
-class FakeSheet implements SheetsTransport {
-  writes: { range: string; values: CellValue[][] }[] = [];
-  constructor(public rows: CellValue[][]) {}
-  async getValues(_id: string, range: string) {
-    const m = range.match(/!A(\d+):ZZ(\d+)?$/)!;
-    const start = Number(m[1]);
-    const end = m[2] ? Number(m[2]) : this.rows.length;
-    return this.rows.slice(start - 1, end);
-  }
-  async updateValues(_id: string, range: string, values: CellValue[][]) {
-    this.writes.push({ range, values });
-  }
+function line(header: string[], values: Record<string, CellValue>): CellValue[] {
+  return header.map((h) => {
+    const col = poLines.columns.find((c) => c.header === h);
+    return col ? (values[col.key] ?? "") : "";
+  });
 }
 
-function sheetWith(header: string[]) {
-  const line = (po: number, sku: string, status: string) => {
-    const r: CellValue[] = header.map(() => "");
-    r[0] = po; r[3] = sku; r[6] = status;
-    return r;
-  };
-  return new FakeSheet([["title"], [], [], [], header, line(83, "1028-RED", "Ordered"), line(82, "1016", "Draft")]);
+function dbWith(header: string[]) {
+  return new FakeSheet({
+    "PO Lines": [
+      header,
+      line(header, { lineId: "83-1028-RED", poNumber: "83", sku: "1028-RED", status: "Ordered", dateCreated: "2026-11-01" }),
+      line(header, { lineId: "82-1016", poNumber: "82", sku: "1016", status: "Draft", dateCreated: "2026-11-02" }),
+    ],
+  });
 }
 
 beforeEach(() => {
-  process.env.PO_TRACKER_SHEET_ID = "test-sheet";
+  process.env.AVANT_OPS_DB_SHEET_ID = "db";
+  process.env.PO_TRACKER_SHEET_ID = "legacy";
 });
 
 describe("SheetsDb", () => {
   it("reads a table and writes one cell by header, not position", async () => {
-    const sheet = sheetWith(HEADER);
+    const sheet = dbWith(HEADER);
     const db = new SheetsDb(sheet);
     const recs = await db.readTable(poLines);
-    expect(recs.map((r) => r.values.sku)).toEqual(["1028-RED", "1016"]);
+    expect(recs.map((r) => r.values.lineId)).toEqual(["83-1028-RED", "82-1016"]);
 
     await db.updateField(poLines, recs[1], "status", "Ordered");
-    expect(sheet.writes).toEqual([{ range: "'Master PO Lines'!G7", values: [["Ordered"]] }]);
+    expect(sheet.writes).toEqual([{ range: "'PO Lines'!D3", values: [["Ordered"]] }]);
+  });
+
+  it("finds columns by header even when they are reordered", async () => {
+    const reordered = [...HEADER].reverse();
+    const sheet = dbWith(reordered);
+    const db = new SheetsDb(sheet);
+    const [first] = await db.readTable(poLines);
+    expect(first.values.sku).toBe("1028-RED");
+    await db.updateField(poLines, first, "notes", "hi");
+    expect(sheet.writes).toEqual([{ range: "'PO Lines'!A2", values: [["hi"]] }]);
   });
 
   it("refuses to write when a row moved", async () => {
-    const sheet = sheetWith(HEADER);
+    const sheet = dbWith(HEADER);
     const db = new SheetsDb(sheet);
     const recs = await db.readTable(poLines);
-    sheet.rows.splice(5, 0, sheet.rows[6]); // a row inserted above, like Create Draft POs does
+    sheet.tabs["PO Lines"].splice(1, 0, sheet.tabs["PO Lines"][2]); // row inserted above
     await expect(db.updateField(poLines, recs[0], "status", "Closed")).rejects.toBeInstanceOf(RowMovedError);
     expect(sheet.writes).toHaveLength(0);
   });
 
-  it("refuses to read or write when a header is broken", async () => {
+  it("refuses to read when a header is broken", async () => {
     const broken = [...HEADER];
-    broken[6] = "Last Updated";
-    const db = new SheetsDb(sheetWith(broken));
+    broken[3] = "Last Updated";
+    const db = new SheetsDb(dbWith(broken));
     await expect(db.readTable(poLines)).rejects.toBeInstanceOf(SchemaMismatchError);
+  });
+
+  it("writes several fields in one request and returns the old values", async () => {
+    const sheet = dbWith(HEADER);
+    const db = new SheetsDb(sheet);
+    const [rec] = await db.readTable(poLines);
+    const before = await db.updateFields(poLines, rec, { usQty: 600, notes: "Split" }, { usQty: null, notes: null });
+    expect(before).toEqual({ usQty: null, notes: null });
+    expect(sheet.writes).toEqual([
+      { range: "'PO Lines'!J2", values: [[600]] },
+      { range: "'PO Lines'!T2", values: [["Split"]] },
+    ]);
+  });
+
+  it("refuses to overwrite a field someone else changed", async () => {
+    const sheet = dbWith(HEADER);
+    const db = new SheetsDb(sheet);
+    const [rec] = await db.readTable(poLines);
+    sheet.tabs["PO Lines"][1][3] = "Closed";
+    await expect(db.updateFields(poLines, rec, { status: "Canceled" }, { status: "Ordered" })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    expect(sheet.writes).toHaveLength(0);
+  });
+
+  it("never writes read-only columns of the old sheets", async () => {
+    const header = legacyPoLines.columns.map((c) => c.header);
+    const row = header.map(() => "" as CellValue);
+    row[0] = 83;
+    row[3] = "1028-RED";
+    const sheet = new FakeSheet({ "Master PO Lines": [["title"], [], [], [], header, row] });
+    const db = new SheetsDb(sheet);
+    const [rec] = await db.readTable(legacyPoLines);
+    await expect(db.updateFields(legacyPoLines, rec, { orderQty: 5 })).rejects.toThrow(/calculated by the sheet/);
+    expect(sheet.writes).toHaveLength(0);
+  });
+
+  it("creates missing tabs with headers and leaves existing ones alone", async () => {
+    const sheet = dbWith(HEADER);
+    const db = new SheetsDb(sheet);
+    const log = await db.ensureTables(DB_TABLES);
+    expect(Object.keys(sheet.tabs).sort()).toEqual(DB_TABLES.map((t) => t.tab).sort());
+    expect(sheet.tabs["Change Log"][0]).toEqual(changeLog.columns.map((c) => c.header));
+    expect(sheet.tabs["PO Lines"]).toHaveLength(3);
+    expect(log).toContain('Created tab "Vendors"');
+    expect(log.join()).not.toContain("PO Lines");
+  });
+
+  it("refuses to adopt an existing tab with the wrong headers", async () => {
+    const sheet = new FakeSheet({ Settings: [["Name", "Value"]] });
+    await expect(new SheetsDb(sheet).ensureTables(DB_TABLES)).rejects.toBeInstanceOf(SchemaMismatchError);
+  });
+
+  it("appends rows by header position and checks required fields", async () => {
+    const reordered = [...HEADER].reverse();
+    const sheet = dbWith(reordered);
+    const db = new SheetsDb(sheet);
+    await db.appendRows(poLines, [{ lineId: "84-1", poNumber: "84", sku: "1", status: "Draft", dateCreated: "2026-12-01" }]);
+    const recs = await db.readTable(poLines);
+    expect(recs[2].values).toMatchObject({ lineId: "84-1", status: "Draft", dateCreated: "2026-12-01" });
+    await expect(db.appendRows(poLines, [{ lineId: "84-2", poNumber: "84" }])).rejects.toThrow(/SKU can't be empty/);
   });
 });
