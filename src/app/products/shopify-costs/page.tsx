@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/user";
 import { getShopify } from "@/lib/services";
 import { fetchVariantCosts } from "@/lib/shopify";
 import { compareCosts } from "@/lib/cogs-sync";
-import { fetchVariantInfo, findGaps, GAP_SECTIONS } from "@/lib/shopify-gaps";
+import { fetchVariantInfo, findGaps, GAP_SECTIONS, type VariantInfo } from "@/lib/shopify-gaps";
 import { CostPushForm } from "@/components/CostPushForm";
 import { SheetError } from "@/components/SheetError";
 
@@ -34,20 +34,20 @@ export default function ShopifyGapsPage() {
 async function Gaps() {
   const user = await getCurrentUser("costs.edit");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
-  let cost, gaps;
-  let gapError = "";
+  let cost, gaps, gapError;
   try {
     const client = getShopify();
     const [prods, costs, info] = await Promise.all([
       getDb().readTable(products),
       fetchVariantCosts(client),
-      fetchVariantInfo(client).catch((e) => {
-        gapError = e instanceof Error ? e.message : String(e);
-        return new Map();
-      }),
+      fetchVariantInfo(client).then(
+        (map) => ({ map, error: "" }),
+        (e: unknown) => ({ map: new Map<string, VariantInfo>(), error: e instanceof Error ? e.message : String(e) }),
+      ),
     ]);
     cost = compareCosts(prods.map((r) => r.values), costs);
-    gaps = findGaps(prods.map((r) => r.values), info);
+    gaps = findGaps(prods.map((r) => r.values), info.map);
+    gapError = info.error;
   } catch (e) {
     return <SheetError error={e} />;
   }
