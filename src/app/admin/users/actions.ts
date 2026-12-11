@@ -31,6 +31,7 @@ export async function saveUserAction(_prev: UsersResult | null, form: FormData):
   const roles = ROLES.filter((r) => form.getAll("role").includes(r));
   const active = form.get("active") === "No" ? "No" : "Yes";
   const name = String(form.get("name") ?? "").trim() || null;
+  const title = String(form.get("title") ?? "").trim() || null;
   if (email === me.email && (active === "No" || !roles.includes("Admin")) && !me.setupMode) {
     return { ok: false, message: "You can't remove your own admin access. Ask another admin." };
   }
@@ -39,7 +40,7 @@ export async function saveUserAction(_prev: UsersResult | null, form: FormData):
     await db.ensureTables([users]);
     const rows = await db.readTable(users);
     const existing = rows.find((r) => String(r.values.email ?? "").toLowerCase() === email);
-    const values = { name, roles: roles.join(", "), active };
+    const values = { name, title, roles: roles.join(", "), active };
     if (existing) {
       const changes = Object.fromEntries(Object.entries(values).filter(([k, v]) => String(existing.values[k] ?? "") !== String(v ?? "")));
       if (!Object.keys(changes).length) return { ok: true, message: "No changes." };

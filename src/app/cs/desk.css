@@ -129,3 +129,6 @@
   .csdesk .btns { justify-content: flex-start; }
   .csdesk .field { grid-template-columns: 1fr; }
 }
+/* The sender's signature, shown under the draft (added when the reply is sent). */
+.csdesk-host .signed-as { margin-top: 8px; }
+.csdesk-host .signed-as pre { margin: 4px 0 0; padding: 8px 10px; background: #f6f6f4; border-radius: 6px; font: inherit; font-size: 13px; color: #555; white-space: pre-wrap; }

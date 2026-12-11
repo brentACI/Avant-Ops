@@ -81,7 +81,7 @@ async function Users() {
           <UserForm
             key={r.rowNumber}
             roles={ROLES}
-            user={{ email: String(r.values.email ?? ""), name: String(r.values.name ?? ""), roles: parseRoles(r.values.roles), active: r.values.active !== "No" }}
+            user={{ email: String(r.values.email ?? ""), name: String(r.values.name ?? ""), title: String(r.values.title ?? ""), roles: parseRoles(r.values.roles), active: r.values.active !== "No" }}
           />
         ))}
         <h3>Add a person</h3>

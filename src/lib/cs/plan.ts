@@ -5,12 +5,12 @@
  */
 import type { AskJson } from "./claude";
 import { SHIPPING } from "./shopify-ops";
+import { stripSignature } from "./signature";
 import { safeUrl, type ActionType, type LineItem, type ShippingAddress, type Ticket, type TicketAction } from "./types";
 
-export function rulesPrompt(signature: string) {
+export function rulesPrompt() {
   return `You are revising a customer service ticket for Avant Climbing (small climbing-gear brand run by Brent). Brent answered questions or left a note; apply them.
-Rules: default to generosity. Replies are from Brent: short (2-5 sentences), warm, plain, first person, English, never an em dash, signed exactly:
-${signature}
+Rules: default to generosity. Replies are from Brent: short (2-5 sentences), warm, plain, first person, English, never an em dash. Don't sign it: no name or signature block (the app adds the sender's signature).
 Never invent climbing-safety advice: if Brent hasn't given the answer, keep a placeholder like [your answer on X].
 Free replacement and donation orders are $0 orders: keep the same action shape. lineItems use only variantIds from CATALOG. shippingTitle must be one of SHIPPING (US: Free Offer Shipping; Canada: Free Offer Shipping (with Customs Handling); EU from NL: Free Offer EU Shipping; UK/CH/NO from NL: Free Offer Shipping from NL; elsewhere: Free Offer Worldwide Shipping). Replacement orders keep tag "Replacement Unit" and a discountTitle like "Warranty Unit - #1234", "Missing Item Reship - #1234" or "Lost Package Reship - #1234"; update "detail" (a short plain-text summary: items, discount, shipping, tag, ship-to) and "note" to match.
 Action types allowed: shopify_replacement, shopify_order, shopify_edit, shopify_cancel, gmail_reply, manual. Drop an action if Brent's answer makes it unnecessary; add a manual action for anything he must do himself (e.g. a refund) with a short label and detail. Keep the reply consistent with the actions.
@@ -103,10 +103,10 @@ export async function replan(ask: AskJson, input: ReplanInput): Promise<Partial<
     "\n\nTICKET:\n" + JSON.stringify(brief) +
     "\n\nBRENT'S ANSWERS:\n" + JSON.stringify(answers) +
     (note ? "\n\nBRENT'S NOTE:\n" + note : "");
-  const r = (await ask(rulesPrompt(input.signature), prompt)) as { draftBody?: unknown; actions?: unknown; questions?: unknown; changeSummary?: unknown };
+  const r = (await ask(rulesPrompt(), prompt)) as { draftBody?: unknown; actions?: unknown; questions?: unknown; changeSummary?: unknown };
   const acts = sanitizeActions(r.actions, pending, new Set(catalog.map((c) => c[1])));
   const done = (t.actions ?? []).filter((a) => a.state === "done");
-  const body = typeof r.draftBody === "string" && r.draftBody.trim() ? r.draftBody : t.draft?.body;
+  const body = typeof r.draftBody === "string" && r.draftBody.trim() ? stripSignature(r.draftBody) : t.draft?.body;
   const questions = Array.isArray(r.questions) ? r.questions.map(String).slice(0, 6) : [];
   const summary = String(r.changeSummary || "Plan updated.").slice(0, 300);
   return { actions: [...done, ...acts], draft: { ...(t.draft ?? {}), body }, questions, answers: [], brentNote: "", lastChange: "Updated: " + summary };

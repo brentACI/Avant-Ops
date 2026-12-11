@@ -197,7 +197,7 @@ export const SETTING_DEFS = [
   { key: "cs.cancelWindowHours", group: "cs", label: "Cancel window, hours since order (none = no limit)", default: "3" },
   { key: "cs.editCap", group: "cs", label: "Edit price-change cap in $ (none = no cap)", default: "75" },
   { key: "cs.cancelCap", group: "cs", label: "Cancel refund cap in $ (none = no cap)", default: "none" },
-  { key: "cs.signature", group: "cs", label: "Reply signature (the desk's drafts end with this)", default: "----\nBrent Barghahn\nProduct Designer & Founder\nAvant Climbing Innovations\nwww.avantclimbing.com" },
+  { key: "cs.signature", group: "cs", label: "Reply signature, added to every desk reply when it's sent. {name} and {title} become the sender's name and title from Users.", default: "----\n{name}\n{title}\nAvant Climbing Innovations\nwww.avantclimbing.com" },
   { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tags that mark wholesale (B2B) orders (comma-separated; a customer with any of them counts)", default: "wholesale" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
@@ -223,6 +223,8 @@ export const users: TableSchema = {
     { key: "active", header: "Active", type: "enum", options: ["Yes", "No"], required: true },
     { key: "addedBy", header: "Added By", type: "string" },
     { key: "addedAt", header: "Added At", type: "string" },
+    // Shown under the name in the desk's reply signature, e.g. "Product Designer & Founder".
+    { key: "title", header: "Title", type: "string", addedLater: true },
   ],
 };
 
