@@ -23,7 +23,7 @@ export default function BulkEditPage({ searchParams }: PageProps<"/products/bulk
 
 async function BulkEdit({ searchParams }: { searchParams: PageProps<"/products/bulk-edit">["searchParams"] }) {
   const user = await getCurrentUser("products.edit");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const p = await searchParams;
   const skus = [p.sku].flat().filter((s): s is string => typeof s === "string" && s !== "");
   if (!skus.length) {

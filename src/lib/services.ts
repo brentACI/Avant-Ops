@@ -9,6 +9,10 @@ import type { JobDeps } from "./jobs";
 import { GmailDesk, type CsMail } from "./cs/gmail";
 import { askClaudeJson, claudeConfigured, type AskJson } from "./cs/claude";
 import type { DeskDeps } from "./cs/run";
+import { delegatedGmailToken } from "./mail";
+import { canStoreSecrets } from "./secrets";
+import { DESK_MODEL, claudeClient } from "./cs/claude";
+import { SHOPIFY_SCOPES, type CheckDeps } from "./connections";
 
 const demo = () => process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production";
 
@@ -60,16 +64,57 @@ export function deskDeps(): DeskDeps {
 }
 
 /** What's connected, for the Jobs page. */
-export function connections() {
+export async function connections() {
+  const [shopify, claude] = demo() ? [true, true] : await Promise.all([shopifyConfigured(), claudeConfigured()]);
   return {
-    shopify: demo() || shopifyConfigured(),
+    shopify,
     email: demo() || !!process.env.MAIL_FROM,
     deskMail: demo() || !!(process.env.CS_MAILBOX || process.env.MAIL_FROM),
-    claude: demo() || claudeConfigured(),
+    claude,
     demo: demo(),
   };
 }
 
+export const isDemo = demo;
+
 export function jobDeps(sendEmail = true): JobDeps {
-  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, deskMail: getDeskMail, ask: getAsk() };
+  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), checks: checkDeps };
+}
+
+const GMAIL_SCOPE = { send: "https://www.googleapis.com/auth/gmail.send", modify: "https://www.googleapis.com/auth/gmail.modify" };
+
+/** What the connection checks call. In demo mode everything answers as connected. */
+export function checkDeps(): CheckDeps {
+  if (demo()) {
+    return {
+      db: getDb(),
+      shopify: () => ({ graphql: async <T,>() => ({ shop: { name: "Demo store" }, currentAppInstallation: { accessScopes: SHOPIFY_SCOPES.map((handle) => ({ handle })) } }) as T }),
+      shopifyKeySet: async () => true,
+      claudeKeySet: async () => true,
+      claudePing: async () => undefined,
+      gmail: async () => ["Support", "Orders@"],
+      canStoreSecrets: async () => true,
+      mailFrom: "reports@avantclimbing.com",
+      deskMailbox: "support@avantclimbing.com",
+    };
+  }
+  return {
+    db: getDb(),
+    shopify: getShopify,
+    shopifyKeySet: shopifyConfigured,
+    claudeKeySet: claudeConfigured,
+    claudePing: async () => {
+      await (await claudeClient()).models.retrieve(DESK_MODEL);
+    },
+    gmail: async (mailbox, scope) => {
+      const token = await delegatedGmailToken(mailbox, [GMAIL_SCOPE[scope]]);
+      if (scope !== "modify") return;
+      const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/${encodeURIComponent(mailbox)}/labels`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`Gmail said HTTP ${r.status} when listing labels.`);
+      return ((await r.json()) as { labels?: { name: string }[] }).labels?.map((l) => l.name) ?? [];
+    },
+    canStoreSecrets,
+    mailFrom: process.env.MAIL_FROM,
+    deskMailbox: process.env.CS_MAILBOX || process.env.MAIL_FROM,
+  };
 }

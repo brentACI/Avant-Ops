@@ -1,6 +1,6 @@
-# Avant Ops
+# Avant HQ (formerly Avant Ops)
 
-Internal operations app for Avant Climbing. Google Sheets is the database; this app is the interface.
+Internal team app for Avant Climbing. Google Sheets is the database; this app is the interface.
 Read README.md first, then docs/ARCHITECTURE.md.
 
 @AGENTS.md

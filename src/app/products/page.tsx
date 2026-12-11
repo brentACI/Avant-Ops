@@ -32,7 +32,7 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
 
 async function ProductList({ searchParams }: { searchParams: PageProps<"/products">["searchParams"] }) {
   const user = await getCurrentUser("products.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().toLowerCase() : "";
   const status = typeof params.status === "string" ? params.status : "Active";

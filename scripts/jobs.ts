@@ -9,6 +9,7 @@ import { SheetsDb } from "@/lib/sheets";
 import { createShopifyClient } from "@/lib/shopify";
 import { GmailDesk } from "@/lib/cs/gmail";
 import { askClaudeJson } from "@/lib/cs/claude";
+import { checkDeps } from "@/lib/services";
 
 async function main() {
   const name = process.argv[2] ?? process.env.JOB ?? "";
@@ -19,7 +20,7 @@ async function main() {
   const noMail = process.argv.includes("--no-email");
   const { ok, summary } = await runJob(
     name,
-    { db: new SheetsDb(), shopify: () => createShopifyClient(), mailer: noMail ? null : new GmailMailer(), deskMail: () => new GmailDesk(), ask: askClaudeJson },
+    { db: new SheetsDb(), shopify: () => createShopifyClient(), mailer: noMail ? null : new GmailMailer(), deskMail: () => new GmailDesk(), ask: askClaudeJson, alertMailer: new GmailMailer(), checks: checkDeps },
     "schedule",
   );
   console.log(JSON.stringify({ severity: ok ? "INFO" : "ERROR", job: name, message: summary }));

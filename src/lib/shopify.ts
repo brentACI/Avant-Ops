@@ -5,9 +5,11 @@
  *
  * Credentials come from the environment, never from code or the sheets:
  * - SHOPIFY_STORE: the myshopify.com domain (default avantclimbing.myshopify.com)
- * - SHOPIFY_ACCESS_TOKEN: Admin API token (shpat_…), stored in Secret Manager
- *   and exposed to Cloud Run as an env var (docs/SETUP.md §6).
+ * - The Admin API token (shpat_…): Secret Manager "shopify-admin-token", set on
+ *   Settings → Connections (src/lib/secrets.ts); SHOPIFY_ACCESS_TOKEN env var as fallback.
  */
+import { getSecret } from "./secrets";
+
 export const SHOPIFY_API_VERSION = "2026-10";
 
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{
@@ -22,7 +24,7 @@ export interface ShopifyClient {
 
 export class ShopifyNotConfiguredError extends Error {
   constructor() {
-    super("Shopify isn't connected yet: SHOPIFY_ACCESS_TOKEN is not set. See docs/SETUP.md §6.");
+    super("Shopify isn't connected yet: add the Shopify token on Settings → Connections.");
   }
 }
 
@@ -33,20 +35,26 @@ interface Cost {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function shopifyConfigured(): boolean {
-  return !!process.env.SHOPIFY_ACCESS_TOKEN;
+export async function shopifyConfigured(): Promise<boolean> {
+  return !!(await getSecret("shopify"));
 }
 
 export function createShopifyClient(opts?: { store?: string; token?: string; fetch?: Fetch; sleep?: (ms: number) => Promise<void> }): ShopifyClient {
   const store = opts?.store ?? process.env.SHOPIFY_STORE ?? "avantclimbing.myshopify.com";
-  const token = opts?.token ?? process.env.SHOPIFY_ACCESS_TOKEN;
-  if (!token) throw new ShopifyNotConfiguredError();
+  // The token is looked up on each call (cached in secrets.ts), so a new key from Settings → Connections
+  // takes effect without a restart.
+  const tokenFor = async () => {
+    const t = opts?.token ?? (await getSecret("shopify"));
+    if (!t) throw new ShopifyNotConfiguredError();
+    return t;
+  };
   const doFetch: Fetch = opts?.fetch ?? (fetch as unknown as Fetch);
   const wait = opts?.sleep ?? sleep;
   const url = `https://${store}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`;
 
   return {
     async graphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+      const token = await tokenFor();
       const maxAttempts = 8;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const res = await doFetch(url, {
@@ -71,7 +79,7 @@ export function createShopifyClient(opts?: { store?: string; token?: string; fet
           throw new Error(`Shopify returned invalid JSON (HTTP ${res.status}).`);
         }
         if (res.status === 401 || res.status === 403) {
-          throw new Error(`Shopify refused the token (HTTP ${res.status}). Check SHOPIFY_ACCESS_TOKEN and its scopes.`);
+          throw new Error(`Shopify refused the token (HTTP ${res.status}). Check the token and its scopes on Settings → Connections.`);
         }
         const cost = json.extensions?.cost;
         const throttle = cost?.throttleStatus;

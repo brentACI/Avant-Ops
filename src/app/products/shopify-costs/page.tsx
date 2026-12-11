@@ -30,7 +30,7 @@ export default function ShopifyCostsPage() {
 
 async function Costs() {
   const user = await getCurrentUser("costs.edit");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   let result;
   try {
     const [prods, costs] = await Promise.all([getDb().readTable(products), fetchVariantCosts(getShopify())]);

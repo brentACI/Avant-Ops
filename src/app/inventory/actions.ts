@@ -19,7 +19,7 @@ export interface InputsResult {
  */
 export async function saveInventoryInputs(_prev: InputsResult | null, form: FormData): Promise<InputsResult> {
   const user = await getCurrentUser("inventory.edit");
-  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
   const region = form.get("region") === "nl" ? "nl" : "us";
   const preKey = region === "nl" ? "nlPreBooks" : "usPreBooks";
 

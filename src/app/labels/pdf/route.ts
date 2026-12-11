@@ -9,7 +9,7 @@ import { dateInZone, reportTimeZone } from "@/lib/reports";
 /** Label PDFs: one PDF for one label, or a .zip with a separate PDF per label (old script's file names). */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser("labels.edit");
-  if (!user) return new Response("No access. Ask an Avant Ops admin.", { status: 403 });
+  if (!user) return new Response("No access. Ask an Avant HQ admin.", { status: 403 });
   const type = req.nextUrl.searchParams.get("type");
   if (!isLabelType(type)) return new Response("Unknown label type.", { status: 400 });
   const skus = req.nextUrl.searchParams.getAll("sku");

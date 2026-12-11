@@ -22,7 +22,7 @@ export default function PoDetailPage({ params }: PageProps<"/po/[poNumber]">) {
 
 async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["params"] }) {
   const user = await getCurrentUser("po.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
 
   const { poNumber: raw } = await params;
   const poNumber = decodeURIComponent(raw);

@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/user";
 import { readSettings } from "@/lib/records";
 import { SettingsForm } from "@/components/SettingsForm";
 import { SheetError } from "@/components/SheetError";
+import { SettingsTabs } from "@/components/SettingsTabs";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -15,6 +16,7 @@ export default function SettingsPage() {
   return (
     <section>
       <h1>Settings</h1>
+      <SettingsTabs current="general" />
       <p className="muted">Grouped by what they control. Changes are saved to the Settings tab and logged in the Change Log.</p>
       <Suspense fallback={<p className="muted">Loading settings…</p>}>
         <Settings />
@@ -25,7 +27,7 @@ export default function SettingsPage() {
 
 async function Settings() {
   const user = await getCurrentUser("settings.edit");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   let values, runs;
   try {
     const db = getDb();
@@ -58,7 +60,7 @@ async function Settings() {
   );
 }
 
-const SHOWN_JOBS = ["sync-inventory", "daily-report", "weekly-report", "cs-triage"] as const;
+const SHOWN_JOBS = ["sync-inventory", "daily-report", "weekly-report", "cs-triage", "connection-check"] as const;
 
 /** Scheduled jobs live on their own page (run history, Run now); this card makes them easy to find. */
 function JobsCard({ runs }: { runs: Record<string, unknown>[] }) {

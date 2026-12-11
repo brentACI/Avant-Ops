@@ -68,9 +68,11 @@ describe("Shopify client", () => {
     expect(waits[0]).toBe(1000);
   });
 
-  it("refuses to start without a token", () => {
+  it("refuses to call Shopify without a token", async () => {
     delete process.env.SHOPIFY_ACCESS_TOKEN;
-    expect(() => createShopifyClient()).toThrow(/SHOPIFY_ACCESS_TOKEN/);
+    const { clearSecretCache } = await import("@/lib/secrets");
+    clearSecretCache();
+    await expect(createShopifyClient().graphql("{ shop { name } }")).rejects.toThrow(/Settings → Connections/);
   });
 
   it("buckets fulfilled sales by the shipping warehouse, skipping cancelled and unfinished ones", () => {

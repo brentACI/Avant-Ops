@@ -21,7 +21,7 @@ export interface BulkResult {
  */
 export async function bulkEditProductsAction(_prev: BulkResult | null, form: FormData): Promise<BulkResult> {
   const user = await getCurrentUser("products.edit");
-  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
   const skus = form.getAll("sku").map(String);
   if (!skus.length) return { ok: false, message: "No products selected." };
   const fields = form.getAll("field").map(String).filter((f) => (PRODUCT_EDITABLE_FIELDS as readonly string[]).includes(f));

@@ -161,6 +161,7 @@ export const SETTING_GROUPS = [
   { id: "po", title: "PO printing", text: "Printed on every PO and RFQ." },
   { id: "inventory", title: "Inventory rules", text: "ABC tiers and suggested orders on the Inventory page." },
   { id: "reports", title: "Automated reports", text: "Who gets the emailed reports, and what they flag." },
+  { id: "alerts", title: "Alerts", text: "Where the app emails errors: a connection that stops working, or a scheduled job that fails." },
   { id: "shopify", title: "Shopify", text: "How the nightly sync and the reports read Shopify." },
   { id: "cs", title: "Customer service desk", text: "Order-change guardrails (also on the desk's Settings button) and how replies are signed." },
 ] as const;
@@ -185,6 +186,7 @@ export const SETTING_DEFS = [
   { key: "inventory.stockoutRiskDays", group: "inventory", label: "Stockout risk: flag a SKU when stock incl. units in transit lasts fewer than this many days (blank = each SKU's lead time)", default: "" },
   { key: "inventory.tierA", group: "inventory", label: "A tier = top share of 90-day sales (0.8 = 80%)", default: "0.8" },
   { key: "inventory.tierB", group: "inventory", label: "B tier = up to this share of 90-day sales (0.95 = 95%)", default: "0.95" },
+  { key: "alerts.to", group: "alerts", label: "Send error alerts to (comma-separated emails)", default: "admin@avantclimbing.com" },
   { key: "report.dailyTo", group: "reports", label: "Daily sales report: send to (comma-separated emails)", default: "" },
   { key: "report.weeklyTo", group: "reports", label: "Weekly retail report: send to (comma-separated emails)", default: "" },
   { key: "report.lowCoverDays", group: "reports", label: "Daily report: list SKUs with fewer than this many days of stock", default: "90" },

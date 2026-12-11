@@ -1,6 +1,6 @@
 # Roadmap
 
-Avant Ops replaces the Apps Script projects behind Product MASTER, the PO Tracker and the Inventory
+Avant HQ (formerly Avant Ops) replaces the Apps Script projects behind Product MASTER, the PO Tracker and the Inventory
 Snapshot. Google Sheets stays the database (the "Avant Ops Database" sheet), and this app is the only way to edit it.
 Each phase replaces an Apps Script menu or trigger only after the app version has handled real work.
 
@@ -17,6 +17,7 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 6. Labels | Case labels (4×6 in) and unit barcodes (60×25 mm, with or without origin), drawn in the app; one PDF per label with the old file names; ShipHero OTW upload CSV | Label Generator label menus, "Create OTW Upload" | Live (PDF download in PR "stockout-setting") |
 | 7. Shopify + scheduled jobs | Nightly Shopify sync into the DB, daily report on Home and by email, weekly retail email, Scheduled jobs page, Cloud Run job + Cloud Scheduler | Shopify Daily Automations (sync, daily and weekly triggers) | Live; scheduler and the Cloud Build switch in SETUP §8 |
 | 10. Customer Service Desk | Desk at /cs (from the artifact), Claude triage job, guardrailed order changes, permissions change log | Customer Service Desk artifact | In review |
+| 11. Connections + alerts | Settings → Connections: live status dots, write-only API keys in Secret Manager, hourly check that emails admin@ on breakage; renamed Avant HQ | Manual gcloud secret steps | In review |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
 
 ### Switch-over checklist (Brent)

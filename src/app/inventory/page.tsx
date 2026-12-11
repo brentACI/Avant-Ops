@@ -32,7 +32,7 @@ export default function InventoryPage({ searchParams }: PageProps<"/inventory">)
 
 async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory">["searchParams"] }) {
   const user = await getCurrentUser("inventory.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const p = await searchParams;
   const view = VIEWS.find((v) => v.key === p.view)?.key ?? "us";
   const tier = typeof p.tier === "string" && ["A", "B", "C"].includes(p.tier) ? p.tier : "all";

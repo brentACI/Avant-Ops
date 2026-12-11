@@ -28,7 +28,7 @@ export default function PoLinesPage({ searchParams }: PageProps<"/po">) {
 
 async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["searchParams"] }) {
   const user = await getCurrentUser("po.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
 
   const params = await searchParams;
   const status = typeof params.status === "string" ? params.status : "open";

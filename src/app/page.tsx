@@ -44,8 +44,8 @@ async function HomeFor() {
   if (!user.roles.length) {
     return (
       <div className="card">
-        <h1>Welcome to Avant Ops</h1>
-        <p>You&apos;re signed in as {user.email}, but you don&apos;t have a role yet. Ask an Avant Ops admin to add you on the Users page.</p>
+        <h1>Welcome to Avant HQ</h1>
+        <p>You&apos;re signed in as {user.email}, but you don&apos;t have a role yet. Ask an Avant HQ admin to add you on the Users page.</p>
       </div>
     );
   }

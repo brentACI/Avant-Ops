@@ -7,8 +7,8 @@ import "./globals.css";
 
 
 export const metadata: Metadata = {
-  title: { default: "Avant Ops", template: "%s · Avant Ops" },
-  description: "Avant Climbing Innovations internal operations app",
+  title: { default: "Avant HQ", template: "%s · Avant HQ" },
+  description: "Avant Climbing Innovations internal team app",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -16,10 +16,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en">
       <body>
         <header className="topbar">
-          <Link href="/" className="brand" aria-label="Avant Ops home">
+          <Link href="/" className="brand" aria-label="Avant HQ home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/avant-logo.png" alt="Avant Climbing Innovations" width={92} height={34} />
-            <span>Ops App</span>
+            <span>HQ</span>
           </Link>
           <Suspense fallback={<nav />}>
             <Nav />

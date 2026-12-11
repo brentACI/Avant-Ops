@@ -21,7 +21,7 @@ export default function NotePage({ params }: PageProps<"/notes/[id]">) {
 
 async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) {
   const user = await getCurrentUser("notes.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const id = decodeURIComponent((await params).id);
   let all;
   try {

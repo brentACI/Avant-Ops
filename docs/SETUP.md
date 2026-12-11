@@ -198,3 +198,26 @@ order changes are under the desk's Settings button (admins only). Auto-approve s
 
 The old desk artifact's tickets stay in the artifact (all are closed). Retire it once the app's desk
 has handled a few days of mail.
+
+## 10. Connections page (keys, status, alerts)
+
+Settings → **Connections** (admins) shows a live status dot for every connection and takes the API keys.
+A pasted key is tested, then stored in Secret Manager (`shopify-admin-token`, `anthropic-api-key`); it is
+never shown again, and the app picks it up within 5 minutes. This replaces the `gcloud secrets` steps in §6
+and §9 for the keys themselves.
+
+One time, so the app can store keys (Cloud Shell):
+
+```bash
+gcloud projects add-iam-policy-binding avant-ops \
+  --member=serviceAccount:avant-ops-app@avant-ops.iam.gserviceaccount.com --role=roles/secretmanager.admin
+```
+
+**Alerts.** The `connection-check` job tests everything and emails the Alerts address (Settings → General →
+Alerts, default admin@avantclimbing.com) when a connection breaks or recovers. Any scheduled job that fails
+also emails it. Alerts are sent through the reports mailbox (§7), so if Gmail itself breaks the email can't
+go out; the failure still shows on this page and in the Job Runs tab. Schedule the check hourly:
+
+```bash
+run avant-ops-connection-check "5 * * * *" connection-check
+```

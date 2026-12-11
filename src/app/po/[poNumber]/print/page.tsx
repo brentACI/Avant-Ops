@@ -31,7 +31,7 @@ async function Doc({
   searchParams: PageProps<"/po/[poNumber]/print">["searchParams"];
 }) {
   const user = await getCurrentUser("po.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   await io(); // reads today's date below
   const poNumber = decodeURIComponent((await params).poNumber);
   const rfq = (await searchParams).type === "rfq";

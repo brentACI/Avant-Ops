@@ -25,7 +25,7 @@ export default function NotesPage({ searchParams }: PageProps<"/notes">) {
 
 async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["searchParams"] }) {
   const user = await getCurrentUser("notes.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const q = String((await searchParams).q ?? "").trim().toLowerCase();
   let rows;
   try {
