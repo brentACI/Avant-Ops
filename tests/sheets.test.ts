@@ -151,3 +151,44 @@ describe("wholeTabProtected", () => {
     expect(wholeTabProtected([])).toBe(false);
   });
 });
+
+describe("SheetsDb read cache and retries", () => {
+  it("shares whole-table reads within cacheMs and clears them on a write", async () => {
+    const sheet = dbWith(HEADER);
+    let reads = 0;
+    const getValues = sheet.getValues.bind(sheet);
+    sheet.getValues = (id: string, range: string) => {
+      reads++;
+      return getValues(id, range);
+    };
+    const db = new SheetsDb(sheet, { cacheMs: 60_000 });
+    const [a] = await Promise.all([db.readTable(poLines), db.readTable(poLines)]);
+    await db.readTable(poLines);
+    expect(reads).toBe(1);
+
+    await db.updateField(poLines, a[1], "status", "Ordered"); // re-reads header and row fresh
+    const after = await db.readTable(poLines);
+    expect(after[1].values.status).toBe("Ordered");
+  });
+
+  it("doesn't cache without cacheMs (tests and one-off scripts)", async () => {
+    const sheet = dbWith(HEADER);
+    let reads = 0;
+    const getValues = sheet.getValues.bind(sheet);
+    sheet.getValues = (id: string, range: string) => {
+      reads++;
+      return getValues(id, range);
+    };
+    const db = new SheetsDb(sheet);
+    await db.readTable(poLines);
+    await db.readTable(poLines);
+    expect(reads).toBe(2);
+  });
+
+  it("retries quota and server errors only", async () => {
+    const { isRetryable, RETRY_DELAYS_MS } = await import("@/lib/sheets");
+    expect([429, 500, 503].map(isRetryable)).toEqual([true, true, true]);
+    expect([400, 403, 404, undefined].map(isRetryable)).toEqual([false, false, false, false]);
+    expect(RETRY_DELAYS_MS.reduce((a, b) => a + b, 0)).toBeGreaterThan(60_000);
+  });
+});

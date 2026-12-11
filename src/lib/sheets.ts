@@ -56,15 +56,32 @@ export const EDIT_WARNING =
 
 const API = "https://sheets.googleapis.com/v4/spreadsheets";
 
+export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 30000];
+export const isRetryable = (status: number | undefined) => status === 429 || (status !== undefined && status >= 500 && status < 600);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export class GoogleSheetsTransport implements SheetsTransport {
   private auth = new GoogleAuth({
     scopes: ["https://www.googleapis.com/auth/spreadsheets"],
   });
 
+  /**
+   * Retries when Google says "slow down" (429, the per-minute read/write quota) or has a
+   * transient 5xx, waiting longer each time (about 1, 2, 4, 8, 16, 30 s; just over a minute in all, so a
+   * per-minute quota has refilled by the last try).
+   */
   private async request<T>(opts: { url: string; method?: "GET" | "POST" | "PUT"; data?: unknown }): Promise<T> {
     const client = await this.auth.getClient();
-    const res = await client.request<T>(opts);
-    return res.data;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await client.request<T>({ ...opts, retry: false });
+        return res.data;
+      } catch (e) {
+        const status = (e as { status?: number; response?: { status?: number } }).response?.status ?? (e as { status?: number }).status;
+        if (!isRetryable(status) || attempt >= RETRY_DELAYS_MS.length) throw e;
+        await sleep(RETRY_DELAYS_MS[attempt] + Math.floor(Math.random() * 250));
+      }
+    }
   }
 
   async getValues(id: string, range: string): Promise<CellValue[][]> {
@@ -158,12 +175,64 @@ function quoteTab(tab: string): string {
 }
 
 export class SheetsDb {
-  constructor(private transport: SheetsTransport = new GoogleSheetsTransport()) {}
+  /**
+   * Whole-table reads and tab lists are shared for `cacheMs` (one page load reads the same tabs
+   * several times, and Google allows about 60 reads a minute). Any write through this SheetsDb
+   * clears that spreadsheet's cache. Writes always re-read headers and rows fresh; they never use it.
+   */
+  private cache = new Map<string, { at: number; value: Promise<unknown> }>();
+
+  private transport: SheetsTransport;
+
+  constructor(
+    inner: SheetsTransport = new GoogleSheetsTransport(),
+    private opts: { cacheMs?: number } = {},
+  ) {
+    // Every write clears the spreadsheet's cached reads, before (so nothing new is served from it
+    // mid-write) and after (so a read that raced the write isn't kept).
+    const wrap =
+      <A extends unknown[]>(fn: (id: string, ...a: A) => Promise<void>) =>
+      async (id: string, ...a: A) => {
+        this.forget(id);
+        try {
+          await fn.call(inner, id, ...a);
+        } finally {
+          this.forget(id);
+        }
+      };
+    this.transport = {
+      getValues: (id, range) => inner.getValues(id, range),
+      getSheetTitles: (id) => inner.getSheetTitles(id),
+      getTabProtections: (id) => inner.getTabProtections(id),
+      batchUpdateValues: wrap(inner.batchUpdateValues),
+      appendValues: wrap(inner.appendValues),
+      addSheets: wrap(inner.addSheets),
+      addEditWarnings: wrap(inner.addEditWarnings),
+    };
+  }
+
+  private cached<T>(id: string, key: string, load: () => Promise<T>): Promise<T> {
+    const ms = this.opts.cacheMs ?? 0;
+    if (ms <= 0) return load();
+    const k = `${id}\u0000${key}`;
+    const hit = this.cache.get(k);
+    if (hit && Date.now() - hit.at < ms) return hit.value as Promise<T>;
+    const value = load();
+    this.cache.set(k, { at: Date.now(), value });
+    value.catch(() => this.cache.delete(k)); // never keep a failed read
+    return value;
+  }
+
+  /** Drops cached reads of one spreadsheet, after a write to it. */
+  private forget(id: string): void {
+    for (const k of this.cache.keys()) if (k.startsWith(`${id}\u0000`)) this.cache.delete(k);
+  }
 
   /** Reads every data row of a table. Throws SchemaMismatchError on bad headers. */
   async readTable(table: TableSchema): Promise<SheetRecord[]> {
     const id = spreadsheetId(table.spreadsheet);
-    const rows = await this.transport.getValues(id, `${quoteTab(table.tab)}!A${table.headerRow}:ZZ`);
+    const range = `${quoteTab(table.tab)}!A${table.headerRow}:ZZ`;
+    const rows = await this.cached(id, range, () => this.transport.getValues(id, range));
     const [header = [], ...data] = rows;
     const columns = resolveColumns(table, header);
     return rowsToRecords(table, columns, data);
@@ -171,7 +240,8 @@ export class SheetsDb {
 
   /** Like readTable, but returns [] if the tab doesn't exist yet (a table added after the import). */
   async readTableIfExists(table: TableSchema): Promise<SheetRecord[]> {
-    const titles = await this.transport.getSheetTitles(spreadsheetId(table.spreadsheet));
+    const id = spreadsheetId(table.spreadsheet);
+    const titles = await this.cached(id, "titles", () => this.transport.getSheetTitles(id));
     return titles.includes(table.tab) ? this.readTable(table) : [];
   }
 
@@ -341,7 +411,6 @@ export class SheetsDb {
       const conflicts = keys.filter((key) => key in expected && !sameValue(before[key], expected[key]));
       if (conflicts.length) throw new ConflictError(table, conflicts.map((k) => getColumn(table, k).header));
     }
-
     await this.transport.batchUpdateValues(
       id,
       keys.map((key) => ({
@@ -365,7 +434,7 @@ export function getDb(): SheetsDb {
       const { demoSheet } = require("./demo") as typeof import("./demo");
       db = new SheetsDb(demoSheet());
     } else {
-      db = new SheetsDb();
+      db = new SheetsDb(new GoogleSheetsTransport(), { cacheMs: 20_000 });
     }
   }
   return db;
