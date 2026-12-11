@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
 import { ViewAsFrame } from "@/components/ViewAsFrame";
+import { UpdateBar } from "@/components/UpdateBar";
 import "./globals.css";
 
 
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Nav />
           </Suspense>
         </header>
+        <UpdateBar />
         <main className="content">{children}</main>
         <Suspense fallback={null}>
           <ViewAsFrame />
