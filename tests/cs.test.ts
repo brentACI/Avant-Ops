@@ -228,6 +228,21 @@ describe("triage", () => {
     expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk })).toMatch(/^0 new tickets/);
   });
 
+  it("moves a real ticket's thread out of Spam on its own", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    mail.threads["demo-thread-alex"][0].labels = ["SPAM"];
+    const ask: typeof demoAsk = async (sys, prompt) => {
+      const r = (await demoAsk(sys, prompt)) as { actions?: { type: string; label: string }[] };
+      return { ...r, actions: [...(r.actions ?? []), { type: "manual", label: "Move thread out of Spam and label Claude-triaged", detail: "Mark it Not spam in Gmail" }] };
+    };
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask })).toMatch(/1 moved out of Spam/);
+    expect(mail.unspammed).toEqual(["demo-thread-alex"]);
+    const t = await get(db, "demo-msg-alex");
+    expect(t.actions!.some((a) => /spam/i.test(a.label))).toBe(false);
+    expect(t.facts!.at(-1)).toMatch(/moved it to the inbox/);
+  });
+
   it("makes one ticket from an email that landed in two threads (cc'd to two addresses)", async () => {
     const { db, shop } = await desk();
     const mail = demoInbox();

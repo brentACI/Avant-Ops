@@ -112,7 +112,7 @@ const SYSTEM = () => `You triage customer emails for Avant Climbing's customer s
 
 ${PLAYBOOK}
 
-Don't sign the reply: no name, title or signature block (the app adds the sender's signature). End with a closer line such as "Thanks for your order!".
+Never propose an action to move a thread out of Spam or to label it: the app does both itself. Don't sign the reply: no name, title or signature block (the app adds the sender's signature). End with a closer line such as "Thanks for your order!".
 
 Output: reply with only one JSON object, no prose. Either {"notCs": true, "reason": "..."} for mail that isn't a customer service ticket, or {"noReplyNeeded": true, "reason": "..."} when the customer's newest message needs nothing from us (e.g. only "thanks", "got it", "received, all good"), or:
 {
@@ -273,6 +273,7 @@ export async function triage(deps: TriageDeps): Promise<string> {
   let reopened = 0;
   let archived = 0;
   let copies = 0;
+  let unspammed = 0;
   const markRechecked = async (id: string) => {
     if (rechecks.has(id)) await saveTicket(deps.db, id, { rechecked: true }, TRIAGE_BY);
   };
@@ -309,6 +310,14 @@ export async function triage(deps: TriageDeps): Promise<string> {
         `\n\nCATALOG (title, variantId):\n${JSON.stringify(cat)}\n\nSHIPPING:\n${JSON.stringify(SHIPPING)}\n\nToday: ${new Date().toISOString().slice(0, 10)}`;
       const raw = (await deps.ask(SYSTEM(), prompt)) as RawTicket;
       const ticket = buildTicket(raw, { id: last.id, threadId, mailbox: mail.mailbox, last, customerEmail, orders, catalogIds });
+      // A real ticket from a thread in Spam: mark it Not spam so it (and the customer's next mail) reaches the inbox.
+      const inSpam = msgs.some((m) => m.labels.includes("SPAM"));
+      if (ticket && inSpam) {
+        await mail.unspam(threadId);
+        unspammed++;
+        ticket.actions = (ticket.actions ?? []).filter((a) => !(a.type === "manual" && /spam/i.test(`${a.label} ${a.detail ?? ""}`)));
+        ticket.facts = [...(ticket.facts ?? []), "This email was in Spam. The desk moved it to the inbox and marked it Not spam."];
+      }
       if (earlier) {
         const seenMessageIds = [...(earlier.seenMessageIds ?? []), last.id].slice(-50);
         const when = (isNaN(Date.parse(last.date)) ? new Date() : new Date(last.date)).toISOString().slice(0, 10);
@@ -404,6 +413,7 @@ export async function triage(deps: TriageDeps): Promise<string> {
   }
   const parts = [`${made} new ticket${made === 1 ? "" : "s"}`, `${skipped} not customer service`];
   if (reopened) parts.push(`${reopened} updated by a new reply`);
+  if (unspammed) parts.push(`${unspammed} moved out of Spam`);
   if (copies) parts.push(`${copies} cop${copies === 1 ? "y" : "ies"} of an email already ticketed archived`);
   if (archived) parts.push(`${archived} "thanks" repl${archived === 1 ? "y" : "ies"} archived`);
   if (autos) parts.push(`${autos} order change${autos === 1 ? "" : "s"} done automatically`);
