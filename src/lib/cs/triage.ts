@@ -15,6 +15,7 @@ import type { AskJson } from "./claude";
 import { threadUrl, type ThreadMessage } from "./gmail";
 import { allPass, evaluateGuardrails, fetchGuardrailFacts, hadAutoChange } from "./guardrails";
 import { PLAYBOOK } from "./playbook";
+import { stripSignature } from "./signature";
 import { sanitizeActions } from "./plan";
 import { runAction, type DeskDeps } from "./run";
 import { adminOrderUrl, catalog as loadCatalog, SHIPPING } from "./shopify-ops";
@@ -107,12 +108,11 @@ export function draftAddress(a: Record<string, string | null> | null | undefined
   };
 }
 
-const SYSTEM = (signature: string) => `You triage customer emails for Avant Climbing's customer service desk, following this playbook exactly.
+const SYSTEM = () => `You triage customer emails for Avant Climbing's customer service desk, following this playbook exactly.
 
 ${PLAYBOOK}
 
-Sign replies exactly with:
-${signature}
+Never propose an action to move a thread out of Spam or to label it: the app does both itself. Don't sign the reply: no name, title or signature block (the app adds the sender's signature). End with a closer line such as "Thanks for your order!".
 
 Output: reply with only one JSON object, no prose. Either {"notCs": true, "reason": "..."} for mail that isn't a customer service ticket, or {"noReplyNeeded": true, "reason": "..."} when the customer's newest message needs nothing from us (e.g. only "thanks", "got it", "received, all good"), or:
 {
@@ -201,7 +201,7 @@ export function buildTicket(
       if (!SHIPPING.includes(a.params.shippingTitle ?? "")) a.params.shippingTitle = undefined;
     }
   }
-  const body = str(raw.draft?.body, 8000);
+  const body = stripSignature(str(raw.draft?.body, 8000));
   if (body && !actions.some((a) => a.type === "gmail_reply")) actions.unshift({ type: "gmail_reply", label: "Send reply", detail: "", state: "pending" });
   const flags = strs(raw.flags, 4, 40);
   const pri = raw.priority === "high" || raw.priority === "low" ? raw.priority : "normal";
@@ -273,6 +273,7 @@ export async function triage(deps: TriageDeps): Promise<string> {
   let reopened = 0;
   let archived = 0;
   let copies = 0;
+  let unspammed = 0;
   const markRechecked = async (id: string) => {
     if (rechecks.has(id)) await saveTicket(deps.db, id, { rechecked: true }, TRIAGE_BY);
   };
@@ -307,8 +308,16 @@ export async function triage(deps: TriageDeps): Promise<string> {
         `\n\nSHOPIFY ORDERS FOUND (searched order numbers ${JSON.stringify(orderNumbers(text))}, email, then name):\n${JSON.stringify(orders)}` +
         `\n\nEARLIER DESK TICKETS FOR THIS CUSTOMER:\n${JSON.stringify(history)}` +
         `\n\nCATALOG (title, variantId):\n${JSON.stringify(cat)}\n\nSHIPPING:\n${JSON.stringify(SHIPPING)}\n\nToday: ${new Date().toISOString().slice(0, 10)}`;
-      const raw = (await deps.ask(SYSTEM(settings.signature), prompt)) as RawTicket;
+      const raw = (await deps.ask(SYSTEM(), prompt)) as RawTicket;
       const ticket = buildTicket(raw, { id: last.id, threadId, mailbox: mail.mailbox, last, customerEmail, orders, catalogIds });
+      // A real ticket from a thread in Spam: mark it Not spam so it (and the customer's next mail) reaches the inbox.
+      const inSpam = msgs.some((m) => m.labels.includes("SPAM"));
+      if (ticket && inSpam) {
+        await mail.unspam(threadId);
+        unspammed++;
+        ticket.actions = (ticket.actions ?? []).filter((a) => !(a.type === "manual" && /spam/i.test(`${a.label} ${a.detail ?? ""}`)));
+        ticket.facts = [...(ticket.facts ?? []), "This email was in Spam. The desk moved it to the inbox and marked it Not spam."];
+      }
       if (earlier) {
         const seenMessageIds = [...(earlier.seenMessageIds ?? []), last.id].slice(-50);
         const when = (isNaN(Date.parse(last.date)) ? new Date() : new Date(last.date)).toISOString().slice(0, 10);
@@ -404,6 +413,7 @@ export async function triage(deps: TriageDeps): Promise<string> {
   }
   const parts = [`${made} new ticket${made === 1 ? "" : "s"}`, `${skipped} not customer service`];
   if (reopened) parts.push(`${reopened} updated by a new reply`);
+  if (unspammed) parts.push(`${unspammed} moved out of Spam`);
   if (copies) parts.push(`${copies} cop${copies === 1 ? "y" : "ies"} of an email already ticketed archived`);
   if (archived) parts.push(`${archived} "thanks" repl${archived === 1 ? "y" : "ies"} archived`);
   if (autos) parts.push(`${autos} order change${autos === 1 ? "" : "s"} done automatically`);

@@ -8,7 +8,8 @@ import type { SheetsDb } from "../sheets";
 import type { ShopifyClient } from "../shopify";
 import { logChanges } from "../changelog";
 import type { CsMail } from "./gmail";
-import { readTickets, saveTicket } from "./store";
+import { readCsSettings, readTickets, saveTicket } from "./store";
+import { signerFor, signReply } from "./signature";
 import { adminOrderUrl, cancelOrder, checkOpen, DeskError, editOrder, isAmbiguous, zeroDollarOrder } from "./shopify-ops";
 import { isPlaceholder, type Ticket, type TicketAction } from "./types";
 
@@ -95,7 +96,10 @@ export async function runAction(deps: DeskDeps, id: string, i: number, mode: Run
   try {
     if (isMail) {
       const d = t.draft ?? {};
-      const mail = { to: splitList(d.to), cc: splitList(d.cc), subject: d.subject ?? "", body: d.body ?? "", replyToMessageId: d.replyToMessageId };
+      // Signed by whoever sends it (Users tab name and title), not by whoever the draft was written for.
+      const { signature } = await readCsSettings(deps.db);
+      const body = signReply(d.body ?? "", signature, await signerFor(deps.db, email));
+      const mail = { to: splitList(d.to), cc: splitList(d.cc), subject: d.subject ?? "", body, replyToMessageId: d.replyToMessageId };
       if (!mail.to.length) throw new DeskError("The reply has no To address.");
       const box = deps.mail();
       if (mode === "draft") {

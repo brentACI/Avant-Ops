@@ -13,6 +13,7 @@ import { readCsSettings, readTickets, saveCsSettings, saveTicket } from "@/lib/c
 import { BadPlanError, replan } from "@/lib/cs/plan";
 import { catalog } from "@/lib/cs/shopify-ops";
 import { isHidden } from "@/lib/cs/triage";
+import { renderSignature, signerFor } from "@/lib/cs/signature";
 import { ClaudeNotConfiguredError } from "@/lib/cs/claude";
 import type { CsSettings, Ticket, TicketDraft } from "@/lib/cs/types";
 
@@ -23,6 +24,8 @@ export interface DeskData {
   canEdit: boolean;
   canSettings: boolean;
   email: string;
+  /** The signature the signed-in person's replies go out with. */
+  signedAs: string;
 }
 
 export interface DeskResult {
@@ -51,6 +54,7 @@ export async function loadDesk(): Promise<DeskData | { error: string }> {
       canEdit: user.can("cs.edit"),
       canSettings: user.can("settings.edit"),
       email: user.email,
+      signedAs: renderSignature(s.signature, await signerFor(db, user.email)),
     };
   } catch (e) {
     return { error: `Couldn't load tickets: ${msg(e)}` };

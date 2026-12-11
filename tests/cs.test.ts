@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
-import { DB_TABLES, changeLog, csTickets } from "@/schema/db";
+import { DB_TABLES, changeLog, csTickets, users } from "@/schema/db";
 import { FakeSheet } from "./fake-sheet";
 import { demoShopify } from "@/lib/demo-shopify";
 import { demoAsk, demoInbox, demoTickets } from "@/lib/cs/demo";
@@ -81,10 +81,14 @@ describe("running actions", () => {
 
   it("sends the reply, archives the thread and logs it", async () => {
     const { db, mail, deps } = await desk();
+    await db.appendRows(users, [{ email: ME, name: "Mantas", title: "Operations", roles: "Customer service", active: "Yes" }]);
     const t = await runAction(deps, "demo-maya", 0, "send", ME);
     expect(t.actions![0]).toMatchObject({ state: "done", by: ME, result: { text: "Sent, archived and marked read." } });
     expect(mail.sent[0]).toMatchObject({ to: ["maya@example.com"], cc: ["support@avantclimbing.com"], subject: "Re: Snack pack drawstring" });
     expect(mail.archived).toEqual(["demo-thread"]);
+    // Signed by the sender, not by the signature the draft was written with.
+    expect(mail.sent[0].body).toMatch(/\n\n----\nMantas\nOperations\nAvant Climbing Innovations\nwww\.avantclimbing\.com$/);
+    expect(mail.sent[0].body.match(/^----$/gm)).toHaveLength(1);
     const log = await db.readTable(changeLog);
     expect(log.at(-1)!.values).toMatchObject({ table: csTickets.name, recordId: "demo-maya", field: "Send reply", oldValue: "pending" });
   });
@@ -222,6 +226,21 @@ describe("triage", () => {
     expect(t.actions!.map((a) => a.type)).toEqual(["gmail_reply", "manual"]);
     expect(mail.labels["demo-thread-alex"]).toEqual([TRIAGED_LABEL]);
     expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk })).toMatch(/^0 new tickets/);
+  });
+
+  it("moves a real ticket's thread out of Spam on its own", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    mail.threads["demo-thread-alex"][0].labels = ["SPAM"];
+    const ask: typeof demoAsk = async (sys, prompt) => {
+      const r = (await demoAsk(sys, prompt)) as { actions?: { type: string; label: string }[] };
+      return { ...r, actions: [...(r.actions ?? []), { type: "manual", label: "Move thread out of Spam and label Claude-triaged", detail: "Mark it Not spam in Gmail" }] };
+    };
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask })).toMatch(/1 moved out of Spam/);
+    expect(mail.unspammed).toEqual(["demo-thread-alex"]);
+    const t = await get(db, "demo-msg-alex");
+    expect(t.actions!.some((a) => /spam/i.test(a.label))).toBe(false);
+    expect(t.facts!.at(-1)).toMatch(/moved it to the inbox/);
   });
 
   it("makes one ticket from an email that landed in two threads (cc'd to two addresses)", async () => {

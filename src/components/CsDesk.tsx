@@ -6,6 +6,7 @@
  * actions (src/app/cs/actions.ts); the screen re-reads the tickets every 20 seconds so several
  * people can work the queue at once.
  */
+import { stripSignature } from "@/lib/cs/signature";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   approveAllDesk,
@@ -50,7 +51,7 @@ const formOf = (t: Ticket): Form => ({
   to: t.draft?.to ?? "",
   cc: t.draft?.cc ?? "",
   subject: t.draft?.subject ?? "",
-  body: t.draft?.body ?? "",
+  body: stripSignature(t.draft?.body ?? ""),
   answers: [...(t.answers ?? [])],
   note: t.brentNote ?? "",
 });
@@ -452,6 +453,7 @@ export function CsDesk({ initial }: { initial: DeskData }) {
               allHint={allHint}
               planHint={planHint}
               saveHint={saveHint}
+              signedAs={data.signedAs}
               planBusy={planBusy}
               onForm={(f) => {
                 dirty.current = true;
@@ -484,6 +486,7 @@ function TicketView(p: {
   allHint: Hint;
   planHint: Hint;
   saveHint: Hint;
+  signedAs: string;
   planBusy: boolean;
   onForm: (f: Form) => void;
   onBlurDraft: (k: "to" | "cc" | "subject" | "body") => void;
@@ -632,6 +635,10 @@ function TicketView(p: {
             ))}
             <textarea aria-label="Reply text" value={form.body} readOnly={ro} onChange={(e) => p.onForm({ ...form, body: e.target.value })} onBlur={() => p.onBlurDraft("body")} />
             <div className={`hint${p.saveHint?.warn ? " warn" : ""}`}>{p.saveHint?.text ?? "Edits save when you click away."}</div>
+            <div className="signed-as">
+              <div className="hint">Your signature is added when you send:</div>
+              <pre>{p.signedAs}</pre>
+            </div>
           </div>
         )}
 

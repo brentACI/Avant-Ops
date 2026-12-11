@@ -11,7 +11,7 @@ export function UserForm({
   user,
 }: {
   roles: readonly string[];
-  user?: { email: string; name: string; roles: string[]; active: boolean };
+  user?: { email: string; name: string; title?: string; roles: string[]; active: boolean };
 }) {
   const [state, action, pending] = useActionState<UsersResult | null, FormData>(saveUserAction, null);
   return (
@@ -25,6 +25,7 @@ export function UserForm({
         <input name="email" type="email" placeholder="name@avantclimbing.com" required aria-label="Email" />
       )}
       <input name="name" defaultValue={user?.name ?? ""} placeholder="Name" aria-label="Name" />
+      <input name="title" defaultValue={user?.title ?? ""} placeholder="Title (for reply signatures)" aria-label="Title" />
       <span className="user-roles">
         {roles.map((r) => (
           <label key={r}>

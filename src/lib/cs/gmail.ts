@@ -40,6 +40,8 @@ export interface CsMail {
   draft(mail: OutgoingMail): Promise<{ id: string; url: string }>;
   /** Archives the thread and marks it read. Safe to call twice. */
   archive(threadId: string): Promise<void>;
+  /** "Not spam": moves the thread from Spam to the inbox (Gmail learns from it). Safe to call twice. */
+  unspam(threadId: string): Promise<void>;
   label(threadId: string, labelName: string): Promise<void>;
   search(query: string, max: number): Promise<string[]>;
   thread(threadId: string): Promise<ThreadMessage[]>;
@@ -145,6 +147,10 @@ export class GmailDesk implements CsMail {
     await this.call(`threads/${threadId}/modify`, { method: "POST", body: { removeLabelIds: ["INBOX", "UNREAD"] } });
   }
 
+  async unspam(threadId: string) {
+    await this.call(`threads/${threadId}/modify`, { method: "POST", body: { removeLabelIds: ["SPAM"], addLabelIds: ["INBOX"] } });
+  }
+
   async label(threadId: string, labelName: string) {
     const { labels = [] } = await this.call<{ labels?: { id: string; name: string }[] }>("labels");
     let id = labels.find((l) => l.name === labelName)?.id;
@@ -184,6 +190,10 @@ export class MemoryDesk implements CsMail {
   }
   async archive(threadId: string) {
     if (!this.archived.includes(threadId)) this.archived.push(threadId);
+  }
+  unspammed: string[] = [];
+  async unspam(threadId: string) {
+    if (!this.unspammed.includes(threadId)) this.unspammed.push(threadId);
   }
   async label(threadId: string, labelName: string) {
     (this.labels[threadId] ??= []).push(labelName);
