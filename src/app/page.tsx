@@ -11,21 +11,11 @@ import { computeKpis } from "@/lib/kpis";
 import { fmtMoney } from "@/lib/po";
 import { todayIso } from "@/lib/forms";
 import { SheetError } from "@/components/SheetError";
+import { readTickets } from "@/lib/cs/store";
+import { openTickets } from "@/lib/cs/triage";
 
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
 
-const MODULES: { href: string; title: string; text: string; perm: Permission }[] = [
-  { href: "/cs", title: "Customer service desk", text: "Customer emails as tickets with a draft reply and proposed Shopify actions. Approve, edit or skip each one.", perm: "cs.view" },
-  { href: "/inventory", title: "Inventory", text: "US and EU stock, ABC tiers, days of inventory and suggested orders, like the old Snapshot tabs.", perm: "inventory.view" },
-  { href: "/po", title: "Purchase orders", text: "Every PO line by status. Open a PO to edit it, add lines, or print the PO or RFQ.", perm: "po.view" },
-  { href: "/po/new", title: "New PO", text: "Pick a vendor, enter quantities, and get a Draft PO with current costs.", perm: "po.edit" },
-  { href: "/products", title: "Products", text: "Costs, barcodes, vendors and specs. COGS changes are logged automatically.", perm: "products.view" },
-  { href: "/vendors", title: "Vendors", text: "Contacts, addresses and payment terms used on POs.", perm: "vendors.view" },
-  { href: "/notes", title: "App Notes", text: "Brand standards, how-tos and reference info, searchable, in one place.", perm: "notes.view" },
-  { href: "/settings", title: "Settings", text: "Company details, ship-to addresses, PO terms, inventory rules and report recipients.", perm: "settings.edit" },
-  { href: "/admin/jobs", title: "Scheduled jobs", text: "The nightly Shopify sync and the daily and weekly report emails. Run any of them now.", perm: "jobs.view" },
-  { href: "/admin/users", title: "Users & access", text: "Add people, give them roles, and choose what each role can see and change.", perm: "users" },
-];
 
 export default function Home() {
   return (
@@ -62,37 +52,41 @@ async function HomeFor() {
           <DailyReportView />
         </Suspense>
       )}
-      {user.can("inventory.view") && (
+      {KPI_PERMS.some((perm) => user.can(perm)) && (
         <>
-          <h2 className="home-h">Inventory &amp; POs</h2>
+          <h2 className="home-h">At a glance</h2>
           <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
             <HomeKpis />
           </Suspense>
         </>
       )}
-      <ul className="cards">
-        {MODULES.filter((m) => user.can(m.perm)).map((m) => (
-          <li key={m.href}>
-            <Link href={m.href}>
-              <strong>{m.title}</strong>
-              <span>{m.text}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </>
   );
 }
 
+/** Each tile needs the access that would show the same numbers elsewhere in the app. */
+const KPI_PERMS: Permission[] = ["cs.view", "po.view", "products.view"];
+
 async function HomeKpis() {
-  const user = await getCurrentUser("inventory.view");
-  if (!user) return null;
+  const user = await getAppUser();
+  if (!user || !KPI_PERMS.some((perm) => user.can(perm))) return null;
+  const cs = user.can("cs.view");
+  const po = user.can("po.view");
+  // Ordering and stock tiles are purchasing work: they need Inventory and POs.
+  const purch = po && user.can("inventory.view");
+  // Inventory value is at COGS, so it shows only to people who can already see product costs.
+  const prod = user.can("products.view");
+  const inv = user.can("inventory.view");
   await io(); // reads today's date below
-  let k, syncedAt;
+  const db = getDb();
+  let k, syncedAt, tickets;
   try {
-    const data = await loadInventory(getDb());
-    syncedAt = data.syncedAt;
-    k = computeKpis(data.poLines.map((r) => r.values), data.rows, data.products.map((r) => r.values), todayIso(), data.settings);
+    const [data, ts] = await Promise.all([po || prod ? loadInventory(db) : null, cs ? readTickets(db) : null]);
+    if (data) {
+      syncedAt = data.syncedAt;
+      k = computeKpis(data.poLines.map((r) => r.values), data.rows, data.products.map((r) => r.values), todayIso(), data.settings);
+    }
+    tickets = ts ? openTickets(ts) : null;
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -100,41 +94,46 @@ async function HomeKpis() {
   return (
     <>
       <div className="kpis">
-        <Link href="/inventory?view=order" className={`kpi ${k.skusToOrder ? "alert" : "good"}`}>
+        {tickets && <Link href="/cs" className={`kpi ${tickets.length ? "alert" : "good"}`}>
+          <span className="kpi-label">Open customer service tickets</span>
+          <strong className="kpi-value">{tickets.length}</strong>
+          <span className="kpi-note">{tickets.length ? `${tickets.filter((t) => t.priority === "high").length} high priority` : "Inbox zero"}</span>
+        </Link>}
+        {k && purch && <Link href={user.can("po.edit") ? "/inventory?view=order" : "/inventory"} className={`kpi ${k.skusToOrder ? "alert" : "good"}`}>
           <span className="kpi-label">SKUs to order now</span>
           <strong className="kpi-value">{k.skusToOrder}</strong>
           <span className="kpi-note">{k.aSkusToOrder} A tier</span>
-        </Link>
-        <Link href="/inventory" className={`kpi ${k.stockoutRisk.length ? "alert" : "good"}`}>
+        </Link>}
+        {k && purch && <Link href="/inventory" className={`kpi ${k.stockoutRisk.length ? "alert" : "good"}`}>
           <span className="kpi-label">Stockout risk</span>
           <strong className="kpi-value">{k.stockoutRisk.length}</strong>
           <span className="kpi-note">{k.stockoutRisk.length ? list(k.stockoutRisk) : `None: no SKU ${k.stockoutRule}`}</span>
-        </Link>
-        <Link href="/po" className="kpi">
+        </Link>}
+        {k && po && <Link href="/po" className="kpi">
           <span className="kpi-label">Open POs</span>
           <strong className="kpi-value">{k.openPos}</strong>
           <span className="kpi-note">{fmtMoney(k.openPoValue)} landed · {k.openPoUnits.toLocaleString("en-US")} units</span>
-        </Link>
-        <Link href="/po?status=Ordered" className={`kpi ${k.overduePos.length ? "alert" : "good"}`}>
+        </Link>}
+        {k && po && <Link href="/po?status=Ordered" className={`kpi ${k.overduePos.length ? "alert" : "good"}`}>
           <span className="kpi-label">Overdue POs</span>
           <strong className="kpi-value">{k.overduePos.length}</strong>
           <span className="kpi-note">{k.overduePos.length ? `Ordered, past expected arrival: ${list(k.overduePos)}` : "None past expected arrival"}</span>
-        </Link>
-        <Link href="/inventory" className="kpi">
+        </Link>}
+        {k && inv && prod && <Link href="/inventory" className="kpi">
           <span className="kpi-label">Inventory on hand (at COGS)</span>
           <strong className="kpi-value">{fmtMoney(k.inventoryValue)}</strong>
           <span className="kpi-note">{k.inventoryUnits.toLocaleString("en-US")} units in US + EU</span>
-        </Link>
-        <Link href="/inventory" className="kpi">
+        </Link>}
+        {k && purch && <Link href="/inventory" className="kpi">
           <span className="kpi-label">Units sold, last 90 days</span>
           <strong className="kpi-value">{k.sales90.toLocaleString("en-US")}</strong>
           <span className="kpi-note">{syncedAt ? `Shopify sync ${String(syncedAt).replace("T", " ").slice(0, 16)}${String(syncedAt).includes("T") ? " UTC" : ""}` : "US + EU"}</span>
-        </Link>
-        <Link href="/products" className={`kpi ${k.productGaps ? "alert" : "good"}`}>
+        </Link>}
+        {k && prod && <Link href="/products" className={`kpi ${k.productGaps ? "alert" : "good"}`}>
           <span className="kpi-label">Active products missing data</span>
           <strong className="kpi-value">{k.productGaps}</strong>
           <span className="kpi-note">No cost, barcode, vendor or case qty</span>
-        </Link>
+        </Link>}
       </div>
     </>
   );
@@ -188,18 +187,15 @@ async function DailyReportView() {
   }
   return (
       <>
-        <div className="page-head">
-          <h1>Daily sales report{report ? <span className="muted"> · {fmtDay(report.date)}</span> : null}</h1>
-          <Link href="/admin/jobs" className="button secondary">Jobs &amp; emails</Link>
-        </div>
+        <h1>Daily sales report{report ? <span className="muted"> · {fmtDay(report.date)}</span> : null}</h1>
         {report ? (
           <>
             <div className="kpis">
-              <div className={`kpi ${report.unfulfilledLate ? "alert" : "good"}`}>
+              <Link href="/orders/unfulfilled" className={`kpi ${report.unfulfilledLate ? "alert" : "good"}`}>
                 <span className="kpi-label">Unfulfilled &gt; 2 business days</span>
                 <strong className="kpi-value">{report.unfulfilledLate}</strong>
-                <span className="kpi-note">Paid, open, created before {fmtDay(report.unfulfilledBefore)}</span>
-              </div>
+                <span className="kpi-note">Paid, open, created before {fmtDay(report.unfulfilledBefore)} · see the list</span>
+              </Link>
               <div className="kpi">
                 <span className="kpi-label">Retail · yesterday</span>
                 <strong className="kpi-value">{usd(report.retail.yesterday)}</strong>
@@ -258,6 +254,8 @@ async function DailyReportView() {
 }
 
 /** A SKU that opens its product page. */
-function SkuLink({ sku }: { sku: string }) {
+async function SkuLink({ sku }: { sku: string }) {
+  const user = await getAppUser();
+  if (!user?.can("products.view")) return <>{sku}</>;
   return <Link className="po-link" href={`/products/${encodeURIComponent(sku)}`}>{sku}</Link>;
 }

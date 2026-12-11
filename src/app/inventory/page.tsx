@@ -34,7 +34,10 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
   const user = await getCurrentUser("inventory.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const p = await searchParams;
-  const view = VIEWS.find((v) => v.key === p.view)?.key ?? "us";
+  // Vendor names and the Create POs view only for people who can see vendors / make POs.
+  const showVendor = user.can("vendors.view");
+  const views = VIEWS.filter((v) => v.key !== "order" || user.can("po.edit"));
+  const view = views.find((v) => v.key === p.view)?.key ?? "us";
   const tier = typeof p.tier === "string" && ["A", "B", "C"].includes(p.tier) ? p.tier : "all";
 
   let data;
@@ -47,7 +50,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
 
   const tabs = (
     <nav className="filters" aria-label="View">
-      {VIEWS.map((v) => (
+      {views.map((v) => (
         <Link key={v.key} href={`/inventory?view=${v.key}`} className={v.key === view ? "active" : ""}>{v.label}</Link>
       ))}
     </nav>
@@ -95,7 +98,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
   );
   const filtered = tier === "all" ? sorted : sorted.filter((r) => r[region].tier === tier);
   // Default: most urgent first (fewest days until I need to order), like the old Snapshot tabs.
-  const sort = parseSort(p, INVENTORY_SORTS, "daysUntilOrder", "asc");
+  const sort = parseSort(p, showVendor ? INVENTORY_SORTS : INVENTORY_SORTS.filter((k) => k !== "vendor"), "daysUntilOrder", "asc");
   const shown = sortBy(filtered, (r) => inventorySortValue(r, region, sort.key), sort.dir);
   const toRow = (r: InventoryRow): InventoryTableRow => {
     const s = r[region];
@@ -105,7 +108,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
     return {
       sku: r.sku,
       name: r.name,
-      vendor: r.vendor,
+      vendor: showVendor ? r.vendor : "",
       lead: r.leadTimeDays,
       tier: s.tier,
       suggested: s.suggested,
@@ -144,7 +147,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
           </Link>
         ))}
       </nav>
-      <InventoryTable region={region} rows={shown.map(toRow)} defaultMultiple={settings.roundTo} sort={sort} params={{ view, ...(tier === "all" ? {} : { tier }) }} />
+      <InventoryTable region={region} rows={shown.map(toRow)} defaultMultiple={settings.roundTo} sort={sort} params={{ view, ...(tier === "all" ? {} : { tier }) }} showVendor={showVendor} />
     </>
   );
 }

@@ -25,7 +25,8 @@ describe("access", () => {
 
   it("turns the matrix into permissions; several roles get the best level; Edit implies View", () => {
     const cs = permissionsFor(["Customer service"]);
-    expect(cs.has("products.view")).toBe(true);
+    expect(cs.has("products.view")).toBe(false); // no product data (suppliers, COGS) for CS by default
+    expect(cs.has("inventory.view")).toBe(true);
     expect(cs.has("products.edit")).toBe(false);
     expect(cs.has("po.view")).toBe(false);
     expect(cs.has("users")).toBe(false);

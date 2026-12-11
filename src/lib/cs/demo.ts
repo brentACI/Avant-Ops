@@ -174,7 +174,7 @@ export function demoTickets(now = new Date()): Ticket[] {
       closedAt: ago(50),
       draft: { to: "lena@example.com", subject: "Re: Missing hat", body: `Hey Lena,\n\nSorry about that! I will reship the hat right away.\n\n${SIG}` },
       actions: [
-        { type: "gmail_reply", label: "Send reply", detail: "", state: "done", result: { text: "Sent and archived." } },
+        { type: "gmail_reply", label: "Send reply", detail: "", state: "done", result: { text: "Sent, archived and marked read." } },
         { type: "manual", label: "Reship the hat", detail: "Missing Item Reship - #20290", state: "done", result: { text: "Marked done." } },
       ],
     },

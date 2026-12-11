@@ -83,13 +83,14 @@ describe("alerts", () => {
     return { sent, send: async (m: Mail) => void sent.push(m) };
   };
 
-  it("emails when something breaks or recovers, not while it stays the same", async () => {
+  it("emails once when something breaks, not while it stays down or when it recovers", async () => {
     const m = mailer();
     expect(await alertOnChange(rs(["shopify"]), [], m, ["admin@avantclimbing.com"])).toBe("sent");
     expect(m.sent[0]).toMatchObject({ to: ["admin@avantclimbing.com"], subject: "Avant HQ: SHOPIFY stopped working" });
     expect(await alertOnChange(rs(["shopify"]), ["shopify"], m, ["admin@avantclimbing.com"])).toBe("none");
-    expect(await alertOnChange(rs([]), ["shopify"], m, ["admin@avantclimbing.com"])).toBe("sent");
-    expect(m.sent[1].subject).toBe("Avant HQ: SHOPIFY working again");
+    expect(await alertOnChange(rs([]), ["shopify"], m, ["admin@avantclimbing.com"])).toBe("none");
+    expect(await alertOnChange(rs(["shopify"]), [], m, ["admin@avantclimbing.com"])).toBe("sent");
+    expect(m.sent).toHaveLength(2);
   });
 
   it("remembers what was failing through the job summary", () => {
@@ -107,5 +108,22 @@ describe("keys (outside production: in memory, env as fallback)", () => {
     await setSecret("shopify", "shpat_abcdefghijklmnop1234");
     expect(await getSecret("shopify")).toBe("shpat_abcdefghijklmnop1234");
     expect((await secretInfo("shopify")).set).toBe(true);
+  });
+});
+
+describe("job failure alerts", () => {
+  it("emails once when a job starts failing, not on every failed run", async () => {
+    const { runJob } = await import("@/lib/jobs");
+    const db = new SheetsDb(new FakeSheet({}));
+    await db.ensureTables(DB_TABLES);
+    const sent: Mail[] = [];
+    const mailer = { send: async (m: Mail) => void sent.push(m) };
+    const broken = () => ({ graphql: async () => { throw new Error("Shopify down"); } });
+    const deps = { db, shopify: broken, mailer: null, alertMailer: mailer };
+    await runJob("sync-inventory", deps, "test");
+    await runJob("sync-inventory", deps, "test");
+    await runJob("sync-inventory", deps, "test");
+    expect(sent.map((m) => m.subject)).toEqual(['Avant HQ: job "sync-inventory" failed']);
+    expect(sent[0].to).toEqual(["admin@avantclimbing.com"]);
   });
 });

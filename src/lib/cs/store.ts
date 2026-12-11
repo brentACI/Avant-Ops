@@ -91,6 +91,26 @@ export async function addTickets(db: SheetsDb, tickets: Ticket[]): Promise<numbe
   return fresh.length;
 }
 
+/**
+ * Tickets from a JSON file: a list of tickets, or the old desk artifact's export ({ id, data } per ticket).
+ * Gmail thread ids double as ticket ids there, so they become threadId too.
+ */
+export function parseTicketImport(text: string): Ticket[] {
+  const raw: unknown = JSON.parse(text);
+  const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" && Array.isArray((raw as { tickets?: unknown }).tickets) ? (raw as { tickets: unknown[] }).tickets : null;
+  if (!list) throw new Error("Expected a list of tickets.");
+  return list.flatMap((item): Ticket[] => {
+    if (!item || typeof item !== "object") return [];
+    const o = item as Record<string, unknown>;
+    const data = (o.data && typeof o.data === "object" ? o.data : o) as Record<string, unknown>;
+    const id = String(o.id ?? data.id ?? "").trim();
+    if (!id) return [];
+    const category = data.category === "Not customer service" ? "not CS" : data.category;
+    const threadId = typeof data.threadId === "string" ? data.threadId : /^[0-9a-f]{16}$/.test(id) ? id : undefined;
+    return [{ ...(data as Partial<Ticket>), id, status: data.status === "done" ? "done" : "open", ...(typeof category === "string" ? { category } : {}), ...(threadId ? { threadId } : {}) }];
+  });
+}
+
 const num = (s: string | undefined, fallback: number | null): number | null => {
   const t = String(s ?? "").trim().toLowerCase();
   if (t === "" ) return fallback;

@@ -333,6 +333,54 @@ export async function countUnfulfilledBefore(client: ShopifyClient, beforeDate: 
   return nodes.length;
 }
 
+export interface UnfulfilledOrder {
+  id: string;
+  name: string;
+  createdAt: string;
+  customer: string;
+  shipTo: string;
+  total: number;
+  status: string;
+  tags: string[];
+}
+
+/** Paid, open orders not fully shipped (unfulfilled or partly fulfilled), oldest first. */
+export async function listUnfulfilled(client: ShopifyClient): Promise<UnfulfilledOrder[]> {
+  type Node = {
+    id: string;
+    name: string;
+    createdAt: string;
+    displayFulfillmentStatus: string;
+    tags: string[];
+    customer: { displayName: string | null } | null;
+    shippingAddress: { city: string | null; countryCodeV2: string | null } | null;
+    totalPriceSet: { shopMoney: { amount: string } } | null;
+  };
+  const nodes = await paginate<Node, { orders: Page<never> }>(
+    client,
+    `query($cursor: String, $query: String!) {
+      orders(first: 100, after: $cursor, query: $query, sortKey: CREATED_AT) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id name createdAt displayFulfillmentStatus tags customer { displayName } shippingAddress { city countryCodeV2 } totalPriceSet { shopMoney { amount } } }
+      }
+    }`,
+    { query: "fulfillment_status:unshipped financial_status:paid status:open" },
+    (d) => d.orders,
+  );
+  return nodes
+    .map((n) => ({
+      id: n.id,
+      name: n.name,
+      createdAt: n.createdAt,
+      customer: n.customer?.displayName ?? "",
+      shipTo: [n.shippingAddress?.city, n.shippingAddress?.countryCodeV2].filter(Boolean).join(", "),
+      total: Number(n.totalPriceSet?.shopMoney.amount ?? 0),
+      status: n.displayFulfillmentStatus,
+      tags: n.tags ?? [],
+    }))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 export interface VariantCost {
   sku: string;
   inventoryItemId: string;

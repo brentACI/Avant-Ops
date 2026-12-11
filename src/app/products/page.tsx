@@ -8,6 +8,7 @@ import { fmtMoney, fmtNum } from "@/lib/po";
 import { SheetError } from "@/components/SheetError";
 import { SortTh } from "@/components/SortTh";
 import { SelectAll } from "@/components/SelectAll";
+import { heatScale } from "@/lib/heat";
 import { parseSort, sortBy } from "@/lib/sort";
 import { cogsMismatch } from "@/lib/cogs-check";
 
@@ -49,6 +50,8 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
     return [r.values.sku, r.values.name, r.values.primaryVendor].some((v) => String(v ?? "").toLowerCase().includes(q));
   });
   const sort = parseSort(params, PRODUCT_SORTS, "sku");
+  // Margin colors scale to the spread of all products' margins: lowest red, highest green.
+  const marginColor = heatScale(rows.map((r) => margin(r.values)));
   const ordered = sortBy(shown, (r) => productSortValue(r.values, sort.key), sort.dir);
   const th = (label: string, col: ProductSort, num?: boolean) => (
     <SortTh label={label} col={col} path="/products" params={params} sort={sort} num={num} />
@@ -106,7 +109,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
                   <td className="num">{fmtMoney(v.unitCost)}</td>
                   <td className={`num${cogsMismatch(v) ? " cell-warn" : ""}`} title={cogsMismatch(v) ?? undefined}>{fmtMoney(v.cogs)}</td>
                   <td className="num">{fmtMoney(v.retailPrice)}</td>
-                  <td className="num">{fmtPct(margin(v))}</td>
+                  <td className="num" style={marginColor(margin(v))}>{fmtPct(margin(v))}</td>
                   <td className="num">{fmtNum(v.leadTimeDays)}</td>
                   <td className="warn small">{gaps.length ? `No ${gaps.join(", ")}` : ""}</td>
                 </tr>

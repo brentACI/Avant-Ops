@@ -8,7 +8,7 @@ import { csTickets } from "@/schema/db";
 import { getCurrentUser } from "@/lib/user";
 import { connections, deskDeps, getAsk, getShopify } from "@/lib/services";
 import { logChanges } from "@/lib/changelog";
-import { approveAll, getTicket, runAction, settleStale, skipAction, undoEdit, unskipAction, type RunMode } from "@/lib/cs/run";
+import { approveAll, closeTicket, getTicket, runAction, settleStale, skipAction, undoEdit, unskipAction, type RunMode } from "@/lib/cs/run";
 import { readCsSettings, readTickets, saveCsSettings, saveTicket } from "@/lib/cs/store";
 import { BadPlanError, replan } from "@/lib/cs/plan";
 import { catalog } from "@/lib/cs/shopify-ops";
@@ -116,10 +116,12 @@ export async function saveDeskAnswers(id: string, answers: string[], note: strin
 
 export async function setDeskStatus(id: string, status: "open" | "done"): Promise<DeskResult> {
   return wrap(async (email) => {
-    const { db } = deskDeps();
+    const deps = deskDeps();
+    const { db } = deps;
     const t = await getTicket(db, id);
     if (t.status === status) return { ticket: t };
-    const saved = await saveTicket(db, id, status === "done" ? { status, closedAt: new Date().toISOString() } : { status }, email);
+    // Done also archives the Gmail thread and marks it read.
+    const saved = status === "done" ? await closeTicket(deps, id, email) : await saveTicket(db, id, { status }, email);
     await logChanges(db, email, csTickets, id, { status: t.status }, { status }).catch(() => undefined);
     return { ticket: saved };
   });

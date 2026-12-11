@@ -34,6 +34,7 @@ export interface CsMail {
   mailbox: string;
   send(mail: OutgoingMail): Promise<{ id: string; threadId: string; url: string }>;
   draft(mail: OutgoingMail): Promise<{ id: string; url: string }>;
+  /** Archives the thread and marks it read. Safe to call twice. */
   archive(threadId: string): Promise<void>;
   label(threadId: string, labelName: string): Promise<void>;
   search(query: string, max: number): Promise<string[]>;
@@ -131,7 +132,7 @@ export class GmailDesk implements CsMail {
   }
 
   async archive(threadId: string) {
-    await this.call(`threads/${threadId}/modify`, { method: "POST", body: { removeLabelIds: ["INBOX"] } });
+    await this.call(`threads/${threadId}/modify`, { method: "POST", body: { removeLabelIds: ["INBOX", "UNREAD"] } });
   }
 
   async label(threadId: string, labelName: string) {
@@ -172,7 +173,7 @@ export class MemoryDesk implements CsMail {
     return { id: `d${this.drafts.length}`, url: `https://mail.google.com/mail/#drafts` };
   }
   async archive(threadId: string) {
-    this.archived.push(threadId);
+    if (!this.archived.includes(threadId)) this.archived.push(threadId);
   }
   async label(threadId: string, labelName: string) {
     (this.labels[threadId] ??= []).push(labelName);

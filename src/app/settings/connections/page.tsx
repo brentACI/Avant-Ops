@@ -41,7 +41,7 @@ async function Connections() {
     <>
       <p className="muted">
         Everything the app connects to, checked live each time this page opens. The connection check also runs every hour and
-        emails <strong>{alertTo}</strong> when something stops working or starts working again (change it under Alerts on the
+        emails <strong>{alertTo}</strong> once when something stops working, not again while it stays down (change it under Alerts on the
         General tab).
       </p>
       <ul className="conn-list">
@@ -57,7 +57,7 @@ async function Connections() {
         ))}
       </ul>
       <div className="conn-actions">
-        <span className="muted small">Run the hourly check now (it emails only if something changed):</span> <RunJobButton job="connection-check" emails={false} />
+        <span className="muted small">Run the hourly check now (it emails only about a new failure):</span> <RunJobButton job="connection-check" emails={false} />
       </div>
 
       <h2>API keys</h2>

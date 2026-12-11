@@ -52,7 +52,9 @@ export function InventoryTable({
   defaultMultiple,
   sort,
   params,
+  showVendor = true,
 }: {
+  showVendor?: boolean;
   region: "us" | "nl";
   rows: InventoryTableRow[];
   defaultMultiple: number;
@@ -71,7 +73,7 @@ export function InventoryTable({
         <table className="grid inventory">
           <thead>
             <tr>
-              {th("SKU", "sku")}{th("Name", "name")}{th("Vendor", "vendor")}
+              {th("SKU", "sku")}{th("Name", "name")}{showVendor && th("Vendor", "vendor")}
               {th("Days until I need to order", "daysUntilOrder", true, "Days of inventory (with open POs) − lead time. Negative = already late to order.")}
               {th("Lead", "lead", true, "Lead time in days")}{th("ABC", "tier")}
               {th("Order", "suggested", true, "Suggested order quantity")}
@@ -90,7 +92,7 @@ export function InventoryTable({
               <tr key={r.sku} className={r.suggested > 0 ? "row-order" : undefined}>
                 <td>{r.sku}</td>
                 <td className="wrap">{r.name}</td>
-                <td className="wrap small">{r.vendor}</td>
+                {showVendor && <td className="wrap small">{r.vendor}</td>}
                 <td className="num days-left" style={heatColor(r.daysUntilOrderValue)}>{r.daysUntilOrder}</td>
                 <td className="num">{r.lead}</td>
                 <td><span className={`tier tier-${r.tier}`}>{r.tier}</span></td>

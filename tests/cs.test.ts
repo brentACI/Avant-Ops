@@ -5,8 +5,8 @@ import { FakeSheet } from "./fake-sheet";
 import { demoShopify } from "@/lib/demo-shopify";
 import { demoAsk, demoInbox, demoTickets } from "@/lib/cs/demo";
 import { MemoryDesk, rawReply, messageText } from "@/lib/cs/gmail";
-import { addTickets, csSettingsFrom, readTickets, rowFromTicket, saveTicket, ticketFromRow } from "@/lib/cs/store";
-import { approveAll, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
+import { addTickets, csSettingsFrom, parseTicketImport, readTickets, rowFromTicket, saveTicket, ticketFromRow } from "@/lib/cs/store";
+import { approveAll, closeTicket, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
 import { BadPlanError, replan, sanitizeActions } from "@/lib/cs/plan";
 import { evaluateGuardrails, allPass, type OrderFacts } from "@/lib/cs/guardrails";
 import { buildTicket, customerAddress, orderNumbers, triage, TRIAGED_LABEL } from "@/lib/cs/triage";
@@ -33,6 +33,19 @@ async function desk() {
 const get = async (db: SheetsDb, id: string) => (await readTickets(db)).find((t) => t.id === id)!;
 
 describe("ticket storage", () => {
+  it("imports the old desk artifact's tickets once", async () => {
+    const { db } = await desk();
+    const file = JSON.stringify([
+      { id: "1a1e2f976e6cfb45", data: { status: "done", category: "Not customer service", title: "Idea", customer: { email: "z@example.com" } } },
+      { id: "1a2558f6c3603470", data: { status: "done", category: "Product question", title: "Fuse stock" } },
+    ]);
+    const tickets = parseTicketImport(file);
+    expect(tickets[0]).toMatchObject({ id: "1a1e2f976e6cfb45", threadId: "1a1e2f976e6cfb45", status: "done", category: "not CS", title: "Idea" });
+    expect(await addTickets(db, tickets)).toBe(2);
+    expect(await addTickets(db, parseTicketImport(file))).toBe(0);
+    expect((await get(db, "1a2558f6c3603470")).title).toBe("Fuse stock");
+  });
+
   it("round-trips a ticket through a sheet row", () => {
     const t = demoTickets()[0];
     const row = rowFromTicket(t);
@@ -58,10 +71,18 @@ describe("ticket storage", () => {
 });
 
 describe("running actions", () => {
+  it("closing a ticket by hand archives its thread and marks it read", async () => {
+    const { db, mail, deps } = await desk();
+    const before = await get(db, "demo-maya");
+    const t = await closeTicket(deps, "demo-maya", ME);
+    expect(t.status).toBe("done");
+    expect(mail.archived).toEqual([before.threadId]);
+  });
+
   it("sends the reply, archives the thread and logs it", async () => {
     const { db, mail, deps } = await desk();
     const t = await runAction(deps, "demo-maya", 0, "send", ME);
-    expect(t.actions![0]).toMatchObject({ state: "done", by: ME, result: { text: "Sent and archived." } });
+    expect(t.actions![0]).toMatchObject({ state: "done", by: ME, result: { text: "Sent, archived and marked read." } });
     expect(mail.sent[0]).toMatchObject({ to: ["maya@example.com"], cc: ["support@avantclimbing.com"], subject: "Re: Snack pack drawstring" });
     expect(mail.archived).toEqual(["demo-thread"]);
     const log = await db.readTable(changeLog);

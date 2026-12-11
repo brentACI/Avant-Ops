@@ -21,6 +21,17 @@ const alertTo = async (db: SheetsDb) =>
     .map((e) => e.trim())
     .filter((e) => e.includes("@"));
 
+/** True if the last logged run of this job failed (so its failure was already emailed). */
+export async function previouslyFailed(db: SheetsDb, job: string): Promise<boolean> {
+  try {
+    const runs = (await db.readTableIfExists(jobRuns)).filter((r) => r.values.job === job);
+    const last = runs.sort((a, b) => String(b.values.startedAt).localeCompare(String(a.values.startedAt)))[0];
+    return last?.values.status === "Failed";
+  } catch {
+    return false;
+  }
+}
+
 async function connectionCheck(deps: JobDeps): Promise<string> {
   if (!deps.checks) throw new Error("Connection check isn't set up in this runner.");
   const results = await runChecks(deps.checks());
@@ -60,7 +71,7 @@ export const JOBS = {
   "connection-check": {
     title: "Connection check",
     schedule: "Every hour",
-    text: "Tests every connection (Sheets, Shopify, Claude, Gmail, jobs) and emails the alert address when one breaks or recovers.",
+    text: "Tests every connection (Sheets, Shopify, Claude, Gmail, jobs) and emails the alert address once when one stops working.",
   },
   morning: {
     title: "Morning run (sync, then daily report)",
@@ -128,7 +139,8 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
     ok = false;
     summary = e instanceof Error ? e.message : String(e);
   }
-  if (!ok && name !== "connection-check") {
+  // Email once per failure: only when this job's previous run went fine (or it never ran).
+  if (!ok && name !== "connection-check" && !(await previouslyFailed(deps.db, name))) {
     try {
       await alertJobFailed(name, summary, deps.alertMailer ?? deps.mailer, await alertTo(deps.db), process.env.APP_URL);
     } catch (e) {
