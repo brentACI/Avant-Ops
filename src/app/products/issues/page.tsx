@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { ProductsNav } from "@/components/ProductsNav";
 import type { Metadata } from "next";
 import { ISSUE_PRIORITIES, productIssues, products } from "@/schema/db";
 import type { SheetRecord } from "@/schema/types";
@@ -16,10 +17,10 @@ export default function IssuesPage({ searchParams }: PageProps<"/products/issues
       <div className="page-head">
         <h1>Product issues</h1>
         <span className="head-actions">
-          <Link href="/products" className="button secondary">Products</Link>
           <Link href="/products/issues/new" className="button">New issue</Link>
         </span>
       </div>
+      <ProductsNav active="/products/issues" />
       <Suspense fallback={<p className="muted">Loading issues…</p>}>
         <Board searchParams={searchParams} />
       </Suspense>
