@@ -1,4 +1,3 @@
-import { ReopenWeekButton } from "@/components/ReopenWeekButton";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -71,7 +70,6 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
   const rows = data.rows.map((r) => r.values).sort((a, b) => String(b.weekStart).localeCompare(String(a.weekStart)));
   const mdNow = mdWeeklyCost(settings);
   const canEdit = user.can("marketing.edit");
-  const isAdmin = user.can("settings.edit");
   const pending = canEdit ? pendingWeeks(rows, today) : [];
   const months = monthlyBonus(rows, mdNow);
 
@@ -133,7 +131,7 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
                 {rows
                   .filter((r) => weekMonth(String(r.weekStart)) === m.month)
                   .map((r) => (
-                    <HistoryRow key={String(r.weekStart)} r={r} mdNow={mdNow} isAdmin={isAdmin} canEdit={canEdit} />
+                    <HistoryRow key={String(r.weekStart)} r={r} mdNow={mdNow} canEdit={canEdit} />
                   ))}
               </tbody>
             ))}
@@ -186,7 +184,7 @@ function RollingSummary({ r, month }: { r: Rolling | null; month?: MonthTotal })
   );
 }
 
-function HistoryRow({ r, mdNow, isAdmin, canEdit }: { r: Values; mdNow: number; isAdmin: boolean; canEdit: boolean }) {
+function HistoryRow({ r, mdNow, canEdit }: { r: Values; mdNow: number; canEdit: boolean }) {
   const d = derive(r, mdNow);
   const start = String(r.weekStart);
   const roas = num(r.roas);
@@ -214,7 +212,7 @@ function HistoryRow({ r, mdNow, isAdmin, canEdit }: { r: Values; mdNow: number; 
         {r.submittedAt ? (
           <span className="mk-status">
             <span className="pill pill-closed" title={`by ${r.submittedBy ?? ""}`}>Submitted</span>
-            {isAdmin && (
+            {canEdit && (
               <WeekEditDialog
                 weekStart={start}
                 title={`week ${isoWeek(start).week}: ${weekLabel(start)}`}
@@ -222,7 +220,6 @@ function HistoryRow({ r, mdNow, isAdmin, canEdit }: { r: Values; mdNow: number; 
                 values={Object.fromEntries([...ENTERED_FIELDS.map((f) => f.key), "notes"].map((k) => [k, r[k] == null ? "" : String(r[k])]))}
               />
             )}
-            {canEdit && <ReopenWeekButton weekStart={start} title={`week ${isoWeek(start).week}`} />}
           </span>
         ) : (
           <span className="pill">Draft</span>
