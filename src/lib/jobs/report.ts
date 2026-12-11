@@ -102,3 +102,21 @@ export async function latestDailyReport(db: SheetsDb): Promise<DailyReport | nul
     return null;
   }
 }
+
+/** Builds last month's monthly report as a Draft, once (it's emailed when someone marks it final). */
+export async function monthlyReportJob(db: SheetsDb, shopify: ShopifyClient, now = new Date()): Promise<string> {
+  const { buildMonthlyReport, lastMonth, monthLabel } = await import("../monthly-report");
+  const tz = reportTimeZone();
+  const month = lastMonth(now, tz);
+  const s = (await readSettings(db)).values;
+  const wholesaleIds = await fetchCustomerIdsWithTag(shopify, s["shopify.wholesaleTag"]);
+  const data = await buildMonthlyReport({ db, shopify, month, wholesaleIds, categories: s["report.categories"], tz, now });
+  return `Monthly report for ${monthLabel(month)} drafted: retail $${data.retail.sales}, ${data.products.length} products. Add the key takeaways and mark it final on Finance → Monthly report.`;
+}
+
+/** True once last month's report exists (draft or final), so the morning run stops building it. */
+export async function monthlyReportDone(db: SheetsDb, now = new Date()): Promise<boolean> {
+  const { lastMonth, readMonthlyReports } = await import("../monthly-report");
+  const month = lastMonth(now, reportTimeZone());
+  return (await readMonthlyReports(db)).some((r) => r.month === month);
+}

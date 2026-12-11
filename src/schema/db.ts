@@ -209,6 +209,8 @@ export const SETTING_DEFS = [
   { key: "alerts.to", group: "alerts", label: "Send error alerts to (comma-separated emails)", default: "admin@avantclimbing.com" },
   { key: "report.dailyTo", group: "reports", label: "Daily sales report: send to (comma-separated emails)", default: "" },
   { key: "report.weeklyTo", group: "reports", label: "Weekly retail report: send to (comma-separated emails)", default: "" },
+  { key: "report.monthlyTo", group: "reports", label: "Monthly report: email to when marked final (comma-separated emails)", default: "" },
+  { key: "report.categories", group: "reports", label: "Monthly report categories: Name = words in the product title or SKU prefixes; separate categories with ;", default: "TRS = trs, top rope; LRS = lrs, lead rope; Multipitch = multipitch, multi-pitch" },
   { key: "report.lowCoverDays", group: "reports", label: "Daily report: list SKUs with fewer than this many days of stock", default: "90" },
   { key: "shopify.usLocation", group: "shopify", label: "US warehouse location name in Shopify", default: "OTW Warehouse" },
   { key: "shopify.nlLocation", group: "shopify", label: "EU warehouse location name in Shopify", default: "NL Warehouse" },
@@ -492,6 +494,27 @@ export const shopifyInventory: TableSchema = {
  * The home screen shows the latest daily one; the email is built from the same data.
  * `data` is the report as JSON (see src/lib/reports.ts).
  */
+export const MONTHLY_REPORT_STATUSES = ["Draft", "Final"] as const;
+
+/** One row per month: the monthly report's frozen numbers (JSON), Brent's key takeaways, and whether it's final. */
+export const monthlyReports: TableSchema = {
+  name: "Monthly Reports",
+  spreadsheet: "db",
+  tab: "Monthly Reports",
+  headerRow: 1,
+  identity: ["month"],
+  columns: [
+    { key: "month", header: "Month", type: "string", required: true },
+    { key: "status", header: "Status", type: "enum", options: MONTHLY_REPORT_STATUSES, required: true },
+    { key: "data", header: "Data (JSON)", type: "string" },
+    { key: "takeaways", header: "Key Takeaways", type: "string" },
+    { key: "builtAt", header: "Built At", type: "string" },
+    { key: "finalizedAt", header: "Finalized At", type: "string" },
+    { key: "finalizedBy", header: "Finalized By", type: "string" },
+    { key: "emailedTo", header: "Emailed To", type: "string" },
+  ],
+};
+
 export const reports: TableSchema = {
   name: "Reports",
   spreadsheet: "db",
@@ -729,6 +752,7 @@ export const DB_TABLES = [
   inventoryInputs,
   shopifyInventory,
   reports,
+  monthlyReports,
   notes,
   productIssues,
   issueComments,

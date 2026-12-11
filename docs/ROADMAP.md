@@ -288,6 +288,13 @@ app (and Drive once there's a Shared Drive) and emailed:
   writes them on the slides today.
 - Frozen once final, so past months stay as they were.
 
+**Shipped (#110):** Finance → Monthly report. The morning run drafts last month's report on the 1st
+(job `monthly-report`, new "Monthly Reports" tab); **Draft with Claude** writes the takeaways, Brent
+edits them, **Mark final** freezes the month and emails it to Settings → Automated reports → Monthly
+report. Gross profit uses Products COGS; categories come from the `report.categories` setting
+(title words or SKU prefixes). Print / Save as PDF from the page. Admins can reopen a final month.
+Later: save the PDF to the Shared drive, and stock that's slow to sell in the takeaways prompt.
+
 ### 22. A sturdier database (added 2026-12-11)
 
 Google Sheets is fine for today's tables (thousands of rows, a few people), and the app already

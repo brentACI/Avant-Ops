@@ -4,6 +4,7 @@ const TABS = [
   { href: "/finance", label: "Overview" },
   { href: "/finance/invoices", label: "Invoices & payments" },
   { href: "/finance/fulfillment", label: "Fulfillment costs" },
+  { href: "/finance/monthly-report", label: "Monthly report" },
 ] as const;
 
 /** The Finance area's pages as tabs. */
