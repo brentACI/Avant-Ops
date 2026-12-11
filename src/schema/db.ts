@@ -349,6 +349,7 @@ export const notes: TableSchema = {
     { key: "updatedBy", header: "Updated By", type: "string" },
     { key: "assignedRole", header: "Assigned Role", type: "enum", options: ROLES, addedLater: true },
     { key: "repeats", header: "Repeats", type: "enum", options: NOTE_REPEATS, addedLater: true },
+    { key: "archivedAt", header: "Archived", type: "string", addedLater: true },
   ],
 };
 export const NOTE_EDITABLE_FIELDS = ["title", "category", "assignedRole", "repeats", "body"] as const;

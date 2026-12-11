@@ -1,3 +1,4 @@
+import { SettingsTabs } from "@/components/SettingsTabs";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -15,7 +16,9 @@ type View = keyof typeof VIEWS;
 export default function FeedbackPage(props: PageProps<"/feedback">) {
   return (
     <section>
-      <h1>Feedback</h1>
+      <h1>Settings</h1>
+      <SettingsTabs current="feedback" />
+      <h2>Feedback</h2>
       <p className="muted">
         Feature ideas and bug reports from the + button in the corner of every page. They&apos;re kept in the Feedback tab of the
         database, so Claude can read them when you plan the next build.

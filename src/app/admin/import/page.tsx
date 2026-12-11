@@ -1,3 +1,4 @@
+import { SettingsTabs } from "@/components/SettingsTabs";
 import { io } from "next/cache";
 import { Suspense } from "react";
 import { getDb } from "@/lib/sheets";
@@ -14,7 +15,9 @@ import { TicketImportForm } from "@/components/TicketImportForm";
 export default function ImportPage() {
   return (
     <section>
-      <h1>Import from the old sheets</h1>
+      <h1>Settings</h1>
+      <SettingsTabs current="import" />
+      <h2>Import from the old sheets</h2>
       <p className="muted">
         Reads Product MASTER and the PO Tracker (read only, nothing in them changes) and shows what would go into the
         Avant Ops DB. Nothing is written until you press Import, and it only runs into an empty DB.
