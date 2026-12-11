@@ -25,6 +25,7 @@ export const AREAS = [
   { id: "notes", title: "Team Notes", levels: ["None", "View", "Edit"], help: "Brand standards, how-tos" },
   { id: "jobs", title: "Scheduled jobs", levels: ["None", "View", "Edit"], help: "Job history; Edit runs jobs now" },
   { id: "outreach", title: "Wholesale (shops)", levels: ["None", "View", "Edit"], help: "Wholesale tab: shops, follow-ups and their Shopify order totals; Edit changes shops and sends sample boxes ($0 orders)" },
+  { id: "finance", title: "Finance", levels: ["None", "View", "Edit"], help: "Finance tab: monthly finance checklist, POs to pay, invoices and the VAT export; Edit will approve payments" },
   { id: "marketing", title: "Marketing", levels: ["None", "View", "Edit"], help: "Marketing tab: dashboard with the weekly metrics, active SKU list, quick links (its own retail sales numbers); Edit enters and submits weeks" },
 ] as const satisfies readonly { id: string; title: string; levels: readonly AccessLevel[]; help: string }[];
 export type Area = (typeof AREAS)[number]["id"];
@@ -34,12 +35,14 @@ export type Permission = "home" | "users" | "import" | "settings.edit" | `${Area
 
 export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>> = {
   // Purchasing and Product developer merged 2026-12-11; this is the old Purchasing row, which covered both.
-  "Purchasing & product": { cs: "Edit", sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View", marketing: "None", outreach: "View" },
-  "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "None", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None", marketing: "None", outreach: "None" },
+  "Purchasing & product": { cs: "Edit", sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View", marketing: "None", outreach: "View", finance: "None" },
+  "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "None", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None", marketing: "None", outreach: "None", finance: "None" },
   // Marketing sees sales numbers only in its own weekly report (Brent, 2026-12-11).
-  Marketing: { cs: "None", sales: "None", po: "None", inventory: "None", products: "None", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "Edit", outreach: "None" },
+  Marketing: { cs: "None", sales: "None", po: "None", inventory: "None", products: "None", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "Edit", outreach: "None", finance: "None" },
   // Wholesale shop outreach: the Wholesale tab (shops, follow-ups, sample boxes). No sales report or costs.
-  Sales: { cs: "None", sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "None", outreach: "Edit" },
+  Sales: { cs: "None", sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "None", outreach: "Edit", finance: "None" },
+  // Finance: books, payments and VAT. Sees POs and product costs (what gets paid), not the desk or marketing.
+  Finance: { cs: "None", sales: "View", po: "View", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "View", notes: "View", jobs: "None", marketing: "None", outreach: "None", finance: "Edit" },
 };
 
 export type AccessMatrix = Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>>;

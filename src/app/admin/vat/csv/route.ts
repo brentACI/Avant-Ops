@@ -7,7 +7,7 @@ import { vatFileName } from "@/lib/vat";
 
 /** One month's VAT export as a CSV download (admins). */
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser("settings.edit");
+  const user = (await getCurrentUser("settings.edit")) ?? (await getCurrentUser("finance.view"));
   if (!user) return new Response("No access. Ask an Avant HQ admin.", { status: 403 });
   const month = req.nextUrl.searchParams.get("month") ?? "";
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return new Response("Pick a month like 2026-11.", { status: 400 });

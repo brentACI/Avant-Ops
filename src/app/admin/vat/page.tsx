@@ -26,8 +26,8 @@ export default function VatPage() {
 }
 
 async function Months() {
-  const user = await getCurrentUser("settings.edit");
-  if (!user) return <p className="error">Only admins can download the VAT export.</p>;
+  const user = (await getCurrentUser("settings.edit")) ?? (await getCurrentUser("finance.view"));
+  if (!user) return <p className="error">Only Finance and admins can download the VAT export.</p>;
   await io(); // this month
   const last = previousMonth(new Date(), VAT_TZ);
   const months: string[] = [];

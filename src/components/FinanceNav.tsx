@@ -1,0 +1,19 @@
+import Link from "next/link";
+
+const TABS = [
+  { href: "/finance", label: "Overview" },
+  { href: "/finance/invoices", label: "Invoices & payments" },
+] as const;
+
+/** The Finance area's pages as tabs. */
+export function FinanceNav({ active }: { active: (typeof TABS)[number]["href"] }) {
+  return (
+    <nav className="subnav" aria-label="Finance area">
+      {TABS.map((t) => (
+        <Link key={t.href} href={t.href} className={t.href === active ? "active" : ""} aria-current={t.href === active ? "page" : undefined}>
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

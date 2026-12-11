@@ -24,6 +24,7 @@ const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge; orP
   { href: "/products", label: "Products", perm: "products.view", orPerm: "vendors.view", orHref: "/vendors" },
   { href: "/wholesale", label: "Wholesale", perm: "outreach.view", badge: "followUps" },
   { href: "/marketing", label: "Marketing", perm: "marketing.view", badge: "marketingDue" },
+  { href: "/finance", label: "Finance", perm: "finance.view" },
   { href: "/notes", label: "Team Notes", perm: "notes.view" },
   { href: "/settings", label: "Settings", perm: "settings.edit" },
   { href: "/admin/users", label: "Users", perm: "users" },
