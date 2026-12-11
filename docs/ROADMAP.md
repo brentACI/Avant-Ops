@@ -40,8 +40,8 @@ So employees can use the app with only what their job needs.
   the most access any of them gives.
 - **Access matrix** (Users & access page, admins only): areas down the side, roles across the top,
   None / View / Edit in each cell. Areas: Sales report, POs, Inventory, Products, Push COGS to Shopify,
-  Labels & OTW file, Vendors, App Notes, Settings, Scheduled jobs. Admins always have full access;
-  Users & access and Import are admin-only. Saved in the "Role Access" tab, every change in the Change Log.
+  Labels & OTW file, Vendors, App Notes, Scheduled jobs. Admins always have full access;
+  Settings, Users & access and Import are admin-only. Saved in the "Role Access" tab, every change in the Change Log.
 - **Enforced on the server:** each page checks View and every save checks Edit; the menu and Home
   only show what the person can open; forms are read-only without Edit.
 - **No lockout:** until the first Admin is added ("setup mode") everyone is an admin, as before.

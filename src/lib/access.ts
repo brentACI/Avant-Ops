@@ -4,7 +4,7 @@
  * Access is a matrix: for each role and each area, None, View or Edit. Admins change it on the
  * Users page (stored in the "Role Access" tab); anything not set there uses ROLE_DEFAULTS below.
  * Pages check "<area>.view", server actions "<area>.edit", so hiding a menu item is never the only
- * protection. The Admin role always has full access, and only admins can manage users and access.
+ * protection. The Admin role always has full access; Settings, Users & access and Import are admin-only.
  */
 import { ROLES, type Role } from "@/schema/db";
 
@@ -21,18 +21,17 @@ export const AREAS = [
   { id: "labels", title: "Labels & OTW file", levels: ["None", "Edit"], help: "Case labels, unit barcodes, PDFs and the ShipHero upload" },
   { id: "vendors", title: "Vendors", levels: ["None", "View", "Edit"], help: "Vendor list and pages" },
   { id: "notes", title: "App Notes", levels: ["None", "View", "Edit"], help: "Brand standards, how-tos" },
-  { id: "settings", title: "Settings", levels: ["None", "Edit"], help: "Company, ship-to, PO text, inventory math, report emails, Shopify" },
   { id: "jobs", title: "Scheduled jobs", levels: ["None", "View", "Edit"], help: "Job history; Edit runs jobs now" },
 ] as const satisfies readonly { id: string; title: string; levels: readonly AccessLevel[]; help: string }[];
 export type Area = (typeof AREAS)[number]["id"];
 
-/** Admin-only, never assignable: Users & access, and the one-time Import. */
-export type Permission = "home" | "users" | "import" | `${Area}.view` | `${Area}.edit`;
+/** Admin-only, never assignable: Settings, Users & access, and the one-time Import. */
+export type Permission = "home" | "users" | "import" | "settings.edit" | `${Area}.view` | `${Area}.edit`;
 
 export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>> = {
-  Purchasing: { sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", settings: "None", jobs: "View" },
-  "Product developer": { sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", settings: "None", jobs: "None" },
-  "Customer service": { sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "Edit", settings: "None", jobs: "None" },
+  Purchasing: { sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View" },
+  "Product developer": { sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "None" },
+  "Customer service": { sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None" },
 };
 
 export type AccessMatrix = Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>>;
@@ -66,6 +65,7 @@ export function permissionsFor(roles: readonly Role[], matrix: AccessMatrix = RO
   if (roles.includes("Admin")) {
     perms.add("users");
     perms.add("import");
+    perms.add("settings.edit");
     for (const a of AREAS) {
       perms.add(`${a.id}.view`);
       perms.add(`${a.id}.edit`);

@@ -89,7 +89,7 @@ export function AccessMatrixForm({
               </tr>
             ))}
             <tr>
-              <td><strong>Users &amp; access, Import</strong><div className="muted small">Adding people, this grid, the one-time import</div></td>
+              <td><strong>Settings, Users &amp; access, Import</strong><div className="muted small">Admins only: company and app settings, adding people, this grid, the one-time import</div></td>
               <td className="muted">Edit</td>
               {roles.map((r) => <td key={r} className="muted">None</td>)}
             </tr>
