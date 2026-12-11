@@ -6,7 +6,7 @@ import { RunJobButton } from "@/components/RunJobButton";
 import { getCurrentUser } from "@/lib/user";
 import { getSheetsOnlyDb } from "@/lib/sheets";
 import { readSettings } from "@/lib/records";
-import { parseDbTables } from "@/lib/pg-transport";
+import { readRouting } from "@/lib/pg-routing";
 import { MoveAllButton, SwitchTableButton } from "@/components/SwitchTableButton";
 import { DB_TABLES } from "@/schema/db";
 import { MIGRATIONS } from "@/db/migrations";
@@ -45,11 +45,12 @@ async function Status() {
   const checks: Record<string, CompareResult | { error: string }> = {};
   let error = "";
   const sheets = getSheetsOnlyDb();
-  const onDb = parseDbTables((await readSettings(sheets).catch(() => ({ values: {} as Record<string, string> }))).values["db.tables"]);
+  let onDb = new Set<string>();
   try {
     const pool = await getPool();
     version = String((await pool.query<{ v: string }>("select current_setting('server_version') as v")).rows[0].v);
     applied = await appliedMigrations(pool);
+    onDb = await readRouting(pool, async () => (await readSettings(sheets)).values["db.tables"] ?? "");
     await Promise.all(
       DB_TABLES.map(async (t) => {
         checks[t.name] = await compareTable(pool, sheets, t).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
@@ -74,18 +75,18 @@ async function Status() {
         </div>
         <div className="kpi">
           <span className="kpi-label">Living in the database</span>
-          <strong className="kpi-value">{onDb.size}/{DB_TABLES.length - 1}</strong>
-          <span className="kpi-note">Settings always stays in the Sheet</span>
+          <strong className="kpi-value">{onDb.size}/{DB_TABLES.length}</strong>
+          <span className="kpi-note">The Sheet keeps a copy of every table</span>
         </div>
       </div>
       <div className="card">
         <p><strong>Copy now:</strong> runs any new migrations, copies every Sheet table into the database, and refreshes the Sheet copy of moved tables.</p>
         <RunJobButton job="db-mirror" emails={false} />
       </div>
-      {!error && DB_TABLES.length - 1 - onDb.size > 0 && (
+      {!error && DB_TABLES.length - onDb.size > 0 && (
         <div className="card">
-          <p><strong>Copy and move all:</strong> copies every table still in the Sheet fresh, checks the values match, and moves it. Users goes last. Anything that doesn&apos;t match stays put and is listed.</p>
-          <MoveAllButton count={DB_TABLES.length - 1 - onDb.size} />
+          <p><strong>Copy and move all:</strong> copies every table still in the Sheet fresh, checks the values match, and moves it. Users and Settings go last. Anything that doesn&apos;t match stays put and is listed.</p>
+          <MoveAllButton count={DB_TABLES.length - onDb.size} />
         </div>
       )}
       <div className="table-wrap">
@@ -114,7 +115,7 @@ async function Status() {
                     )}
                   </td>
                   <td>
-                    {t.name === "Settings" || error ? null : moved ? (
+                    {error ? null : moved ? (
                       <SwitchTableButton table={t.name} tab={t.tab} to="sheet" />
                     ) : (
                       <SwitchTableButton table={t.name} tab={t.tab} to="database" disabled={!ok} why={ok ? undefined : "Values must match first"} />
