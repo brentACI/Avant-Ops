@@ -123,7 +123,7 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
       </div>
       {!rows.length ? (
         <p className="card muted">
-          No shops yet. {user.can("import") ? <>Import the old outreach sheet from <Link className="po-link" href="/admin/import">Import</Link>, or add one with New shop.</> : "Add one with New shop."}
+          No shops yet. {user.can("import") ? <>Import a shop list from <Link className="po-link" href="/admin/import">Import</Link>, or add one with New shop.</> : "Add one with New shop."}
         </p>
       ) : (
         <div className="table-wrap">

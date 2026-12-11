@@ -174,7 +174,7 @@ export function parseShopImport(raw: unknown, slug: (s: string) => string): Valu
     taken.add(id);
     const status = canonicalShopStatus(o.status);
     const sampleYes = /^y/i.test(String(o.sampleYes ?? "")) || status === "Sample Box Sent";
-    const notes = [s(o.notes), sampleYes && !d(o.sampleSent) && !d(o.lastTouch) ? "Sample box sent (date not recorded in the old sheet)." : null].filter(Boolean).join("\n");
+    const notes = [s(o.notes), sampleYes && !d(o.sampleSent) && !d(o.lastTouch) ? "Sample box sent (date not recorded)." : null].filter(Boolean).join("\n");
     out.push({
       id,
       name,

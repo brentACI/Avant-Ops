@@ -71,7 +71,7 @@ async function Board({ searchParams }: { searchParams: PageProps<"/products/issu
         {sku && !skus.includes(sku) && <Link href={`/products/issues${q({})}`} className="active">{sku}</Link>}
       </nav>
       {!issues.length && (
-        <p className="card muted">No issues yet. Admins can bring in the old Trello board from <Link className="po-link" href="/admin/import">Import</Link>.</p>
+        <p className="card muted">No issues yet. Admins can bring in a Trello board export from <Link className="po-link" href="/admin/import">Import</Link>.</p>
       )}
       {view === "open" ? (
         <IssueBoard

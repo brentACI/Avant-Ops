@@ -19,7 +19,7 @@ export default function ShopifyCostsPage() {
       <ProductsNav active="/products/shopify-costs" />
       <p className="muted">
         Compares each product&apos;s COGS in this app with the unit cost in Shopify, live. Tick the ones to fix and push the
-        app&apos;s COGS to Shopify. Replaces the old &quot;Shopify Sync&quot; menu in Product MASTER.
+        app&apos;s COGS to Shopify.
       </p>
       <Suspense fallback={<p className="muted">Reading Shopify costs… (takes a few seconds)</p>}>
         <Costs />
