@@ -214,8 +214,8 @@ gcloud projects add-iam-policy-binding avant-ops \
 ```
 
 **Alerts.** The `connection-check` job tests everything and emails the Alerts address (Settings → General →
-Alerts, default admin@avantclimbing.com) when a connection breaks or recovers. Any scheduled job that fails
-also emails it. Alerts are sent through the reports mailbox (§7), so if Gmail itself breaks the email can't
+Alerts, default admin@avantclimbing.com) once when a connection starts failing (not again while it stays down). A scheduled job that fails
+emails it once too, on its first failed run after a good one. Alerts are sent through the reports mailbox (§7), so if Gmail itself breaks the email can't
 go out; the failure still shows on this page and in the Job Runs tab. Schedule the check hourly:
 
 ```bash

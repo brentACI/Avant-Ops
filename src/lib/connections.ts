@@ -1,7 +1,7 @@
 /**
  * Live checks of everything the app connects to, for Settings → Connections (green dots) and the
  * hourly "connection-check" job, which emails the alert address (default admin@avantclimbing.com)
- * when something breaks or recovers.
+ * once when something starts failing.
  */
 import { jobRuns, settings } from "@/schema/db";
 import type { SheetsDb } from "./sheets";
@@ -178,19 +178,18 @@ export function summarize(rs: CheckResult[]): string {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-/** Emails the alert address when the set of failing connections changed since the last check. */
+/** Emails the alert address once when a connection starts failing (not again while it stays down, and not when it recovers). */
 export async function alertOnChange(rs: CheckResult[], previous: string[], mailer: Mailer | null, to: string[], appUrl?: string): Promise<"sent" | "none" | "no-mailer"> {
   const now = failing(rs);
   const broke = now.filter((id) => !previous.includes(id));
-  const fixed = previous.filter((id) => !now.includes(id));
-  if (!broke.length && !fixed.length) return "none";
+  if (!broke.length) return "none";
   if (!mailer || !to.length) return "no-mailer";
   const name = (id: string) => rs.find((r) => r.id === id)?.name ?? id;
-  const subject = broke.length ? `Avant HQ: ${broke.map(name).join(", ")} stopped working` : `Avant HQ: ${fixed.map(name).join(", ")} working again`;
+  const subject = `Avant HQ: ${broke.map(name).join(", ")} stopped working`;
   const rows = rs
     .map((r) => `<tr><td>${r.state === "ok" ? "🟢" : r.state === "fail" ? "🔴" : r.state === "warn" ? "🟡" : "⚪"}</td><td><b>${esc(r.name)}</b><br>${esc(r.detail)}${r.fix ? `<br><i>${esc(r.fix)}</i>` : ""}</td></tr>`)
     .join("");
-  const html = `<p>${broke.length ? "A connection the app needs stopped working." : "Everything that was failing works again."}</p><table cellpadding="6">${rows}</table>${appUrl ? `<p><a href="${esc(appUrl)}/settings/connections">Open Settings → Connections</a></p>` : ""}`;
+  const html = `<p>A connection the app needs stopped working. You won't get another email about it unless it recovers and fails again.</p><table cellpadding="6">${rows}</table>${appUrl ? `<p><a href="${esc(appUrl)}/settings/connections">Open Settings → Connections</a></p>` : ""}`;
   await mailer.send({ to, subject, html });
   return "sent";
 }
