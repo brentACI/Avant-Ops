@@ -496,3 +496,4 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .highlight-empty .multi-pick.is-empty { border: 1px solid #e6c84f; border-radius: 6px; padding: 4px; }
 .multi-pick .chip.more { border-style: dashed; color: var(--muted); }
 .grid td.wrap:first-child, .grid td.wrap a.po-link { white-space: normal; min-width: 220px; }
+.subnav .nav-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
