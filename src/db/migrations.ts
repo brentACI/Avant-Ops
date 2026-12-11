@@ -463,4 +463,16 @@ create table if not exists "monthly_reports" (
 create index if not exists "monthly_reports_identity" on "monthly_reports" ("month");
 `,
   },
+  {
+    // Which tables live in the database (see src/lib/pg-routing.ts; also created on first read).
+    id: "0008_db_routing",
+    sql: `
+create table if not exists "db_routing" (
+  "key" text primary key,
+  "value" text not null default '',
+  "updated_at" timestamptz not null default now(),
+  "updated_by" text
+);
+`,
+  },
 ];

@@ -10,7 +10,6 @@ import type { SheetsDb } from "./sheets";
 import { DB_TABLES } from "@/schema/db";
 import { MIGRATIONS } from "@/db/migrations";
 import { META, pgColumn, pgTable, q, toPg } from "./pg-schema";
-import { parseDbTables } from "./pg-transport";
 import { readSettings } from "./records";
 
 export interface Queryable {
@@ -177,7 +176,8 @@ export async function compareTable(pool: Pool, sheets: SheetsDb, t: TableSchema)
  */
 export async function mirrorAll(pool: Pool, sheets: SheetsDb): Promise<{ summary: string; results: CopyResult[] }> {
   const ran = await migrate(pool);
-  const onDb = parseDbTables((await readSettings(sheets)).values["db.tables"]);
+  const { readRouting } = await import("./pg-routing");
+  const onDb = await readRouting(pool, async () => (await readSettings(sheets)).values["db.tables"] ?? "");
   const results: CopyResult[] = [];
   const failed: string[] = [];
   const back: string[] = [];

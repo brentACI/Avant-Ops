@@ -13,7 +13,7 @@ import { GoogleAuth } from "google-auth-library";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 import { spreadsheetId } from "./config";
 import { getPool, pgAvailable } from "./pg";
-import { parseDbTables, PgTransport, RoutedTransport, TableSources, tabsOf } from "./pg-transport";
+import { PgTransport, RoutedTransport, TableSources, tabsOf } from "./pg-transport";
 import {
   ConflictError,
   RowMovedError,
@@ -567,9 +567,10 @@ export function getDb(): SheetsDb {
 
 /** The table sources (which tables live in Postgres), shared so a switch takes effect at once. */
 export const tableSources = new TableSources(async () => {
-  // Read straight from the Sheet's Settings tab (Settings never moves to Postgres).
-  const { readSettings } = await import("./records");
-  return tabsOf(parseDbTables((await readSettings(getSheetsOnlyDb())).values["db.tables"]));
+  // Kept in Postgres (pg-routing.ts). The old Sheet setting is read once, the first time.
+  const [{ readRouting }, { readSettings }] = await Promise.all([import("./pg-routing"), import("./records")]);
+  const names = await readRouting(await getPool(), async () => (await readSettings(getSheetsOnlyDb())).values["db.tables"] ?? "");
+  return tabsOf(names);
 });
 
 /**

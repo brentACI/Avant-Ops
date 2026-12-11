@@ -7,13 +7,15 @@
  * SheetsDb (headers by name, the row's identity re-checked before a write, expected values) works
  * the same on Postgres.
  *
- * Which tables are switched is the "db.tables" setting, kept in the Sheet's Settings tab, so routing
- * never depends on Postgres being reachable: if it's down, a switched table's saves fail loudly
- * instead of quietly going only to the Sheet.
+ * Which tables are switched is kept in Postgres itself (pg-routing.ts), so any table can move,
+ * Settings included. If Postgres is down, a switched table's reads and saves fail loudly instead of
+ * quietly going to the Sheet.
  *
- * RoutedTransport sends a switched table's reads to Postgres, and its writes to Postgres first, then
- * the same write to the Sheet, so the Sheet stays a readable, up-to-date copy. If the Sheet write
- * fails, the nightly run copies the table from Postgres back to the Sheet (pg-mirror.ts).
+ * RoutedTransport sends a switched table's reads to Postgres, and its writes to Postgres first; the
+ * same write then goes to the Sheet in the background (in order), so the Sheet stays a readable copy
+ * without slowing saves down. If a Sheet write fails, the nightly run copies the table from Postgres
+ * back to the Sheet (pg-mirror.ts). The Sheet is never read for a switched table, so hand edits there
+ * don't matter: they're overwritten.
  */
 import type { Pool, PoolClient } from "pg";
 import type { CellValue, TableSchema } from "@/schema/types";
@@ -157,7 +159,7 @@ export class PgTransport implements SheetsTransport {
   async addEditWarnings(): Promise<void> {}
 }
 
-/** Which tabs live in Postgres (from the "db.tables" setting), cached briefly. */
+/** Which tabs live in Postgres (pg-routing.ts), cached briefly. */
 export class TableSources {
   private last: Set<string> | null = null;
   private at = 0;
@@ -186,13 +188,13 @@ export class TableSources {
   }
 }
 
-/** The "db.tables" setting: names of tables that live in Postgres. Settings itself never moves. */
+/** A routing list ("Products, PO Lines"): names of tables that live in Postgres. */
 export function parseDbTables(v: string | undefined | null): Set<string> {
   return new Set(
     String(v ?? "")
       .split(",")
       .map((x) => x.trim())
-      .filter((x) => x && x !== "Settings" && DB_TABLES.some((t) => t.name === x)),
+      .filter((x) => x && DB_TABLES.some((t) => t.name === x)),
   );
 }
 
@@ -213,15 +215,23 @@ export class RoutedTransport implements SheetsTransport {
     return id === this.dbSpreadsheetId() && (await this.sources.get()).has(tab);
   }
 
+  /** Sheet copies of database writes, one after another in save order, off the save's critical path. */
+  private queue: Promise<void> = Promise.resolve();
+  /** Resolves once every queued Sheet copy has been tried (tests, and before copying tables). */
+  flushed(): Promise<void> {
+    return this.queue;
+  }
+  private mirror(tab: string, sheetWrite: () => Promise<void>) {
+    this.queue = this.queue.then(sheetWrite).catch((e) => {
+      this.lastSheetError = `${tab}: ${e instanceof Error ? e.message : String(e)}`;
+      console.error(JSON.stringify({ severity: "WARNING", message: `Saved to the database, but the Sheet copy failed (fixed tonight): ${this.lastSheetError}` }));
+    });
+  }
+
   private async both(id: string, tab: string, pgWrite: () => Promise<void>, sheetWrite: () => Promise<void>) {
     if (!(await this.onPg(id, tab))) return sheetWrite();
     await pgWrite();
-    try {
-      await sheetWrite();
-    } catch (e) {
-      this.lastSheetError = `${tab}: ${e instanceof Error ? e.message : String(e)}`;
-      console.error(JSON.stringify({ severity: "WARNING", message: `Saved to the database, but the Sheet copy failed (fixed tonight): ${this.lastSheetError}` }));
-    }
+    this.mirror(tab, sheetWrite);
   }
 
   async getValues(id: string, range: string) {
@@ -231,14 +241,13 @@ export class RoutedTransport implements SheetsTransport {
     const onPg = await Promise.all(data.map((d) => this.onPg(id, parseRange(d.range).tab)));
     const pgData = data.filter((_, i) => onPg[i]);
     if (pgData.length) await this.pg.batchUpdateValues(id, pgData);
-    try {
-      await this.sheets.batchUpdateValues(id, data);
-    } catch (e) {
-      if (pgData.length === data.length) {
-        this.lastSheetError = e instanceof Error ? e.message : String(e);
-        console.error(JSON.stringify({ severity: "WARNING", message: `Saved to the database, but the Sheet copy failed (fixed tonight): ${this.lastSheetError}` }));
-      } else throw e;
+    if (pgData.length === data.length) {
+      this.mirror(parseRange(data[0].range).tab, () => this.sheets.batchUpdateValues(id, data));
+      return;
     }
+    // Some of it lives only in the Sheet: that part must save now.
+    await this.queue;
+    await this.sheets.batchUpdateValues(id, data);
   }
   async appendValues(id: string, range: string, values: CellValue[][]) {
     const tab = parseRange(range).tab;

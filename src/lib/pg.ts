@@ -22,7 +22,7 @@ export function getPool(): Promise<Pool> {
     const [{ default: pg }, { Connector }] = await Promise.all([import("pg"), import("@google-cloud/cloud-sql-connector")]);
     const connector = new Connector();
     const opts = await connector.getOptions({ instanceConnectionName: PG_INSTANCE, ipType: "PUBLIC" as never, authType: "IAM" as never });
-    return new pg.Pool({ ...opts, user: PG_USER, database: PG_DB, max: 4, idleTimeoutMillis: 30_000 });
+    return new pg.Pool({ ...opts, user: PG_USER, database: PG_DB, max: 4, idleTimeoutMillis: 10 * 60_000 });
   })().catch((e) => {
     pool = null; // try again next time
     throw e;
