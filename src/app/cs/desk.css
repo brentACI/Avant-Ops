@@ -140,3 +140,5 @@
 .attach-chip .btn { padding: 0 6px; min-height: 0; line-height: 1.6; }
 .attach-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .attach-add select { max-width: 260px; }
+.pitch-note { margin: 0 0 10px; font-size: 13px; color: #6b6b70; }
+.pitch-note a { color: inherit; text-decoration: underline; }

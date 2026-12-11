@@ -127,6 +127,7 @@ export function csSettingsFrom(values: Record<string, string>): CsSettings {
     editCap: num(values["cs.editCap"], 75),
     cancelCap: num(values["cs.cancelCap"], null),
     signature: String(values["cs.signature"] ?? "").replace(/\\n/g, "\n"),
+    archivePitches: !/^(no|false|off|0)$/i.test(String(values["cs.archivePitches"] ?? "").trim()),
   };
 }
 
@@ -134,7 +135,7 @@ export async function readCsSettings(db: SheetsDb): Promise<CsSettings> {
   return csSettingsFrom((await readSettings(db)).values);
 }
 
-export async function saveCsSettings(db: SheetsDb, email: string, s: Omit<CsSettings, "signature">): Promise<void> {
+export async function saveCsSettings(db: SheetsDb, email: string, s: Omit<CsSettings, "signature" | "archivePitches">): Promise<void> {
   const str = (n: number | null) => (n === null ? "none" : String(n));
   const { values, records } = await readSettings(db);
   const next: Record<string, string> = {

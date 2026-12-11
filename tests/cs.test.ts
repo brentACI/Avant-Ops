@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
-import { DB_TABLES, changeLog, csTickets, users } from "@/schema/db";
+import { DB_TABLES, changeLog, csTickets, users, vendors } from "@/schema/db";
+import { createRecords } from "@/lib/records";
 import { FakeSheet } from "./fake-sheet";
 import { demoShopify } from "@/lib/demo-shopify";
 import { demoAsk, demoInbox, demoTickets } from "@/lib/cs/demo";
@@ -10,7 +11,7 @@ import { addTickets, csSettingsFrom, parseTicketImport, readTickets, rowFromTick
 import { approveAll, closeTicket, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
 import { BadPlanError, replan, sanitizeActions } from "@/lib/cs/plan";
 import { evaluateGuardrails, allPass, type OrderFacts } from "@/lib/cs/guardrails";
-import { buildTicket, customerAddress, orderNumbers, sameEmail, triage, TRIAGED_LABEL } from "@/lib/cs/triage";
+import { buildTicket, customerAddress, knownSenders, orderNumbers, pitchArchivable, sameEmail, triage, TRIAGED_LABEL } from "@/lib/cs/triage";
 import { FALLBACK_CATALOG } from "@/lib/cs/shopify-ops";
 import { extractJson } from "@/lib/cs/claude";
 import { isPlaceholder, type Ticket } from "@/lib/cs/types";
@@ -67,7 +68,7 @@ describe("ticket storage", () => {
 
   it("reads guardrail settings, with none meaning no limit", () => {
     const s = csSettingsFrom({ "cs.autoApprove": "Yes", "cs.editWindowHours": "3", "cs.cancelWindowHours": "none", "cs.editCap": "$75", "cs.cancelCap": "", "cs.signature": "a\\nb" });
-    expect(s).toEqual({ autoApprove: true, editWindowHours: 3, cancelWindowHours: null, editCap: 75, cancelCap: null, signature: "a\nb" });
+    expect(s).toEqual({ autoApprove: true, editWindowHours: 3, cancelWindowHours: null, editCap: 75, cancelCap: null, signature: "a\nb", archivePitches: true });
   });
 });
 
@@ -290,6 +291,39 @@ describe("triage", () => {
     expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:02:00 +0000" }, "pat@example.com", "t2")?.id).toBe("a");
     expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:10:00 +0000" }, "pat@example.com", "t2")).toBeUndefined();
     expect(sameEmail([t], { ...msg, date: "Fri, 11 Dec 2026 15:01:00 +0000" }, "pat@example.com", "t1")).toBeUndefined();
+  });
+
+  it("labels and archives a cold pitch, but never a known vendor or a thread Avant wrote in", async () => {
+    const { db, shop } = await desk();
+    await createRecords(db, "a@x.com", vendors, [{ name: "Harbor Buckle Ltd.", email: "kevin@example.com" }]);
+    const mail = demoInbox();
+    const base = { from: "Sam <sam@growthco.example>", to: "brent@avantclimbing.com", cc: "", replyTo: "", subject: "Avant on Amazon", labels: ["INBOX"], text: "Let's talk Amazon.", date: "Fri, 11 Dec 2026 15:00:00 +0000" };
+    mail.threads = {
+      "t-pitch": [{ ...base, id: "p1" }],
+      "t-vendor": [{ ...base, id: "p2", from: "Kevin <kevin@example.com>" }],
+      "t-ours": [{ ...base, id: "p3a", from: "Brent <brent@avantclimbing.com>" }, { ...base, id: "p3" }],
+    };
+    const pitch: typeof demoAsk = async () => ({ notCs: true, coldPitch: true, reason: "Amazon agency pitch" });
+    const summary = await triage({ db, shopify: () => shop, mail: () => mail, ask: pitch });
+    expect(summary, summary).toMatch(/1 cold pitch archived/);
+    expect(summary).toMatch(/2 not customer service/);
+    expect(mail.archived).toEqual(["t-pitch"]);
+    expect(mail.labels["t-pitch"]).toContain("Cold pitch");
+    expect((await get(db, "p1")).flags).toEqual(["cold pitch"]);
+  });
+
+  it("archives a pitch only when every guard passes", () => {
+    const known = knownSenders(["kevin@acme.example", "x@gmail.com"]);
+    const msgs = [{ id: "1", from: "a@b.example", to: "", cc: "", replyTo: "", subject: "", labels: ["INBOX"], text: "", date: "" }];
+    const p = { coldPitch: true, enabled: true, sender: "a@b.example", msgs, ordersFound: 0, known, hasTicket: false };
+    expect(pitchArchivable(p)).toBe(true);
+    expect(pitchArchivable({ ...p, enabled: false })).toBe(false);
+    expect(pitchArchivable({ ...p, ordersFound: 1 })).toBe(false);
+    expect(pitchArchivable({ ...p, sender: "sales@acme.example" })).toBe(false); // vendor's company domain
+    expect(pitchArchivable({ ...p, sender: "y@gmail.com", known })).toBe(true); // free mail domains don't count
+    expect(pitchArchivable({ ...p, coldPitch: "yes" })).toBe(false);
+    expect(csSettingsFrom({}).archivePitches).toBe(true);
+    expect(csSettingsFrom({ "cs.archivePitches": "No" }).archivePitches).toBe(false);
   });
 
   it("archives a thanks on a closed ticket and reopens one on a real follow-up", async () => {

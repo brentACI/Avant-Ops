@@ -201,6 +201,7 @@ export const SETTING_DEFS = [
   { key: "cs.cancelWindowHours", group: "cs", label: "Cancel window, hours since order (none = no limit)", default: "3" },
   { key: "cs.editCap", group: "cs", label: "Edit price-change cap in $ (none = no cap)", default: "75" },
   { key: "cs.cancelCap", group: "cs", label: "Cancel refund cap in $ (none = no cap)", default: "none" },
+  { key: "cs.archivePitches", group: "cs", label: "Cold sales pitches (Amazon agencies, SEO, lead gen…): label \"Cold pitch\" and archive them, never Spam (Yes / No). Senders with Shopify orders, known vendors, and threads Avant has written in are never touched.", default: "Yes" },
   { key: "cs.signature", group: "cs", label: "Reply signature, added to every desk reply when it's sent. {name} and {title} become the sender's name and title from Users.", default: "----\n{name}\n{title}\nAvant Climbing Innovations\nwww.avantclimbing.com" },
   { key: "products.launchChecklist", group: "products", label: "Launch checklist steps, one per line (a product that already has ticks keeps its own copy)", default: "Turn the product from Draft to Active\nTurn the product instruction page from draft to active\nCheck the relevant collections\nCheck the product catalogs" },
   { key: "marketing.summaryTo", group: "marketing", label: "Weekly marketing summary: send to (comma-separated emails), when Marketing submits a week", default: "" },
