@@ -178,6 +178,12 @@ export function CsDesk({ initial }: { initial: DeskData }) {
     setSyncing(true);
     setSyncMsg(null);
     const r = await syncDesk().catch((e: unknown) => ({ ok: false, message: e instanceof Error ? e.message : String(e) }));
+    if (!r.ok && /Server Action .* was not found/i.test(r.message)) {
+      // The app was updated since this page loaded: reload to pick up the new version.
+      setSyncMsg({ ok: true, message: "The app was just updated. Reloading…" });
+      window.location.reload();
+      return;
+    }
     setSyncMsg(r);
     setSyncing(false);
     await reload();
@@ -350,6 +356,14 @@ export function CsDesk({ initial }: { initial: DeskData }) {
                 </>
               )}
             </div>
+            {data.canEdit && (
+              <div className="sync-row">
+                <button type="button" className="sync-btn" onClick={sync} disabled={syncing} title="Look for new customer email now (it also runs every 15 minutes)">
+                  {syncing ? "Checking mail…" : "Check mail now"}
+                </button>
+                {syncMsg && <span className={`sync-msg ${syncMsg.ok ? "good" : "bad"}`}>{syncMsg.message}</span>}
+              </div>
+            )}
           </div>
         </div>
         <div className="conn">
@@ -368,12 +382,6 @@ export function CsDesk({ initial }: { initial: DeskData }) {
             ))}
             {data.conn.demo && <span className="pill">Demo data</span>}
           </span>
-          {data.canEdit && (
-            <button className="pill setbtn" onClick={sync} disabled={syncing} title="Look for new customer email now (it also runs every 15 minutes)">
-              {syncing ? "Checking mail…" : "Check mail now"}
-            </button>
-          )}
-          {syncMsg && <span className={`pill ${syncMsg.ok ? "good" : "bad"}`}>{syncMsg.message}</span>}
           <span className={`pill${data.settings.autoApprove ? " good" : ""}`}>Auto Order Change - {data.settings.autoApprove ? "On" : "Off"}</span>
           {data.canSettings && (
             <button className="pill setbtn" aria-expanded={settingsOpen} aria-controls="cs-settings" onClick={() => setSettingsOpen((o) => !o)}>

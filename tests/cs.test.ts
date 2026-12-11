@@ -251,6 +251,31 @@ describe("triage", () => {
     expect((await readTickets(db)).filter((x) => x.threadId === "demo-thread-alex").length).toBe(1);
   });
 
+  it("re-checks a thanks that was filed as not CS before replies updated tickets", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk });
+    await saveTicket(db, "demo-msg-alex", { status: "done", closedAt: "2026-12-10" }, "a@x.com");
+    const thread = mail.threads["demo-thread-alex"];
+    thread.push({ ...thread[0], id: "m-thanks", subject: "Re: Rip strip velcro fraying", text: "Thanks!" });
+    await addTickets(db, [{ id: "m-thanks", status: "done", category: "not CS", title: "Re: Rip strip", threadId: "demo-thread-alex", receivedAt: "2026-12-10T00:00:00Z" }]);
+    mail.labels = {};
+    const thanks: typeof demoAsk = async (s, p) => (p.includes("ALREADY HAS A DESK TICKET (closed)") ? { noReplyNeeded: true, reason: "thanks" } : demoAsk(s, p));
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: thanks })).toMatch(/1 "thanks" reply archived/);
+    expect(mail.archived).toEqual(["demo-thread-alex"]);
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: thanks })).toBe("0 new tickets, 0 not customer service.");
+  });
+
+  it("archives a support@ thanks with no ticket, once", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    const thanks: typeof demoAsk = async () => ({ noReplyNeeded: true, reason: "thanks" });
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: thanks })).toMatch(/1 "thanks" reply archived/);
+    expect(mail.archived).toEqual(["demo-thread-alex"]);
+    mail.labels = {};
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: thanks })).toBe("0 new tickets, 0 not customer service.");
+  });
+
   it("drops order changes for orders that aren't the customer's", () => {
     const last = { id: "m1", from: "A <a@example.com>", to: "", cc: "", replyTo: "", subject: "Hi", date: "Thu, 10 Dec 2026 10:00:00 +0000", labels: [], text: "" };
     const t = buildTicket(

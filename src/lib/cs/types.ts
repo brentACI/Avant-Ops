@@ -105,6 +105,8 @@ export interface Ticket {
   lastChange?: string;
   /** Gmail message ids triage has already handled on this ticket's thread (replies after the first). */
   seenMessageIds?: string[];
+  /** On a hidden "not CS" record: looked at again after replies started being archived. */
+  rechecked?: boolean;
 }
 
 export interface CsSettings {

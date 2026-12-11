@@ -27,6 +27,7 @@ import { NEEDS_OWNER_FLAG, type Ticket, type TicketAction } from "./types";
  */
 export const TRIAGE_QUERY = "(label:Support OR label:Orders@ OR (in:inbox category:primary) OR in:spam) newer_than:21d";
 export const TRIAGED_LABEL = "Claude-triaged";
+export const CS_LABELS_QUERY = "(label:Support OR label:Orders@) newer_than:21d";
 const OUR_DOMAIN = "avantclimbing.com";
 const NOT_CS = "not CS";
 const TRIAGE_BY = "triage";
@@ -239,7 +240,14 @@ export async function triage(deps: TriageDeps): Promise<string> {
   const shop = deps.shopify();
   const settings = await readCsSettings(deps.db);
   const existing = await readTickets(deps.db);
-  const known = new Set(existing.flatMap((t) => [t.id, ...(t.seenMessageIds ?? [])]));
+  // Messages already handled. A reply that an older version filed as "not CS" on a thread that has a
+  // real ticket (e.g. a "thanks") is looked at again, so it gets archived like new ones.
+  // Threads that came in through support@ or orders@ (Gmail labels), as opposed to someone's own inbox.
+  const csThreads = new Set(await mail.search(CS_LABELS_QUERY, 200).catch(() => [] as string[]));
+  const realThreads = new Set(existing.filter((t) => !isHidden(t) && t.threadId).map((t) => t.threadId));
+  const recheck = (t: Ticket) => isHidden(t) && !t.rechecked && !!t.threadId && (realThreads.has(t.threadId) || csThreads.has(t.threadId));
+  const known = new Set(existing.flatMap((t) => (recheck(t) ? [] : [t.id, ...(t.seenMessageIds ?? [])])));
+  const rechecks = new Map(existing.filter(recheck).map((t) => [t.id, t]));
   const threadIds = await mail.search(TRIAGE_QUERY, deps.max ?? 40);
   const cat = await loadCatalog(shop);
   const catalogIds = new Set(cat.map((c) => c[1]));
@@ -248,6 +256,9 @@ export async function triage(deps: TriageDeps): Promise<string> {
   let autos = 0;
   let reopened = 0;
   let archived = 0;
+  const markRechecked = async (id: string) => {
+    if (rechecks.has(id)) await saveTicket(deps.db, id, { rechecked: true }, TRIAGE_BY);
+  };
   const errors: string[] = [];
   for (const threadId of threadIds) {
     try {
@@ -311,13 +322,23 @@ export async function triage(deps: TriageDeps): Promise<string> {
           reopened++;
         }
         known.add(last.id);
+        await markRechecked(last.id);
         continue;
       }
       if (!ticket) {
-        // Remembered as a hidden ticket so the same message isn't sent to Claude again.
-        await addTickets(deps.db, [{ id: last.id, status: "done", category: NOT_CS, title: last.subject.slice(0, 200), threadId, receivedAt: new Date().toISOString(), summary: str(raw.reason, 300), customer: { email: customerEmail } }]);
+        // A "thanks" on support@ / orders@ mail needs nothing: archive it so the inbox stays clean.
+        const archive = !!raw.noReplyNeeded && csThreads.has(threadId);
+        if (archive) {
+          await mail.archive(threadId);
+          archived++;
+        }
+        if (rechecks.has(last.id)) await markRechecked(last.id);
+        else {
+          // Remembered as a hidden ticket so the same message isn't sent to Claude again.
+          await addTickets(deps.db, [{ id: last.id, status: "done", category: NOT_CS, title: last.subject.slice(0, 200), threadId, receivedAt: new Date().toISOString(), summary: str(raw.reason, 300), customer: { email: customerEmail }, rechecked: true }]);
+        }
         known.add(last.id);
-        skipped++;
+        if (!archive) skipped++;
         continue;
       }
       // Guardrails on order changes (shown on the action; auto-run only when all pass and auto is on).
@@ -330,7 +351,8 @@ export async function triage(deps: TriageDeps): Promise<string> {
           a.guardrails = [{ ok: false, label: "Couldn't check the order in Shopify" }];
         }
       }
-      await addTickets(deps.db, [ticket]);
+      if (rechecks.has(ticket.id)) await saveTicket(deps.db, ticket.id, { ...ticket, rechecked: true }, TRIAGE_BY);
+      else await addTickets(deps.db, [ticket]);
       known.add(ticket.id);
       existing.push(ticket);
       made++;

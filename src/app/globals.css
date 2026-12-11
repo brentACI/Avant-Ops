@@ -404,3 +404,12 @@ button.pill { border: none; }
 .tool-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 form[data-selected="0"] .sel-actions button { opacity: .45; pointer-events: none; }
 form:not([data-selected="0"]) .sel-hint { display: none; }
+
+/* Desk: "Check mail now" call to action under the counts. */
+.csdesk .sync-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.csdesk .sync-btn { background: var(--red); color: #fff; border: none; border-radius: 6px; padding: 7px 14px; font-weight: 700; cursor: pointer; }
+.csdesk .sync-btn:hover { background: var(--red-2); }
+.csdesk .sync-btn:disabled { opacity: .6; cursor: wait; }
+.csdesk .sync-msg { font-size: 13px; text-transform: none; letter-spacing: 0; border: none; padding: 0; }
+.csdesk .sync-msg.good { color: #1d6b3a; }
+.csdesk .sync-msg.bad { color: var(--red); }
