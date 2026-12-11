@@ -51,6 +51,12 @@ async function ImportTools() {
       <h2>Wholesale shop outreach list</h2>
       <p className="muted small">A .json list of shops. Adds every shop to the Wholesale tab; shops already there (same name) are skipped.</p>
       <TicketImportForm kind="shops" />
+      <h2>Product customs &amp; dimensions</h2>
+      <p className="muted small">
+        A .json list (sku, countryOfOrigin, hsCode, customsDescription, weightLbs, heightIn, widthIn, lengthIn). Fills only blank fields;
+        values that differ from the app are listed and left alone. Safe to run twice.
+      </p>
+      <TicketImportForm kind="productData" />
     </>
   );
 }
