@@ -162,6 +162,7 @@ export const SETTING_GROUPS = [
   { id: "inventory", title: "Inventory rules", text: "ABC tiers and suggested orders on the Inventory page." },
   { id: "reports", title: "Automated reports", text: "Who gets the emailed reports, and what they flag." },
   { id: "shopify", title: "Shopify", text: "How the nightly sync and the reports read Shopify." },
+  { id: "cs", title: "Customer service desk", text: "Order-change guardrails (also on the desk's Settings button) and how replies are signed." },
 ] as const;
 
 export const SETTING_DEFS = [
@@ -189,6 +190,12 @@ export const SETTING_DEFS = [
   { key: "report.lowCoverDays", group: "reports", label: "Daily report: list SKUs with fewer than this many days of stock", default: "90" },
   { key: "shopify.usLocation", group: "shopify", label: "US warehouse location name in Shopify", default: "OTW Warehouse" },
   { key: "shopify.nlLocation", group: "shopify", label: "EU warehouse location name in Shopify", default: "NL Warehouse" },
+  { key: "cs.autoApprove", group: "cs", label: "Auto-approve order changes (Yes / No)", default: "No" },
+  { key: "cs.editWindowHours", group: "cs", label: "Edit window, hours since order (none = no limit)", default: "3" },
+  { key: "cs.cancelWindowHours", group: "cs", label: "Cancel window, hours since order (none = no limit)", default: "3" },
+  { key: "cs.editCap", group: "cs", label: "Edit price-change cap in $ (none = no cap)", default: "75" },
+  { key: "cs.cancelCap", group: "cs", label: "Cancel refund cap in $ (none = no cap)", default: "none" },
+  { key: "cs.signature", group: "cs", label: "Reply signature (the desk's drafts end with this)", default: "----\nBrent Barghahn\nProduct Designer & Founder\nAvant Climbing Innovations\nwww.avantclimbing.com" },
   { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tags that mark wholesale (B2B) orders (comma-separated; a customer with any of them counts)", default: "wholesale" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
@@ -356,10 +363,39 @@ export const jobRuns: TableSchema = {
   ],
 };
 
+/**
+ * Customer Service Desk tickets: one row per customer email thread. The searchable basics are columns;
+ * the rest of the ticket (draft reply, proposed actions, results, questions) is JSON in "Ticket Data".
+ */
+export const csTickets: TableSchema = {
+  name: "CS Tickets",
+  spreadsheet: "db",
+  tab: "CS Tickets",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Ticket ID", type: "string", required: true },
+    { key: "status", header: "Status", type: "enum", options: ["open", "done"], required: true },
+    { key: "priority", header: "Priority", type: "enum", options: ["high", "normal", "low"] },
+    { key: "category", header: "Category", type: "string" },
+    { key: "customerName", header: "Customer", type: "string" },
+    { key: "customerEmail", header: "Customer Email", type: "string" },
+    { key: "orderName", header: "Order", type: "string" },
+    { key: "title", header: "Title", type: "string" },
+    { key: "threadId", header: "Gmail Thread", type: "string" },
+    { key: "receivedAt", header: "Received At", type: "string" },
+    { key: "updatedAt", header: "Updated At", type: "string" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+    { key: "closedAt", header: "Closed At", type: "string" },
+    { key: "data", header: "Ticket Data", type: "string" },
+  ],
+};
+
 /** Every DB table, in tab order. */
 export const DB_TABLES = [
   users,
   roleAccess,
+  csTickets,
   products,
   vendors,
   poLines,

@@ -13,6 +13,7 @@ export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
 /** Areas of the app. `levels` lists the choices that make sense for the area. */
 export const AREAS = [
+  { id: "cs", title: "Customer service desk", levels: ["None", "View", "Edit"], help: "Ticket queue; Edit sends replies and runs approved Shopify actions" },
   { id: "sales", title: "Sales report", levels: ["None", "View"], help: "Daily sales numbers on Home (the daily email)" },
   { id: "po", title: "POs", levels: ["None", "View", "Edit"], help: "PO lines, PO and RFQ documents; Edit creates and changes POs" },
   { id: "inventory", title: "Inventory", levels: ["None", "View", "Edit"], help: "Dashboard; Edit changes pre-books and order multiples" },
@@ -29,9 +30,9 @@ export type Area = (typeof AREAS)[number]["id"];
 export type Permission = "home" | "users" | "import" | "settings.edit" | `${Area}.view` | `${Area}.edit`;
 
 export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>> = {
-  Purchasing: { sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View" },
-  "Product developer": { sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "None" },
-  "Customer service": { sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None" },
+  Purchasing: { cs: "Edit", sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View" },
+  "Product developer": { cs: "Edit", sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "None" },
+  "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None" },
 };
 
 export type AccessMatrix = Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>>;

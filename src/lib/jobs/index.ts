@@ -10,6 +10,8 @@ import type { Mailer } from "../mail";
 import type { ShopifyClient } from "../shopify";
 import { syncInventory } from "./sync-inventory";
 import { dailyReportJob, weeklyReportJob } from "./report";
+import type { CsMail } from "../cs/gmail";
+import type { AskJson } from "../cs/claude";
 
 export const JOBS = {
   "sync-inventory": {
@@ -27,6 +29,11 @@ export const JOBS = {
     schedule: "Mondays at 6:00 AM",
     text: "Last Monday–Sunday: top 10 retail products, US/EU split, change vs the week before. Emailed.",
   },
+  "cs-triage": {
+    title: "Customer service triage",
+    schedule: "Every 15 minutes, 6 AM to 10 PM",
+    text: "New customer emails (Support, Orders@, spam) become desk tickets with a draft reply and proposed actions. Nothing is sent.",
+  },
   morning: {
     title: "Morning run (sync, then daily report)",
     schedule: "Used by the scheduler",
@@ -43,6 +50,9 @@ export interface JobDeps {
   db: SheetsDb;
   shopify: () => ShopifyClient;
   mailer: Mailer | null;
+  /** The desk's mailbox and Claude, for cs-triage. */
+  deskMail?: () => CsMail;
+  ask?: AskJson;
 }
 
 async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promise<string> {
@@ -53,6 +63,11 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       return dailyReportJob(deps.db, deps.shopify(), deps.mailer);
     case "weekly-report":
       return weeklyReportJob(deps.db, deps.shopify(), deps.mailer);
+    case "cs-triage": {
+      if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
+      const { triage } = await import("../cs/triage");
+      return triage({ db: deps.db, shopify: deps.shopify, mail: deps.deskMail, ask: deps.ask });
+    }
   }
 }
 

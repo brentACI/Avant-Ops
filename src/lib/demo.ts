@@ -2,11 +2,13 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, notes, poLines, products, settings, vendors } from "@/schema/db";
+import { DB_TABLES, csTickets, notes, poLines, products, settings, vendors } from "@/schema/db";
 import { inventorySync } from "@/schema/legacy";
 import { MemorySheet } from "./memory-sheet";
 import type { TableSchema } from "@/schema/types";
 import type { CellValue } from "@/schema/types";
+import { demoTickets } from "./cs/demo";
+import { rowFromTicket } from "./cs/store";
 
 function tab(table: TableSchema, rows: Record<string, CellValue | undefined>[]): CellValue[][] {
   return [table.columns.map((c) => c.header), ...rows.map((r) => table.columns.map((c) => r[c.key] ?? ""))];
@@ -55,5 +57,6 @@ export function demoSheet(): MemorySheet {
   tabs[settings.tab] = tab(settings, s);
   tabs[notes.tab] = tab(notes, n);
   tabs[inventorySync.tab] = tab(inventorySync, inv);
+  tabs[csTickets.tab] = tab(csTickets, demoTickets().map(rowFromTicket));
   return new MemorySheet(tabs);
 }

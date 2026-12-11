@@ -1,0 +1,163 @@
+"use server";
+
+/**
+ * Server actions behind the Customer Service Desk screen. Each one checks the person's role,
+ * works on the ticket as it is in the sheet now, and returns the saved ticket for the screen.
+ */
+import { csTickets } from "@/schema/db";
+import { getCurrentUser } from "@/lib/user";
+import { connections, deskDeps, getAsk, getShopify } from "@/lib/services";
+import { logChanges } from "@/lib/changelog";
+import { approveAll, getTicket, runAction, settleStale, skipAction, undoEdit, unskipAction, type RunMode } from "@/lib/cs/run";
+import { readCsSettings, readTickets, saveCsSettings, saveTicket } from "@/lib/cs/store";
+import { BadPlanError, replan } from "@/lib/cs/plan";
+import { catalog } from "@/lib/cs/shopify-ops";
+import { isHidden } from "@/lib/cs/triage";
+import { ClaudeNotConfiguredError } from "@/lib/cs/claude";
+import type { CsSettings, Ticket, TicketDraft } from "@/lib/cs/types";
+
+export interface DeskData {
+  tickets: Ticket[];
+  settings: Omit<CsSettings, "signature">;
+  conn: { gmail: boolean; shopify: boolean; claude: boolean; demo: boolean };
+  canEdit: boolean;
+  canSettings: boolean;
+  email: string;
+}
+
+export interface DeskResult {
+  ticket?: Ticket;
+  error?: string;
+  message?: string;
+  warn?: boolean;
+}
+
+const NO_ACCESS = "Your role doesn't allow this. Ask an Avant Ops admin.";
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export async function loadDesk(): Promise<DeskData | { error: string }> {
+  const user = await getCurrentUser("cs.view");
+  if (!user) return { error: "You don't have access to the customer service desk. Ask an Avant Ops admin." };
+  try {
+    const { db } = deskDeps();
+    const [tickets, s] = await Promise.all([readTickets(db), readCsSettings(db)]);
+    const c = connections();
+    const { signature: _sig, ...settings } = s;
+    void _sig;
+    return {
+      tickets: tickets.filter((t) => !isHidden(t)).map((t) => settleStale(t)),
+      settings,
+      conn: { gmail: c.deskMail, shopify: c.shopify, claude: c.claude, demo: c.demo },
+      canEdit: user.can("cs.edit"),
+      canSettings: user.can("settings.edit"),
+      email: user.email,
+    };
+  } catch (e) {
+    return { error: `Couldn't load tickets: ${msg(e)}` };
+  }
+}
+
+async function editor() {
+  return getCurrentUser("cs.edit");
+}
+
+async function wrap(fn: (email: string) => Promise<DeskResult>): Promise<DeskResult> {
+  const user = await editor();
+  if (!user) return { error: NO_ACCESS };
+  try {
+    return await fn(user.email);
+  } catch (e) {
+    return { error: msg(e) };
+  }
+}
+
+export async function runDeskAction(id: string, i: number, mode: RunMode): Promise<DeskResult> {
+  return wrap(async (email) => ({ ticket: await runAction(deskDeps(), id, i, mode, email) }));
+}
+
+export async function skipDeskAction(id: string, i: number): Promise<DeskResult> {
+  return wrap(async (email) => ({ ticket: await skipAction(deskDeps(), id, i, email) }));
+}
+
+export async function unskipDeskAction(id: string, i: number): Promise<DeskResult> {
+  return wrap(async (email) => ({ ticket: await unskipAction(deskDeps(), id, i, email) }));
+}
+
+export async function undoDeskEdit(id: string, i: number): Promise<DeskResult> {
+  return wrap(async (email) => ({ ticket: await undoEdit(deskDeps(), id, i, email) }));
+}
+
+export async function approveAllDesk(id: string): Promise<DeskResult> {
+  return wrap(async (email) => {
+    const r = await approveAll(deskDeps(), id, email);
+    return { ticket: r.ticket, message: r.message, warn: r.warn };
+  });
+}
+
+/** Draft edits (To, Cc, Subject, body), saved when a field loses focus. */
+export async function saveDeskDraft(id: string, draft: TicketDraft): Promise<DeskResult> {
+  return wrap(async (email) => {
+    const { db } = deskDeps();
+    const t = await getTicket(db, id);
+    const clean = (s: unknown, max: number) => (typeof s === "string" ? s.slice(0, max) : undefined);
+    const d = t.draft ?? {};
+    const next: TicketDraft = { ...d, to: clean(draft.to, 500) ?? d.to, cc: clean(draft.cc, 500) ?? d.cc, subject: clean(draft.subject, 300) ?? d.subject, body: clean(draft.body, 20000) ?? d.body };
+    return { ticket: await saveTicket(db, id, { draft: next }, email) };
+  });
+}
+
+/** Answers to Claude's questions and the free note, saved when a box loses focus. */
+export async function saveDeskAnswers(id: string, answers: string[], note: string): Promise<DeskResult> {
+  return wrap(async (email) => {
+    const { db } = deskDeps();
+    return { ticket: await saveTicket(db, id, { answers: answers.slice(0, 10).map((a) => String(a).slice(0, 4000)), brentNote: String(note).slice(0, 4000) }, email) };
+  });
+}
+
+export async function setDeskStatus(id: string, status: "open" | "done"): Promise<DeskResult> {
+  return wrap(async (email) => {
+    const { db } = deskDeps();
+    const t = await getTicket(db, id);
+    if (t.status === status) return { ticket: t };
+    const saved = await saveTicket(db, id, status === "done" ? { status, closedAt: new Date().toISOString() } : { status }, email);
+    await logChanges(db, email, csTickets, id, { status: t.status }, { status }).catch(() => undefined);
+    return { ticket: saved };
+  });
+}
+
+/** "Update the plan": Claude rewrites the reply and the open actions from the answers and note. */
+export async function replanDesk(id: string, answers: string[], note: string): Promise<DeskResult> {
+  return wrap(async (email) => {
+    const deps = deskDeps();
+    const t = await getTicket(deps.db, id);
+    const qa = (t.questions ?? []).map((q, qi) => ({ question: q, answer: String(answers[qi] ?? "").trim() })).filter((x) => x.answer);
+    const settings = await readCsSettings(deps.db);
+    try {
+      const patch = await replan(getAsk(), { ticket: t, answers: qa, note: note.trim(), catalog: await catalog(getShopify()), signature: settings.signature });
+      return { ticket: await saveTicket(deps.db, id, patch, email) };
+    } catch (e) {
+      if (e instanceof BadPlanError) return { error: e.message === "Write an answer or a note first." ? e.message : `${e.message} Nothing was changed; try rewording.`, warn: true };
+      if (e instanceof ClaudeNotConfiguredError) return { error: e.message, warn: true };
+      return { error: `Couldn't update the plan (${msg(e).slice(0, 160)}). Nothing was changed. Try again.`, warn: true };
+    }
+  });
+}
+
+/** The guardrails panel. Admins only (Settings access), since it controls automatic order changes. */
+export async function saveDeskSettings(s: Omit<CsSettings, "signature">): Promise<DeskResult> {
+  const user = await getCurrentUser("settings.edit");
+  if (!user) return { error: "Only Avant Ops admins can change the order-change guardrails." };
+  const n = (v: number | null, fallback: number | null) => (v === null ? null : Number.isFinite(v) && v >= 0 ? v : fallback);
+  try {
+    await saveCsSettings(deskDeps().db, user.email, {
+      autoApprove: !!s.autoApprove,
+      editWindowHours: n(s.editWindowHours, 3),
+      cancelWindowHours: n(s.cancelWindowHours, 3),
+      editCap: n(s.editCap, null),
+      cancelCap: n(s.cancelCap, null),
+    });
+    return { message: "Saved." };
+  } catch (e) {
+    return { error: "Couldn't save the settings. Try again. " + msg(e) };
+  }
+}

@@ -1,0 +1,186 @@
+/**
+ * The desk's mailbox, through the Gmail API with domain-wide delegation (see src/lib/mail.ts).
+ *
+ * Which mailbox: CS_MAILBOX (e.g. support@avantclimbing.com once it is a real Workspace user), else
+ * MAIL_FROM. Scope: gmail.modify (read, send, drafts, labels, archive); add it to the service
+ * account's delegation entry next to gmail.send (docs/SETUP.md §9).
+ */
+import { delegatedGmailToken } from "../mail";
+
+const GMAIL_MODIFY = "https://www.googleapis.com/auth/gmail.modify";
+
+export interface OutgoingMail {
+  to: string[];
+  cc?: string[];
+  subject: string;
+  body: string;
+  /** Gmail message ID (hex) of the message this answers: the reply joins its thread. */
+  replyToMessageId?: string;
+}
+
+export interface ThreadMessage {
+  id: string;
+  from: string;
+  to: string;
+  cc: string;
+  replyTo: string;
+  subject: string;
+  date: string;
+  labels: string[];
+  text: string;
+}
+
+export interface CsMail {
+  mailbox: string;
+  send(mail: OutgoingMail): Promise<{ id: string; threadId: string; url: string }>;
+  draft(mail: OutgoingMail): Promise<{ id: string; url: string }>;
+  archive(threadId: string): Promise<void>;
+  label(threadId: string, labelName: string): Promise<void>;
+  search(query: string, max: number): Promise<string[]>;
+  thread(threadId: string): Promise<ThreadMessage[]>;
+}
+
+export const threadUrl = (mailbox: string, threadId: string) =>
+  `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailbox)}#all/${threadId}`;
+
+function encodeHeader(s: string): string {
+  return /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
+}
+
+/** Plain-text RFC 822 message, base64url, with reply headers when answering a message. */
+export function rawReply(from: string, fromName: string, mail: OutgoingMail, inReplyTo?: string): string {
+  const lines = [
+    `From: ${encodeHeader(fromName)} <${from}>`,
+    `To: ${mail.to.join(", ")}`,
+    ...(mail.cc?.length ? [`Cc: ${mail.cc.join(", ")}`] : []),
+    `Subject: ${encodeHeader(mail.subject)}`,
+    ...(inReplyTo ? [`In-Reply-To: ${inReplyTo}`, `References: ${inReplyTo}`] : []),
+    "MIME-Version: 1.0",
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    Buffer.from(mail.body, "utf8").toString("base64").replace(/.{76}/g, "$&\r\n"),
+  ];
+  return Buffer.from(lines.join("\r\n"), "utf8").toString("base64url");
+}
+
+interface GmailPart {
+  mimeType?: string;
+  body?: { data?: string };
+  parts?: GmailPart[];
+  headers?: { name: string; value: string }[];
+}
+
+/** The readable text of a message: text/plain if there is one, else text/html with tags removed. */
+export function messageText(payload: GmailPart): string {
+  const find = (p: GmailPart, type: string): string | null => {
+    if (p.mimeType === type && p.body?.data) return Buffer.from(p.body.data, "base64url").toString("utf8");
+    for (const c of p.parts ?? []) {
+      const t = find(c, type);
+      if (t) return t;
+    }
+    return null;
+  };
+  const plain = find(payload, "text/plain");
+  if (plain) return plain;
+  const html = find(payload, "text/html") ?? "";
+  return html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export class GmailDesk implements CsMail {
+  constructor(
+    public mailbox = process.env.CS_MAILBOX || process.env.MAIL_FROM || "",
+    private fromName = process.env.CS_FROM_NAME || "Avant Climbing",
+  ) {}
+
+  private async call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+    if (!this.mailbox) throw new Error("No desk mailbox: set CS_MAILBOX (or MAIL_FROM). See docs/SETUP.md §9.");
+    const token = await delegatedGmailToken(this.mailbox, [GMAIL_MODIFY]);
+    const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/${encodeURIComponent(this.mailbox)}/${path}`, {
+      method: init.method ?? "GET",
+      headers: { Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
+      body: init.body ? JSON.stringify(init.body) : undefined,
+    });
+    if (!res.ok) throw new Error(`Gmail said HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return (await res.json()) as T;
+  }
+
+  private async replyHeaders(messageId?: string): Promise<{ threadId?: string; inReplyTo?: string }> {
+    if (!messageId) return {};
+    const m = await this.call<{ threadId: string; payload: GmailPart }>(`messages/${messageId}?format=metadata&metadataHeaders=Message-ID`);
+    const header = m.payload.headers?.find((h) => h.name.toLowerCase() === "message-id")?.value;
+    return { threadId: m.threadId, inReplyTo: header };
+  }
+
+  async send(mail: OutgoingMail) {
+    const { threadId, inReplyTo } = await this.replyHeaders(mail.replyToMessageId);
+    const r = await this.call<{ id: string; threadId: string }>("messages/send", {
+      method: "POST",
+      body: { raw: rawReply(this.mailbox, this.fromName, mail, inReplyTo), ...(threadId ? { threadId } : {}) },
+    });
+    return { id: r.id, threadId: r.threadId, url: threadUrl(this.mailbox, r.threadId) };
+  }
+
+  async draft(mail: OutgoingMail) {
+    const { threadId, inReplyTo } = await this.replyHeaders(mail.replyToMessageId);
+    const r = await this.call<{ id: string; message: { threadId: string } }>("drafts", {
+      method: "POST",
+      body: { message: { raw: rawReply(this.mailbox, this.fromName, mail, inReplyTo), ...(threadId ? { threadId } : {}) } },
+    });
+    return { id: r.id, url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(this.mailbox)}#drafts` };
+  }
+
+  async archive(threadId: string) {
+    await this.call(`threads/${threadId}/modify`, { method: "POST", body: { removeLabelIds: ["INBOX"] } });
+  }
+
+  async label(threadId: string, labelName: string) {
+    const { labels = [] } = await this.call<{ labels?: { id: string; name: string }[] }>("labels");
+    let id = labels.find((l) => l.name === labelName)?.id;
+    if (!id) id = (await this.call<{ id: string }>("labels", { method: "POST", body: { name: labelName, labelListVisibility: "labelShow", messageListVisibility: "show" } })).id;
+    await this.call(`threads/${threadId}/modify`, { method: "POST", body: { addLabelIds: [id] } });
+  }
+
+  async search(query: string, max: number) {
+    const r = await this.call<{ threads?: { id: string }[] }>(`threads?maxResults=${max}&includeSpamTrash=true&q=${encodeURIComponent(query)}`);
+    return (r.threads ?? []).map((t) => t.id);
+  }
+
+  async thread(threadId: string) {
+    const r = await this.call<{ messages: { id: string; labelIds?: string[]; payload: GmailPart }[] }>(`threads/${threadId}?format=full`);
+    return r.messages.map((m) => {
+      const h = (n: string) => m.payload.headers?.find((x) => x.name.toLowerCase() === n)?.value ?? "";
+      return { id: m.id, from: h("from"), to: h("to"), cc: h("cc"), replyTo: h("reply-to"), subject: h("subject"), date: h("date"), labels: m.labelIds ?? [], text: messageText(m.payload) };
+    });
+  }
+}
+
+/** Demo mode and tests: an inbox in memory. */
+export class MemoryDesk implements CsMail {
+  mailbox = "support@avantclimbing.com";
+  sent: OutgoingMail[] = [];
+  drafts: OutgoingMail[] = [];
+  archived: string[] = [];
+  labels: Record<string, string[]> = {};
+  threads: Record<string, ThreadMessage[]> = {};
+  async send(mail: OutgoingMail) {
+    this.sent.push(mail);
+    return { id: `m${this.sent.length}`, threadId: "demo-thread", url: threadUrl(this.mailbox, "demo-thread") };
+  }
+  async draft(mail: OutgoingMail) {
+    this.drafts.push(mail);
+    return { id: `d${this.drafts.length}`, url: `https://mail.google.com/mail/#drafts` };
+  }
+  async archive(threadId: string) {
+    this.archived.push(threadId);
+  }
+  async label(threadId: string, labelName: string) {
+    (this.labels[threadId] ??= []).push(labelName);
+  }
+  async search() {
+    return Object.keys(this.threads).filter((id) => !(this.labels[id] ?? []).includes("Claude-triaged"));
+  }
+  async thread(threadId: string) {
+    return this.threads[threadId] ?? [];
+  }
+}

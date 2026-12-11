@@ -45,38 +45,47 @@ export function rawMessage(from: string, fromName: string, mail: Mail): string {
   return Buffer.from(lines.join("\r\n"), "utf8").toString("base64url");
 }
 
+const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
+
+/**
+ * A Gmail access token for `user` (an avantclimbing.com mailbox) with the given scopes, through
+ * domain-wide delegation. Every scope must be on the delegation entry in the Workspace admin console.
+ */
+export async function delegatedGmailToken(user: string, scopes: string[]): Promise<string> {
+  const client = await auth.getClient();
+  const credentials = await auth.getCredentials();
+  const sa = process.env.SERVICE_ACCOUNT_EMAIL ?? credentials.client_email;
+  if (!sa) throw new Error("Can't tell which service account the app runs as (set SERVICE_ACCOUNT_EMAIL).");
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { iss: sa, sub: user, scope: scopes.join(" "), aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 };
+  const signed = await client.request<{ signedJwt: string }>({
+    url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(sa)}:signJwt`,
+    method: "POST",
+    data: { payload: JSON.stringify(claims) },
+  });
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: signed.data.signedJwt }),
+  });
+  const body = (await res.json()) as { access_token?: string; error?: string; error_description?: string };
+  if (!body.access_token) {
+    throw new Error(
+      `Gmail sign-in for ${user} failed (${body.error ?? res.status}: ${body.error_description ?? ""}). ` +
+        `Check domain-wide delegation for the app's service account and that it lists ${scopes.join(", ")} (docs/SETUP.md).`,
+    );
+  }
+  return body.access_token;
+}
+
 export class GmailMailer implements Mailer {
-  private auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
   constructor(
     private from = process.env.MAIL_FROM ?? "",
     private fromName = "Avant Automations",
   ) {}
 
-  private async gmailToken(): Promise<string> {
-    const client = await this.auth.getClient();
-    const credentials = await this.auth.getCredentials();
-    const sa = process.env.SERVICE_ACCOUNT_EMAIL ?? credentials.client_email;
-    if (!sa) throw new Error("Can't tell which service account the app runs as (set SERVICE_ACCOUNT_EMAIL).");
-    const now = Math.floor(Date.now() / 1000);
-    const claims = { iss: sa, sub: this.from, scope: GMAIL_SEND, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 };
-    const signed = await client.request<{ signedJwt: string }>({
-      url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(sa)}:signJwt`,
-      method: "POST",
-      data: { payload: JSON.stringify(claims) },
-    });
-    const res = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: signed.data.signedJwt }),
-    });
-    const body = (await res.json()) as { access_token?: string; error?: string; error_description?: string };
-    if (!body.access_token) {
-      throw new Error(
-        `Gmail sign-in failed (${body.error ?? res.status}: ${body.error_description ?? ""}). ` +
-          "Check domain-wide delegation for the app's service account (docs/SETUP.md §7).",
-      );
-    }
-    return body.access_token;
+  private gmailToken(): Promise<string> {
+    return delegatedGmailToken(this.from, [GMAIL_SEND]);
   }
 
   async send(mail: Mail): Promise<void> {

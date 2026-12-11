@@ -1,0 +1,853 @@
+"use client";
+
+/**
+ * The Customer Service Desk screen, ported from the desk artifact: same layout, words and
+ * behaviour. The queue is on the left, the open ticket on the right. Work happens in server
+ * actions (src/app/cs/actions.ts); the screen re-reads the tickets every 20 seconds so several
+ * people can work the queue at once.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  approveAllDesk,
+  loadDesk,
+  replanDesk,
+  runDeskAction,
+  saveDeskAnswers,
+  saveDeskDraft,
+  saveDeskSettings,
+  setDeskStatus,
+  skipDeskAction,
+  undoDeskEdit,
+  unskipDeskAction,
+  type DeskData,
+  type DeskResult,
+} from "@/app/cs/actions";
+import type { CsSettings, Ticket, TicketAction } from "@/lib/cs/types";
+
+type Settings = Omit<CsSettings, "signature">;
+type Hint = { text: string; warn: boolean } | null;
+
+const PRI: Record<string, number> = { high: 0, normal: 1, low: 2 };
+const NEEDS_OWNER = "needs Brent";
+const isPlaceholder = (b: string | undefined) => /\[[^\]]*(your|Brent)[^\]]*\]/i.test(b ?? "");
+const safeUrl = (u: unknown) => (typeof u === "string" && u.startsWith("https://") ? u : null);
+const isMail = (a: TicketAction) => a.type === "gmail_reply" || a.type === "gmail_draft";
+const POLL_MS = 20_000;
+
+interface Form {
+  id: string;
+  to: string;
+  cc: string;
+  subject: string;
+  body: string;
+  answers: string[];
+  note: string;
+}
+const formOf = (t: Ticket): Form => ({
+  id: t.id,
+  to: t.draft?.to ?? "",
+  cc: t.draft?.cc ?? "",
+  subject: t.draft?.subject ?? "",
+  body: t.draft?.body ?? "",
+  answers: [...(t.answers ?? [])],
+  note: t.brentNote ?? "",
+});
+
+export function CsDesk({ initial }: { initial: DeskData }) {
+  const [data, setData] = useState<DeskData>(initial);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"open" | "done">("open");
+  const [sel, setSelState] = useState<string | null>(null);
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+  const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [allHint, setAllHint] = useState<Hint>(null);
+  const [planHint, setPlanHint] = useState<Hint>(null);
+  const [saveHint, setSaveHint] = useState<Hint>(null);
+  const [planBusy, setPlanBusy] = useState(false);
+  const [form, setForm] = useState<Form | null>(null);
+  const dirty = useRef(false);
+  const detailRef = useRef<HTMLElement>(null);
+  const lastStatus = useRef<Record<string, string>>({});
+  const firstLoad = useRef(true);
+  const tickets = data.tickets;
+  const ro = !data.canEdit;
+
+  const setSel = useCallback((id: string | null) => {
+    setSelState(id);
+    try {
+      if (id) localStorage.setItem("cs.sel", id);
+      else localStorage.removeItem("cs.sel");
+    } catch {}
+  }, []);
+
+  const sortedFor = useCallback(
+    (list: Ticket[], which: "open" | "done") =>
+      list
+        .filter((t) => (which === "open" ? t.status !== "done" : t.status === "done"))
+        .sort((a, b) => (PRI[a.priority ?? "normal"] ?? 1) - (PRI[b.priority ?? "normal"] ?? 1) || String(b.receivedAt ?? "").localeCompare(String(a.receivedAt ?? ""))),
+    [],
+  );
+  const rows = useMemo(() => sortedFor(tickets, tab), [tickets, tab, sortedFor]);
+  const t = tickets.find((x) => x.id === sel) ?? null;
+
+  // First load: the remembered ticket if it's still open, else the top of the queue.
+  useEffect(() => {
+    if (!firstLoad.current) return;
+    firstLoad.current = false;
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("cs.sel");
+    } catch {}
+    const open = sortedFor(initial.tickets, "open");
+    setSelState(open.some((x) => x.id === saved) ? saved : (open[0]?.id ?? null));
+  }, [initial.tickets, sortedFor]);
+
+  // Keep the edit form in step with the selected ticket, unless someone is typing in it.
+  useEffect(() => {
+    if (!t) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setForm(null);
+      return;
+    }
+    if (form?.id !== t.id || !dirty.current) {
+      if (form?.id !== t.id) {
+        setSaveHint(null);
+        setAllHint(null);
+        setPlanHint(null);
+        setConfirmCancel(null);
+      }
+      dirty.current = false;
+      setForm(formOf(t));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t]);
+
+  // Scroll to the top when a ticket closes, so the green banner shows.
+  useEffect(() => {
+    if (!t) return;
+    const prev = lastStatus.current[t.id];
+    lastStatus.current[t.id] = t.status;
+    if (t.status === "done" && prev && prev !== "done") {
+      const el = detailRef.current;
+      requestAnimationFrame(() => {
+        if (!el) return;
+        if (matchMedia("(max-width:760px)").matches) el.scrollIntoView({ block: "start", behavior: "smooth" });
+        else el.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+  }, [t]);
+
+  const putTicket = useCallback((nt: Ticket) => {
+    setData((d) => ({ ...d, tickets: d.tickets.some((x) => x.id === nt.id) ? d.tickets.map((x) => (x.id === nt.id ? nt : x)) : [...d.tickets, nt] }));
+  }, []);
+
+  const reload = useCallback(async () => {
+    const r = await loadDesk().catch(() => null);
+    if (!r) return;
+    if ("error" in r) {
+      setLoadError(r.error);
+      return;
+    }
+    setLoadError(null);
+    setData(r);
+  }, []);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible" && busy.size === 0) reload();
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [reload, busy]);
+
+  // Esc closes the ticket view (not while typing).
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape" && sel && !/INPUT|TEXTAREA/.test((document.activeElement as HTMLElement | null)?.tagName ?? "")) setSel(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [sel, setSel]);
+
+  const apply = (r: DeskResult, onErr?: (msg: string) => void) => {
+    if (r.ticket) putTicket(r.ticket);
+    if (r.error) (onErr ?? ((m: string) => setAllHint({ text: m, warn: true })))(r.error);
+  };
+
+  const withBusy = async (key: string, fn: () => Promise<void>) => {
+    setBusy((b) => new Set(b).add(key));
+    try {
+      await fn();
+    } finally {
+      setBusy((b) => {
+        const n = new Set(b);
+        n.delete(key);
+        return n;
+      });
+    }
+  };
+
+  /** Saves any unsaved draft edits before an action that sends the draft. */
+  const flushDraft = async (tk: Ticket) => {
+    if (!form || form.id !== tk.id) return;
+    const d = tk.draft ?? {};
+    if (form.to !== (d.to ?? "") || form.cc !== (d.cc ?? "") || form.subject !== (d.subject ?? "") || form.body !== (d.body ?? "")) {
+      const r = await saveDeskDraft(tk.id, { to: form.to, cc: form.cc, subject: form.subject, body: form.body });
+      apply(r);
+      dirty.current = false;
+    }
+  };
+
+  const run = async (tk: Ticket, i: number, mode?: "draft") => {
+    const a = tk.actions?.[i];
+    if (!a) return;
+    const key = `${tk.id}:${i}`;
+    if (a.type === "shopify_cancel" && confirmCancel !== key) {
+      setConfirmCancel(key);
+      return;
+    }
+    setConfirmCancel(null);
+    await withBusy(key, async () => {
+      if (isMail(a)) await flushDraft(tk);
+      apply(await runDeskAction(tk.id, i, mode === "draft" ? "draft" : "send"));
+    });
+  };
+
+  const approveAll = async (tk: Ticket) => {
+    await withBusy(`${tk.id}:all`, async () => {
+      await flushDraft(tk);
+      setAllHint({ text: "Working…", warn: false });
+      const r = await approveAllDesk(tk.id);
+      if (r.ticket) putTicket(r.ticket);
+      setAllHint(r.error ? { text: r.error, warn: true } : { text: r.message ?? "", warn: !!r.warn });
+    });
+  };
+
+  const saveDraftField = async (k: "to" | "cc" | "subject" | "body") => {
+    if (!t || !form || form.id !== t.id || ro) return;
+    if ((t.draft?.[k] ?? "") === form[k]) {
+      dirty.current = false;
+      return;
+    }
+    const r = await saveDeskDraft(t.id, { to: form.to, cc: form.cc, subject: form.subject, body: form.body });
+    if (r.error) setSaveHint({ text: "Couldn't save. Copy your edits before leaving.", warn: true });
+    else {
+      dirty.current = false;
+      if (r.ticket) putTicket(r.ticket);
+      setSaveHint((h) => (h?.warn ? h : { text: "Saved.", warn: false }));
+    }
+  };
+
+  const saveAnswers = async () => {
+    if (!t || !form || form.id !== t.id || ro) return;
+    const same = JSON.stringify(form.answers.map((x) => x ?? "")) === JSON.stringify((t.answers ?? []).map((x) => x ?? "")) && form.note === (t.brentNote ?? "");
+    if (same) {
+      dirty.current = false;
+      return;
+    }
+    const r = await saveDeskAnswers(t.id, form.answers, form.note);
+    if (!r.error) {
+      dirty.current = false;
+      if (r.ticket) putTicket(r.ticket);
+    }
+  };
+
+  const doReplan = async () => {
+    if (!t || !form) return;
+    const answers = (t.questions ?? []).map((_, qi) => (form.answers[qi] ?? "").trim());
+    if (!answers.some(Boolean) && !form.note.trim()) {
+      setPlanHint({ text: "Write an answer or a note first.", warn: true });
+      return;
+    }
+    setPlanBusy(true);
+    setPlanHint({ text: "Claude is updating the plan…", warn: false });
+    try {
+      const r = await replanDesk(t.id, form.answers, form.note);
+      if (r.error) setPlanHint({ text: r.error, warn: true });
+      else {
+        dirty.current = false;
+        if (r.ticket) {
+          putTicket(r.ticket);
+          setForm(formOf(r.ticket));
+        }
+        setPlanHint(null);
+      }
+    } finally {
+      setPlanBusy(false);
+    }
+  };
+
+  const pickTab = (which: "open" | "done") => {
+    setTab(which);
+    const list = sortedFor(tickets, which);
+    if (!list.some((x) => x.id === sel)) setSel(list[0]?.id ?? null);
+  };
+
+  const pick = (id: string) => {
+    setSel(id);
+    const el = detailRef.current;
+    if (!el) return;
+    if (matchMedia("(max-width:760px)").matches) el.scrollIntoView({ block: "start", behavior: "smooth" });
+    else el.scrollTop = 0;
+  };
+
+  const open = tickets.filter((x) => x.status !== "done");
+  const hi = open.filter((x) => x.priority === "high").length;
+  const nb = open.filter((x) => (x.flags ?? []).includes(NEEDS_OWNER)).length;
+
+  return (
+    <div className="csdesk">
+      <header className="top">
+        <div className="brand">
+          <div>
+            <div className="eyebrow">Avant Climbing Innovations</div>
+            <h1>Customer Service Desk</h1>
+            <div className="sum">
+              {loadError ? (
+                loadError
+              ) : (
+                <>
+                  <b>{open.length}</b> open · <b>{hi}</b> high priority · <b>{nb}</b> need your own answer
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="conn">
+          <span className="conn">
+            {(
+              [
+                ["Gmail", data.conn.gmail],
+                ["Shopify", data.conn.shopify],
+                ["Claude", data.conn.claude],
+              ] as const
+            ).map(([n, ok]) => (
+              <span key={n} className={`pill ${ok ? "good" : "bad"}`}>
+                {n}
+                {ok ? "" : " not connected"}
+              </span>
+            ))}
+            {data.conn.demo && <span className="pill">Demo data</span>}
+          </span>
+          <span className={`pill${data.settings.autoApprove ? " good" : ""}`}>Auto Order Change - {data.settings.autoApprove ? "On" : "Off"}</span>
+          {data.canSettings && (
+            <button className="pill setbtn" aria-expanded={settingsOpen} aria-controls="cs-settings" onClick={() => setSettingsOpen((o) => !o)}>
+              Settings
+            </button>
+          )}
+        </div>
+      </header>
+
+      {settingsOpen && (
+        <SettingsPanel
+          settings={data.settings}
+          onSaved={(s) => {
+            setData((d) => ({ ...d, settings: s }));
+            setSettingsOpen(false);
+          }}
+        />
+      )}
+
+      <div className="wrap">
+        <nav className="queue" aria-label="Tickets">
+          <div className="tabs" role="tablist">
+            <button role="tab" aria-selected={tab === "open"} onClick={() => pickTab("open")}>
+              Open
+            </button>
+            <button role="tab" aria-selected={tab === "done"} onClick={() => pickTab("done")}>
+              Done
+            </button>
+          </div>
+          <ul className="list">
+            {rows.length ? (
+              rows.map((x) => (
+                <li key={x.id}>
+                  <button className="item" aria-current={x.id === sel} onClick={() => pick(x.id)}>
+                    <span className="who">
+                      <span>{x.customer?.name}</span>
+                      {x.order?.name && <span className="tag">{x.order.name}</span>}
+                    </span>
+                    <span className="what">{x.title}</span>
+                    <span className="chips">
+                      {x.priority === "high" && <span className="tag high">High</span>}
+                      <span className="tag">{x.category}</span>
+                      {(x.flags ?? []).map((f) => (
+                        <span key={f} className="tag brent">
+                          {f}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                </li>
+              ))
+            ) : (
+              <li className="empty">{tab === "open" ? "Nothing waiting. Inbox zero." : "No finished tickets yet."}</li>
+            )}
+          </ul>
+        </nav>
+
+        <section className="detail" ref={detailRef} aria-live="polite">
+          {!t || !form || form.id !== t.id ? (
+            <p className="empty">{tab === "open" && !rows.length ? "Nothing waiting. Inbox zero." : "Pick a ticket from the queue."}</p>
+          ) : (
+            <TicketView
+              t={t}
+              form={form}
+              ro={ro}
+              busy={busy}
+              confirmCancel={confirmCancel}
+              allHint={allHint}
+              planHint={planHint}
+              saveHint={saveHint}
+              planBusy={planBusy}
+              onForm={(f) => {
+                dirty.current = true;
+                setForm(f);
+              }}
+              onBlurDraft={saveDraftField}
+              onBlurAnswers={saveAnswers}
+              onClose={() => setSel(null)}
+              onRun={run}
+              onSkip={(i) => withBusy(`${t.id}:${i}`, async () => apply(await skipDeskAction(t.id, i)))}
+              onUnskip={(i) => withBusy(`${t.id}:${i}`, async () => apply(await unskipDeskAction(t.id, i)))}
+              onUndoEdit={(i) => withBusy(`${t.id}:${i}`, async () => apply(await undoDeskEdit(t.id, i)))}
+              onApproveAll={() => approveAll(t)}
+              onReplan={doReplan}
+              onStatus={(s) => withBusy(`${t.id}:status`, async () => apply(await setDeskStatus(t.id, s)))}
+            />
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function TicketView(p: {
+  t: Ticket;
+  form: Form;
+  ro: boolean;
+  busy: Set<string>;
+  confirmCancel: string | null;
+  allHint: Hint;
+  planHint: Hint;
+  saveHint: Hint;
+  planBusy: boolean;
+  onForm: (f: Form) => void;
+  onBlurDraft: (k: "to" | "cc" | "subject" | "body") => void;
+  onBlurAnswers: () => void;
+  onClose: () => void;
+  onRun: (t: Ticket, i: number, mode?: "draft") => void;
+  onSkip: (i: number) => void;
+  onUnskip: (i: number) => void;
+  onUndoEdit: (i: number) => void;
+  onApproveAll: () => void;
+  onReplan: () => void;
+  onStatus: (s: "open" | "done") => void;
+}) {
+  const { t, form, ro } = p;
+  const o = t.order ?? {};
+  const d = t.draft;
+  const gm = safeUrl(t.gmailUrl);
+  const ou = safeUrl(o.url);
+  const closed = t.status === "done";
+  const acts = t.actions ?? [];
+  const pend = acts.filter((a) => a.state !== "done" && a.state !== "skipped").length;
+  const sent = acts.find((a) => isMail(a) && a.state === "done");
+  const qs = t.questions ?? [];
+  const fmtClosed = t.closedAt ? new Date(t.closedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+
+  return (
+    <>
+      <div className="viewbar">
+        <button className="btn ghost" aria-label="Close this ticket view" onClick={p.onClose}>
+          ✕ Close view
+        </button>
+      </div>
+      {closed && (
+        <div className="closed">
+          <span className="check" aria-hidden="true">
+            ✓
+          </span>
+          <div>
+            <b>Closed</b>
+            <span>
+              {fmtClosed ? ` ${fmtClosed}` : ""} · everything on this ticket is done. It&apos;s in the Done tab.
+            </span>
+          </div>
+          <button className="btn" disabled={ro} onClick={() => p.onStatus("open")}>
+            Reopen
+          </button>
+        </div>
+      )}
+      <div className={closed ? "dim" : ""}>
+        <div className="chips">
+          {t.priority === "high" && <span className="tag high">High priority</span>}
+          <span className="tag">{t.category}</span>
+          {(t.flags ?? []).map((f) => (
+            <span key={f} className="tag brent">
+              {f}
+            </span>
+          ))}
+        </div>
+        <h2>{t.title}</h2>
+        <div className="meta">
+          <span>
+            {t.customer?.name} · {t.customer?.email}
+          </span>
+          {t.receivedAt && <span>Last message {new Date(t.receivedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
+          {gm && (
+            <a href={gm} target="_blank" rel="noopener noreferrer">
+              Open in Gmail
+            </a>
+          )}
+        </div>
+
+        <div className="card">
+          <h3>What&apos;s going on</h3>
+          <p style={{ margin: "0 0 8px" }}>{t.summary}</p>
+          {(t.facts ?? []).length > 0 && (
+            <ul className="facts">
+              {t.facts!.map((f, i) => (
+                <li key={i}>{f}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {o.name && (
+          <div className="card">
+            <h3>Order</h3>
+            <dl className="order">
+              <dt>Order</dt>
+              <dd>
+                {ou ? (
+                  <a href={ou} target="_blank" rel="noopener noreferrer">
+                    {o.name}
+                  </a>
+                ) : (
+                  o.name
+                )}
+                {o.date ? ` · ${o.date}` : ""}
+              </dd>
+              {o.items && (
+                <>
+                  <dt>Items</dt>
+                  <dd>{o.items}</dd>
+                </>
+              )}
+              {o.shipTo && (
+                <>
+                  <dt>Ship to</dt>
+                  <dd>{o.shipTo}</dd>
+                </>
+              )}
+              {o.status && (
+                <>
+                  <dt>Status</dt>
+                  <dd>{o.status}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+        )}
+
+        {sent && d?.body != null && (
+          <div className="card">
+            <h3>{/draft/i.test(sent.result?.text ?? "") ? "Reply saved as a draft" : "Reply sent"}</h3>
+            <details>
+              <summary>Show what was sent</summary>
+              <pre style={{ whiteSpace: "pre-wrap", font: "inherit", margin: "10px 0 0" }}>{d.body}</pre>
+            </details>
+            {safeUrl(sent.result?.url) && (
+              <div className="hint">
+                <a href={safeUrl(sent.result?.url)!} target="_blank" rel="noopener noreferrer">
+                  Open in Gmail
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+
+        {d?.body != null && !sent && (
+          <div className="card">
+            <h3>Draft reply</h3>
+            {(["to", "cc", "subject"] as const).map((k) => (
+              <div className="field" key={k}>
+                <label htmlFor={`f-${k}`}>{k === "to" ? "To" : k === "cc" ? "Cc" : "Subject"}</label>
+                <input id={`f-${k}`} value={form[k]} readOnly={ro} onChange={(e) => p.onForm({ ...form, [k]: e.target.value })} onBlur={() => p.onBlurDraft(k)} />
+              </div>
+            ))}
+            <textarea aria-label="Reply text" value={form.body} readOnly={ro} onChange={(e) => p.onForm({ ...form, body: e.target.value })} onBlur={() => p.onBlurDraft("body")} />
+            <div className={`hint${p.saveHint?.warn ? " warn" : ""}`}>{p.saveHint?.text ?? "Edits save when you click away."}</div>
+          </div>
+        )}
+
+        <div className="card">
+          <div className="cardhead">
+            <h3>{closed ? "Actions" : "Proposed actions"}</h3>
+            {!closed && pend > 1 && (
+              <button className="btn go" disabled={ro || p.busy.has(`${t.id}:all`)} onClick={p.onApproveAll}>
+                Approve all ({pend})
+              </button>
+            )}
+          </div>
+          <div>
+            {acts.length ? (
+              acts.map((a, i) => <ActionRow key={i} {...p} t={t} a={a} i={i} body={form.body} />)
+            ) : (
+              <p className="empty" style={{ padding: 0 }}>
+                No actions. Just reply or close.
+              </p>
+            )}
+          </div>
+          <div className={`hint${p.allHint?.warn ? " warn" : ""}`}>{p.allHint?.text}</div>
+        </div>
+
+        {!closed && (
+          <div className="card">
+            <h3>{qs.length ? "Questions for you" : "Change the plan"}</h3>
+            {qs.map((q, qi) => (
+              <div className="q" key={qi}>
+                <label htmlFor={`ans${qi}`}>{q}</label>
+                <textarea
+                  className="ans"
+                  id={`ans${qi}`}
+                  rows={2}
+                  placeholder="Your answer"
+                  readOnly={ro}
+                  value={form.answers[qi] ?? ""}
+                  onChange={(e) => {
+                    const answers = [...form.answers];
+                    while (answers.length <= qi) answers.push("");
+                    answers[qi] = e.target.value;
+                    p.onForm({ ...form, answers });
+                  }}
+                  onBlur={p.onBlurAnswers}
+                />
+              </div>
+            ))}
+            <div className="q">
+              <label htmlFor="ansNote">{qs.length ? "Anything else?" : "Tell Claude what to change (items, wording, shipping…)"}</label>
+              <textarea
+                className="ans"
+                id="ansNote"
+                rows={2}
+                placeholder="e.g. send just one hat and one Snack-Pack"
+                readOnly={ro}
+                value={form.note}
+                onChange={(e) => p.onForm({ ...form, note: e.target.value })}
+                onBlur={p.onBlurAnswers}
+              />
+            </div>
+            <div className="planrow">
+              <button className="btn" disabled={ro || p.planBusy} onClick={p.onReplan}>
+                Update the plan
+              </button>
+              <span className={`hint${p.planHint?.warn ? " warn" : ""}`}>
+                {p.planHint?.text ?? t.lastChange ?? "Claude rewrites the reply and actions from your answers. Nothing runs until you approve."}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {!closed && (
+          <div className="foot">
+            <span className="hint">The ticket closes by itself once every action is done or skipped.</span>
+            <button className="btn" disabled={ro} onClick={() => p.onStatus("done")}>
+              Close ticket
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+const LABELS: Partial<Record<TicketAction["type"], string>> = {
+  shopify_replacement: "Create order",
+  shopify_order: "Create order",
+  shopify_edit: "Edit order",
+  archive: "Archive",
+  manual: "Mark done",
+};
+
+function ActionRow(p: {
+  t: Ticket;
+  a: TicketAction;
+  i: number;
+  body: string;
+  ro: boolean;
+  busy: Set<string>;
+  confirmCancel: string | null;
+  onRun: (t: Ticket, i: number, mode?: "draft") => void;
+  onSkip: (i: number) => void;
+  onUnskip: (i: number) => void;
+  onUndoEdit: (i: number) => void;
+}) {
+  const { t, a, i, ro } = p;
+  const key = `${t.id}:${i}`;
+  const st = a.state ?? "pending";
+  const b = p.busy.has(key) || st === "running";
+  const mail = isMail(a);
+  const blocked = mail && isPlaceholder(p.body);
+  const lbl = a.type === "shopify_cancel" ? (p.confirmCancel === key ? "Confirm: cancel order" : "Cancel order") : (LABELS[a.type] ?? "Approve");
+  const link = safeUrl(a.link);
+  const resUrl = safeUrl(a.result?.url);
+  const by = a.by && a.at && (st === "done" || st === "skipped") ? `${a.auto ? "Automatic" : a.by.split("@")[0]}, ${new Date(a.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "";
+
+  let btns: React.ReactNode;
+  if (st === "done") {
+    btns = (
+      <>
+        {a.auto && <span className="tag auto">Auto-completed</span>} <span className="state done">{a.undone ? "Undone" : "Done"}</span>
+        {a.type === "shopify_edit" && !a.undone && (
+          <button className="btn" disabled={ro || b} onClick={() => p.onUndoEdit(i)}>
+            {b ? "Working…" : "Undo edit"}
+          </button>
+        )}
+      </>
+    );
+  } else if (st === "skipped") {
+    btns = (
+      <>
+        <span className="state skipped">Skipped</span>{" "}
+        <button className="btn" disabled={ro || b} onClick={() => p.onUnskip(i)}>
+          Undo
+        </button>
+      </>
+    );
+  } else {
+    btns = (
+      <>
+        {st === "unknown" && <span className="state unknown">Check first</span>}
+        {mail ? (
+          <>
+            <button className="btn go" disabled={ro || b || blocked} onClick={() => p.onRun(t, i)}>
+              {b ? "Working…" : "Send reply"}
+            </button>
+            <button className="btn" disabled={ro || b || blocked} onClick={() => p.onRun(t, i, "draft")}>
+              Save as draft
+            </button>
+          </>
+        ) : (
+          <button className="btn go" disabled={ro || b} onClick={() => p.onRun(t, i)}>
+            {b ? "Working…" : lbl}
+          </button>
+        )}
+        <button className="btn" disabled={ro || b} onClick={() => p.onSkip(i)}>
+          Skip
+        </button>
+      </>
+    );
+  }
+
+  return (
+    <div className="act">
+      <div>
+        <div className="t">{a.label}</div>
+        <div className="d">
+          {a.detail}
+          {link && (
+            <>
+              {"\n"}
+              <a href={link} target="_blank" rel="noopener noreferrer">
+                {a.linkText || "Open"}
+              </a>
+            </>
+          )}
+        </div>
+        {(a.guardrails ?? []).length > 0 && (
+          <ul className="gr">
+            {a.guardrails!.map((g, gi) => (
+              <li key={gi} className={g.ok ? "y" : "n"}>
+                {g.ok ? "✓" : "✗"} {g.label}
+              </li>
+            ))}
+          </ul>
+        )}
+        {blocked && st !== "done" && st !== "skipped" && <div className="hint warn">Fill in the bracketed parts of the reply first.</div>}
+        {a.type === "shopify_cancel" && st !== "done" && <div className="hint">Cancelling can&apos;t be undone.</div>}
+        {a.result?.text && st !== "running" && (
+          <div className={`res ${st === "failed" || st === "unknown" ? "err" : "ok"}`}>
+            {a.result.text}
+            {resUrl && (
+              <>
+                {" "}
+                <a href={resUrl} target="_blank" rel="noopener noreferrer">
+                  Open
+                </a>
+              </>
+            )}
+          </div>
+        )}
+        {by && <div className="hint">{by}</div>}
+      </div>
+      <div className="btns">{btns}</div>
+    </div>
+  );
+}
+
+function SettingsPanel({ settings, onSaved }: { settings: Settings; onSaved: (s: Settings) => void }) {
+  const [auto, setAuto] = useState(settings.autoApprove);
+  const field = (v: number | null, last: string) => ({ none: v === null, value: v === null ? last : String(v) });
+  const [ew, setEw] = useState(field(settings.editWindowHours, "3"));
+  const [cw, setCw] = useState(field(settings.cancelWindowHours, "3"));
+  const [ec, setEc] = useState(field(settings.editCap, "75"));
+  const [cc, setCc] = useState(field(settings.cancelCap, ""));
+  const [hint, setHint] = useState<Hint>(null);
+  const [saving, setSaving] = useState(false);
+
+  const num = (f: { none: boolean; value: string }, fallback: number | null) => {
+    if (f.none) return null;
+    const n = parseFloat(f.value.trim());
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  const save = async () => {
+    const next: Settings = { autoApprove: auto, editWindowHours: num(ew, 3), cancelWindowHours: num(cw, 3), editCap: num(ec, null), cancelCap: num(cc, null) };
+    setSaving(true);
+    const r = await saveDeskSettings(next);
+    setSaving(false);
+    if (r.error) setHint({ text: r.error, warn: true });
+    else onSaved(next);
+  };
+  const row = (id: string, label: string, f: { none: boolean; value: string }, set: (f: { none: boolean; value: string }) => void, step: string, noLabel: string) => (
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <div className="caprow">
+        <input type="number" id={id} min="0" step={step} disabled={f.none} value={f.value} onChange={(e) => set({ ...f, value: e.target.value })} />
+        <label className="nocap">
+          <input type="checkbox" checked={f.none} onChange={(e) => set({ ...f, none: e.target.checked })} /> {noLabel}
+        </label>
+      </div>
+    </div>
+  );
+
+  return (
+    <section className="settings open" id="cs-settings" aria-label="Order-change settings">
+      <h3>Order-change guardrails</h3>
+      <div className="hint">
+        Edits (add, remove or swap items) and cancellations complete on their own only when every guardrail passes. Address and shipping changes are never automatic. &quot;No limit&quot; on a window means any unfulfilled order qualifies, however old. &quot;No cap&quot; drops the price limit.
+      </div>
+      <div className="sgrid">
+        <div>
+          <label className="tog">
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Auto-approve
+          </label>
+          <div className="hint">Off: every order change waits for your Approve.</div>
+        </div>
+        {row("sEditWin", "Edit window (hours since order)", ew, setEw, "0.5", "No limit")}
+        {row("sCancelWin", "Cancel window (hours since order)", cw, setCw, "0.5", "No limit")}
+        {row("sEditCap", "Edit price-change cap ($)", ec, setEc, "1", "No cap")}
+        {row("sCancelCap", "Cancel refund cap ($)", cc, setCc, "1", "No cap")}
+      </div>
+      <div className="planrow">
+        <button className="btn go" disabled={saving} onClick={save}>
+          Save settings
+        </button>
+        <span className={`hint${hint?.warn ? " warn" : ""}`}>
+          {hint?.text ?? "Also required for auto-approve: order paid, unfulfilled, items in stock, request from the order's email, and no earlier automatic change on that order."}
+        </span>
+      </div>
+    </section>
+  );
+}

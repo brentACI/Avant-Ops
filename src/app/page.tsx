@@ -15,6 +15,7 @@ import { SheetError } from "@/components/SheetError";
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
 
 const MODULES: { href: string; title: string; text: string; perm: Permission }[] = [
+  { href: "/cs", title: "Customer service desk", text: "Customer emails as tickets with a draft reply and proposed Shopify actions. Approve, edit or skip each one.", perm: "cs.view" },
   { href: "/inventory", title: "Inventory", text: "US and EU stock, ABC tiers, days of inventory and suggested orders, like the old Snapshot tabs.", perm: "inventory.view" },
   { href: "/po", title: "Purchase orders", text: "Every PO line by status. Open a PO to edit it, add lines, or print the PO or RFQ.", perm: "po.view" },
   { href: "/po/new", title: "New PO", text: "Pick a vendor, enter quantities, and get a Draft PO with current costs.", perm: "po.edit" },
