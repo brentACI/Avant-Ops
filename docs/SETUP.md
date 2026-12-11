@@ -64,3 +64,41 @@ Merge to `main`, then run the same `gcloud run deploy` command. Automatic deploy
 added later with Cloud Build.
 
 Reference: [Configure IAP for Cloud Run](https://docs.cloud.google.com/run/docs/securing/identity-aware-proxy-cloud-run).
+
+## 6. Shopify (order changes)
+
+The Order changes screen talks to Shopify as its own app. Shopify no longer lets you make "custom apps"
+in the store admin, so the app is made in Shopify's **Dev Dashboard** and signs in with its client ID
+and secret (the "client credentials grant"). Tokens last 24 hours and the app renews them itself.
+
+1. Go to the [Dev Dashboard](https://dev.shopify.com/dashboard) with the account that owns the store,
+   and click **Create app** → **Start from Dev Dashboard**. Name it "Avant Ops".
+2. Under **Versions** → create a version with these **Admin API access scopes**, then **Release** it:
+   `read_orders`, `write_orders`, `write_order_edits`, `read_products`, `read_inventory`,
+   `read_merchant_managed_fulfillment_orders`, `read_third_party_fulfillment_orders`,
+   `read_assigned_fulfillment_orders`.
+3. **Install** the app on the Avant store (Home → Install app → pick the store). The store must be in
+   the same Shopify organization as the app.
+4. Under **Settings**, copy the **Client ID** and **Client secret**. Don't paste the secret into chat,
+   email or a file in this repo.
+5. Store the secret in Google Secret Manager and give the app's service account access (Cloud Shell):
+
+   ```bash
+   printf '%s' 'PASTE-THE-CLIENT-SECRET' | gcloud secrets create shopify-client-secret --data-file=- --project avant-ops
+   gcloud secrets add-iam-policy-binding shopify-client-secret --project avant-ops \
+     --member serviceAccount:avant-ops-app@avant-ops.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+   ```
+
+6. Point the Cloud Run service at it (one time; later deploys keep these settings):
+
+   ```bash
+   gcloud run services update avant-ops --region us-west1 --project avant-ops \
+     --update-env-vars SHOPIFY_STORE=c75c99-4.myshopify.com,SHOPIFY_CLIENT_ID=PASTE-THE-CLIENT-ID \
+     --update-secrets SHOPIFY_CLIENT_SECRET=shopify-client-secret:latest
+   ```
+
+7. Open **Order changes** in the app. The red "Shopify isn't connected" note should be gone.
+   Auto-approve starts **off**: try a request or two (they wait for your Approve), then switch it on
+   under **Guardrail settings**.
+
+Locally, put the same three variables in `.env.local` (see `.env.example`).

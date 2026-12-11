@@ -11,6 +11,7 @@ Each phase replaces an Apps Script menu only after the app version has handled r
 | 4. PO/RFQ PDFs | Pick a PO, preview, download PDF (costs hidden for RFQ) | PO Automations project | Planned |
 | 5. Products & COGS | Edit product/vendor data with validation, COGS history, Shopify cost sync | Label Generator COGS menus | Planned |
 | 6. Labels | Case labels, unit barcodes, OTW upload file, drawn in-app (no outside barcode APIs) | Label Generator label menus | Planned |
+| 2b. Order changes | Customer add/remove/swap/cancel requests as tickets; auto-done in Shopify within guardrails (windows, caps, stock, paid, unfulfilled), approve/undo, reply marked sent | Manual Shopify order edits | Built, awaiting Shopify app setup |
 | 7. Scheduled jobs | Inventory/sales refresh and sales emails on Cloud Scheduler | Shopify Daily Automations | Planned |
 
 ## Later

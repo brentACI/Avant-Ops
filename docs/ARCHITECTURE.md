@@ -9,7 +9,7 @@ Browser ──> Identity-Aware Proxy (Google sign-in, avantclimbing.com only)
               ▼
         Google Sheets API ──> Avant Ops Database (read/write)
                          old Product MASTER + PO Tracker (read only, import)
-        Shopify Admin API (later phases)
+        Shopify Admin GraphQL API ──> order look-ups, edits, cancels, refunds (order changes)
 ```
 
 ## Layers
@@ -23,6 +23,10 @@ Browser ──> Identity-Aware Proxy (Google sign-in, avantclimbing.com only)
 | `src/lib/changelog.ts` | One Change Log row per changed field. |
 | `src/lib/schema.ts` | Pure logic: match headers, parse rows, validate values. Unit tested. |
 | `src/lib/sheets.ts` | `SheetsDb`: reads tables, creates tabs, appends rows and updates fields safely. Transport is swappable for tests. |
+| `src/lib/shopify.ts` | Shopify Admin GraphQL client: client-credentials sign-in, token cache, ambiguous-failure flag. Transport is swappable for tests. |
+| `src/lib/order-changes/guardrails.ts` | Pure guardrail checks for order change requests. Unit tested. |
+| `src/lib/order-changes/shopify-orders.ts` | Order look-up, edit preview/commit, refund, cancel. |
+| `src/lib/order-changes/service.ts` | Order change tickets: create, auto-complete, approve, undo, reply status. Every change goes to the Change Log. |
 | `src/lib/user.ts` | Current user from the IAP header; domain check. |
 | `src/app/**` | Screens (Next.js App Router, server components). |
 

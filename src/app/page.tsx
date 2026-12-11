@@ -13,6 +13,12 @@ export default function Home() {
           </Link>
         </li>
         <li>
+          <Link href="/changes">
+            <strong>Order changes</strong>
+            <span>Customer requests to add, remove or swap products, or cancel. Auto-done within guardrails.</span>
+          </Link>
+        </li>
+        <li>
           <Link href="/admin/import">
             <strong>Import</strong>
             <span>One-time copy from the old Product MASTER and PO Tracker, with a totals check.</span>

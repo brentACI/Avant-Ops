@@ -20,6 +20,11 @@ read or write and shows exactly which header is wrong.
 - **PO Lines** (`/po`): every PO line, filtered by status, with totals calculated by the app.
 - **PO editor** (`/po/<number>`): edit status, quantities, costs, lead time, ship method and notes per line,
   or set the whole PO's status. Every save stamps Last Updated / Updated By and is written to the Change Log.
+- **Order changes** (`/changes`): customer requests to add, remove or swap products, or cancel an order,
+  as tickets. A request that passes every guardrail (set at `/changes/settings`: auto-approve on/off,
+  separate edit and cancel windows in hours, optional price caps) is done in Shopify right away and
+  Shopify emails the customer; others wait for Approve. Edits can be undone. The reply stays open until
+  marked sent. Needs the Shopify app from docs/SETUP.md, section 6.
 - **Import** (`/admin/import`): one-time copy from the old sheets with a totals check and a list of
   everything it cleaned up. Runs only into an empty DB.
 - Safe Sheets data layer: header checks, row identity checks and conflict checks before writes.

@@ -15,6 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="brand">Avant Ops</Link>
           <nav>
             <Link href="/po">PO Lines</Link>
+            <Link href="/changes">Order changes</Link>
           </nav>
         </header>
         <main className="content">{children}</main>

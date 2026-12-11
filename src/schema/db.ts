@@ -165,3 +165,59 @@ export const changeLog: TableSchema = {
 
 /** Every DB table, in tab order. */
 export const DB_TABLES = [products, vendors, poLines, cogsHistory, settings, changeLog] as const;
+
+/*
+ * Order changes: customer requests to add, remove or swap products on a Shopify
+ * order, or cancel it. One row per request (a "ticket"). See src/lib/order-changes/.
+ */
+export const ORDER_CHANGE_KINDS = ["Edit", "Cancel"] as const;
+export const ORDER_CHANGE_TICKET_STATUSES = ["Open", "Done"] as const;
+/**
+ * Suggested: waiting for approval. Working: a Shopify call is running.
+ * Check Shopify: a call may or may not have gone through; look before retrying.
+ */
+export const ORDER_CHANGE_ACTION_STATUSES = [
+  "Suggested",
+  "Working",
+  "Auto-completed",
+  "Approved",
+  "Failed",
+  "Check Shopify",
+  "Skipped",
+  "Undone",
+] as const;
+export const ORDER_CHANGE_REPLY_STATUSES = ["To send", "Sent", "Not needed"] as const;
+
+export const orderChanges: TableSchema = {
+  name: "Order Changes",
+  spreadsheet: "db",
+  tab: "Order Changes",
+  headerRow: 1,
+  identity: ["ticketId"],
+  columns: [
+    { key: "ticketId", header: "Ticket ID", type: "string", required: true },
+    { key: "createdAt", header: "Created", type: "string", required: true },
+    { key: "createdBy", header: "Created By", type: "string" },
+    { key: "status", header: "Ticket Status", type: "enum", options: ORDER_CHANGE_TICKET_STATUSES, required: true },
+    { key: "orderNumber", header: "Order #", type: "string", required: true },
+    { key: "orderId", header: "Shopify Order ID", type: "string" },
+    { key: "customerName", header: "Customer Name", type: "string" },
+    { key: "customerEmail", header: "Customer Email", type: "string" },
+    { key: "sourceLink", header: "Source Link", type: "string" },
+    { key: "summary", header: "Request Summary", type: "string" },
+    { key: "kind", header: "Change Type", type: "enum", options: ORDER_CHANGE_KINDS, required: true },
+    /** JSON list of {op: "add"|"remove", sku, quantity}. Empty for cancellations. */
+    { key: "lines", header: "Requested Lines", type: "string" },
+    { key: "suggestedAction", header: "Suggested Action", type: "string" },
+    { key: "priceDifference", header: "Price Difference (USD)", type: "number" },
+    { key: "guardrails", header: "Guardrail Result", type: "string" },
+    { key: "actionStatus", header: "Action Status", type: "enum", options: ORDER_CHANGE_ACTION_STATUSES, required: true },
+    { key: "actionResult", header: "Action Result", type: "string" },
+    /** JSON: what was done in Shopify, enough to undo an edit. */
+    { key: "undoData", header: "Undo Data", type: "string" },
+    { key: "replyDraft", header: "Reply Draft", type: "string" },
+    { key: "replyStatus", header: "Reply Status", type: "enum", options: ORDER_CHANGE_REPLY_STATUSES, required: true },
+    { key: "lastUpdated", header: "Last Updated", type: "string" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+  ],
+};
