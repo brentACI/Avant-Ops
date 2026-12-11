@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
 import { DB_TABLES, productNotes } from "@/schema/db";
 import { FakeSheet } from "./fake-sheet";
-import { addImportedNotes, addProductNote, canChangeNote, editProductNote, parseProductNotes, readProductNotes, skuFamily, summarize } from "@/lib/product-notes";
+import { addImportedNotes, groupChecklist, addProductNote, canChangeNote, editProductNote, parseProductNotes, readProductNotes, skuFamily, summarize } from "@/lib/product-notes";
 
 beforeEach(() => {
   process.env.AVANT_OPS_DB_SHEET_ID = "db";
@@ -56,5 +56,20 @@ describe("product developer notes", () => {
     expect(await addImportedNotes(db, rows)).toEqual({ added: rows.length, skipped: 0 });
     expect(await addImportedNotes(db, rows)).toEqual({ added: 0, skipped: rows.length });
     expect((await db.readTable(productNotes)).length).toBe(rows.length);
+  });
+});
+
+describe("launch groups", () => {
+  const rows = [
+    { sku: "1026-BLK", launchGroup: "1026 launch", launchChecklist: "" },
+    { sku: "1026-RED", launchGroup: "1026 Launch ", launchChecklist: "- [x] Photos" },
+    { sku: "1012-G2-TEAL", launchGroup: "", launchChecklist: "" },
+    { sku: "1012-G2-GREY", launchGroup: null, launchChecklist: "" },
+  ];
+  it("shares one checklist within a launch group", () => {
+    expect(groupChecklist(rows, "1026-BLK", "- [ ] Photos")).toEqual({ body: "- [x] Photos", siblings: ["1026-RED"] });
+  });
+  it("a blank group means the product has its own", () => {
+    expect(groupChecklist(rows, "1012-G2-TEAL", "- [ ] Photos")).toEqual({ body: "- [ ] Photos", siblings: [] });
   });
 });

@@ -10,7 +10,7 @@ import { fmtMoney } from "@/lib/po";
 import { RecordForm } from "@/components/RecordForm";
 import { SheetError } from "@/components/SheetError";
 import { cogsMismatch } from "@/lib/cogs-check";
-import { readProductNotes, skuFamily } from "@/lib/product-notes";
+import { groupChecklist, readProductNotes, skuFamily } from "@/lib/product-notes";
 import { ProductNotes } from "@/components/ProductNotes";
 import { NoteChecklist } from "@/components/NoteChecklist";
 import { checklistFromSteps, progress } from "@/lib/checklist";
@@ -77,7 +77,7 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
       {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
       <OpenIssues sku={sku} rows={issueRows.filter((r) => r.values.sku === sku)} canEdit={user.can("products.edit")} />
       {product.values.status === "Draft" && (
-        <LaunchChecklist sku={sku} body={String(product.values.launchChecklist ?? "") || checklistFromSteps(settings["products.launchChecklist"] ?? "")} canEdit={user.can("products.edit")} />
+        <LaunchChecklist sku={sku} {...groupChecklist(all.map((r) => r.values), sku, checklistFromSteps(settings["products.launchChecklist"] ?? ""))} canEdit={user.can("products.edit")} />
       )}
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
@@ -198,7 +198,7 @@ function OpenIssues({ sku, rows, canEdit }: { sku: string; rows: SheetRecord[]; 
 }
 
 /** Steps to take a Draft product live (steps from Settings → Products). Shown only while the product is Draft. */
-function LaunchChecklist({ sku, body, canEdit }: { sku: string; body: string; canEdit: boolean }) {
+function LaunchChecklist({ sku, body, siblings, canEdit }: { sku: string; body: string; siblings: string[]; canEdit: boolean }) {
   const p = progress(body, null);
   if (!p.total) return null;
   return (
@@ -206,6 +206,11 @@ function LaunchChecklist({ sku, body, canEdit }: { sku: string; body: string; ca
       <h3>
         Launch checklist <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{p.done}/{p.total}</span>
       </h3>
+      {siblings.length > 0 && (
+        <p className="muted small">
+          Shared with {siblings.map((s, i) => <span key={s}>{i ? ", " : ""}<Link className="plain-link" href={`/products/${encodeURIComponent(s)}`}>{s}</Link></span>)} (same Launch Group): one tick counts for all of them.
+        </p>
+      )}
       {canEdit ? (
         <NoteChecklist id={sku} body={body} period={null} action={tickLaunchItem} />
       ) : (

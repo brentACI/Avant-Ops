@@ -118,3 +118,22 @@ export async function addImportedNotes(db: SheetsDb, rows: Row[]): Promise<{ add
   if (fresh.length) await db.appendRows(productNotes, fresh);
   return { added: fresh.length, skipped: rows.length - fresh.length };
 }
+
+/** Products that share a SKU's launch checklist: the others with the same Launch Group (none when it's blank). */
+export function launchSiblings(rows: Row[], sku: string): Row[] {
+  const group = String(rows.find((r) => r.sku === sku)?.launchGroup ?? "").trim().toLowerCase();
+  if (!group) return [];
+  return rows.filter((r) => r.sku !== sku && String(r.launchGroup ?? "").trim().toLowerCase() === group);
+}
+
+/**
+ * The launch checklist a SKU shares with its launch group (Brent, 2026-12-11: colors launched together
+ * share one; later colors can be their own group). This SKU's saved text wins, then the first sibling's,
+ * then the steps from Settings.
+ */
+export function groupChecklist(rows: Row[], sku: string, defaultBody: string): { body: string; siblings: string[] } {
+  const own = rows.find((r) => r.sku === sku);
+  const kin = launchSiblings(rows, sku);
+  const saved = [own, ...kin].map((r) => String(r?.launchChecklist ?? "")).find(Boolean);
+  return { body: saved || defaultBody, siblings: kin.map((r) => String(r.sku)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) };
+}
