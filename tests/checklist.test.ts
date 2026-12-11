@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bodyParts, checklistItems, forRoles, periodOf, progress, setItem } from "@/lib/checklist";
+import { bodyParts, checklistItems, forRoles, periodOf, progress, setItem, checklistFromSteps } from "@/lib/checklist";
 
 const body = "Close the month.\n\n- [x] Expenses — ✓ brent 2026-12-02\n- [ ] Payout entry\n- [x] VAT report — ✓ brent 2026-11-04\nThanks";
 
@@ -27,5 +27,13 @@ describe("note checklists", () => {
     expect(forRoles(null, ["Purchasing"])).toBe(true);
     expect(forRoles("Purchasing", ["Purchasing"])).toBe(true);
     expect(forRoles("Admin", ["Purchasing"])).toBe(false);
+  });
+});
+
+describe("checklistFromSteps", () => {
+  it("turns plain lines into unticked items and keeps existing items", () => {
+    expect(checklistFromSteps("Turn product Active\n\n- Check collections\n- [x] Done already — ✓ brent 2026-12-01\n")).toBe(
+      "- [ ] Turn product Active\n- [ ] Check collections\n- [x] Done already — ✓ brent 2026-12-01",
+    );
   });
 });

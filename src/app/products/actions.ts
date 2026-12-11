@@ -12,7 +12,8 @@ import { createRecords, readSettings, saveRecord, setSetting, validateNew } from
 import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
 import { nextIssueId } from "@/lib/issues";
 import { getColumn } from "@/lib/schema";
-import { SETTING_DEFS } from "@/schema/db";
+import { products, SETTING_DEFS } from "@/schema/db";
+import { checklistFromSteps, setItem } from "@/lib/checklist";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 
 export interface ActionResult {
@@ -137,4 +138,27 @@ export async function saveSettingsAction(_prev: ActionResult | null, form: FormD
   } catch (e) {
     return { ok: false, message: msg(e) };
   }
+}
+
+/**
+ * Ticks or unticks a step of a Draft product's launch checklist. The first tick copies the steps
+ * from Settings onto the product, so later edits to the template don't move its ticks.
+ */
+export async function tickLaunchItem(form: FormData): Promise<void> {
+  const user = await getCurrentUser("products.edit");
+  if (!user) return;
+  const sku = String(form.get("id") ?? "");
+  const line = Number(form.get("line"));
+  const text = String(form.get("text") ?? "");
+  const done = form.get("done") === "1";
+  const db = getDb();
+  const [rows, { values: settings }] = await Promise.all([db.readTable(products), readSettings(db)]);
+  const record = rows.find((r) => r.values.sku === sku);
+  if (!record || !Number.isInteger(line)) return;
+  const saved = String(record.values.launchChecklist ?? "");
+  const body = saved || checklistFromSteps(settings["products.launchChecklist"] ?? "");
+  const next = setItem(body, line, text, done, user.email, todayIso());
+  if (next === null || next === saved) return;
+  await saveRecord(db, user.email, products, record, { launchChecklist: next }, { launchChecklist: record.values.launchChecklist ?? null });
+  refresh();
 }

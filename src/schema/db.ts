@@ -48,6 +48,8 @@ export const products: TableSchema = {
     { key: "heightIn", header: "Height (in)", type: "number" },
     { key: "widthIn", header: "Width (in)", type: "number" },
     { key: "lengthIn", header: "Length (in)", type: "number" },
+    // Ticks on the launch checklist ("- [x] Step — ✓ name date" lines), shown while the product is Draft.
+    { key: "launchChecklist", header: "Launch Checklist", type: "string", addedLater: true },
   ],
 };
 
@@ -164,6 +166,7 @@ export const SETTING_GROUPS = [
   { id: "alerts", title: "Alerts", text: "Where the app emails errors: a connection that stops working, or a scheduled job that fails." },
   { id: "shopify", title: "Shopify", text: "How the nightly sync and the reports read Shopify." },
   { id: "cs", title: "Customer service desk", text: "Order-change guardrails (also on the desk's Settings button) and how replies are signed." },
+  { id: "products", title: "Products", text: "The launch checklist shown on every Draft product." },
   { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, and the Marketing Director cost per week." },
 ] as const;
 
@@ -199,6 +202,7 @@ export const SETTING_DEFS = [
   { key: "cs.editCap", group: "cs", label: "Edit price-change cap in $ (none = no cap)", default: "75" },
   { key: "cs.cancelCap", group: "cs", label: "Cancel refund cap in $ (none = no cap)", default: "none" },
   { key: "cs.signature", group: "cs", label: "Reply signature, added to every desk reply when it's sent. {name} and {title} become the sender's name and title from Users.", default: "----\n{name}\n{title}\nAvant Climbing Innovations\nwww.avantclimbing.com" },
+  { key: "products.launchChecklist", group: "products", label: "Launch checklist steps, one per line (a product that already has ticks keeps its own copy)", default: "Turn the product from Draft to Active\nTurn the product instruction page from draft to active\nCheck the relevant collections\nCheck the product catalogs" },
   { key: "marketing.summaryTo", group: "marketing", label: "Weekly marketing summary: send to (comma-separated emails), when Marketing submits a week", default: "" },
   { key: "marketing.links", group: "marketing", label: "Quick links on the Marketing tab, one per line: Label | URL", default: "Air (media library) | https://app.air.inc/all\nGoogle Ads overview | https://ads.google.com/aw/overview\nMeta Ads Manager | https://adsmanager.facebook.com/adsmanager/manage/campaigns\nContent creation flow (Trello) | https://trello.com/b/67c9ac35caee498f9cdcf2d2/content-creation-flow" },
   { key: "marketing.mdMonthly", group: "marketing", label: "Marketing Director pay per month ($)", default: "3450" },
