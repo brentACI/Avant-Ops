@@ -5,7 +5,8 @@ import { myGmail } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getAsk, getDeskMail, isDemo } from "@/lib/services";
 import { GmailDesk, type CsMail } from "@/lib/cs/gmail";
-import { signerFor } from "@/lib/cs/signature";
+import { signerFor, signReply } from "@/lib/cs/signature";
+import { readCsSettings } from "@/lib/cs/store";
 import { BUCKETS, changedInGmail, readMyGmail, type Bucket } from "@/lib/my-gmail";
 import { runMyGmail } from "@/lib/my-gmail-run";
 import { myGmailOwner } from "@/lib/my-gmail-owner";
@@ -113,14 +114,16 @@ export async function replyMyGmailAction(_prev: ActionResult | null, form: FormD
     if (!to) return { ok: false, message: "Couldn't find who to reply to. Reply in Gmail instead." };
     const subject = /^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`;
     const mail = await ownMail(user.email);
+    const { signature } = await readCsSettings(db);
+    const signed = signReply(body, signature, await signerFor(db, user.email));
     const now = new Date().toISOString();
     if (mode === "draft") {
-      await mail.draft({ to: [to], subject, body, replyToMessageId: last.id });
+      await mail.draft({ to: [to], subject, body: signed, replyToMessageId: last.id });
       await db.updateFields(myGmail, record, { draft: body, updatedAt: now });
       refresh();
       return { ok: true, message: `Saved as a draft in Gmail, to ${to}.` };
     }
-    await mail.send({ to: [to], subject, body, replyToMessageId: last.id });
+    await mail.send({ to: [to], subject, body: signed, replyToMessageId: last.id });
     await desk.archive(it.threadId);
     await db.updateFields(myGmail, record, { status: "done", draft: body, doneNote: "Replied from HQ", updatedAt: now });
     refresh();

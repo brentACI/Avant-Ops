@@ -77,7 +77,7 @@ Buckets:
 - "FYI": worth knowing but nothing to do (a vendor update, a report, a colleague's note).
 - "Filtered": automated mail with no action: order or payment confirmations, receipts, shipping and delivery notices, sign-in alerts that Brent caused, newsletters, marketing, social notifications, calendar acceptances.
 When unsure between buckets, pick the one that shows it to Brent more (Needs you over FYI over Filtered).
-Draft a reply only when replying is the suggestion: short, warm, plain, first person, signed "Brent". Never use em dashes.`;
+Draft a reply only when replying is the suggestion: short, warm, plain, first person. Don't sign it (the app adds Brent's signature). Never use em dashes.`;
 
 export function threadPrompt(msgs: ThreadMessage[]): string {
   const recent = msgs.slice(-4);
