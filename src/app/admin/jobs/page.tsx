@@ -70,6 +70,12 @@ async function Jobs() {
             </tr>
           ))}
           <tr>
+            <td><strong>{JOBS.backup.title}</strong></td>
+            <td>{JOBS.backup.schedule}</td>
+            <td className="wrap small">{JOBS.backup.text} Takes a few minutes.</td>
+            <td><RunJobButton job="backup" emails={false} /></td>
+          </tr>
+          <tr>
             <td><strong>{JOBS["vat-export"].title}</strong></td>
             <td>{JOBS["vat-export"].schedule}</td>
             <td className="wrap small">{JOBS["vat-export"].text}</td>

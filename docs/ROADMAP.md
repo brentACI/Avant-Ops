@@ -342,7 +342,11 @@ on POs, Inventory, Products, Vendors, Sales report and Team Notes (no desk, mark
 - Later: monthly close helpers from the checklist (Shopify payout and fees entry, accrued EU
   fulfillment, inventory value vs books).
 
-### 25. Off-site backup every 2 weeks (added 2026-12-11)
+### 25. Off-site backup every 2 weeks (added 2026-12-11; built)
+
+**Built:** job "Off-site backup" (Scheduled jobs page, Run now), started by the morning run when the
+last one is 14 days old. Writes to the Shared drive "Avant HQ backups" (brent@, app account as Content
+manager; found by name). Needs the Drive API on (`gcloud services enable drive.googleapis.com`).
 
 Besides Cloud SQL's own backups (daily, 7-day point-in-time recovery), a scheduled job every other
 Monday writes a plain copy anyone can open without the app, into a Google Drive folder Brent owns:
