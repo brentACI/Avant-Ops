@@ -9,6 +9,7 @@ import { fmtNum } from "@/lib/po";
 import { SheetError } from "@/components/SheetError";
 import { ImportButton } from "@/components/ImportButton";
 import { ProtectTabsButton } from "@/components/ProtectTabsButton";
+import { TicketImportForm } from "@/components/TicketImportForm";
 
 export default function ImportPage() {
   return (
@@ -24,6 +25,12 @@ export default function ImportPage() {
         asks first. The app&apos;s own saves aren&apos;t affected. Safe to press again; protected tabs are skipped.
       </p>
       <ProtectTabsButton />
+      <h2>Customer service tickets</h2>
+      <p className="muted">
+        Adds desk tickets from a .json file, such as the old desk artifact&apos;s tickets. Tickets already in the CS
+        Tickets tab are skipped, so it&apos;s safe to run twice.
+      </p>
+      <TicketImportForm />
       <Suspense fallback={<p className="muted">Reading the old sheets…</p>}>
         <Preview />
       </Suspense>

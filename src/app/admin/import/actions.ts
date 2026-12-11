@@ -7,6 +7,7 @@ import { planImport } from "@/lib/migrate";
 import { readLegacy, writeImport } from "@/lib/legacy-import";
 import { todayIso } from "@/lib/forms";
 import { DB_TABLES } from "@/schema/db";
+import { addTickets, parseTicketImport } from "@/lib/cs/store";
 
 export interface ImportResult {
   ok: boolean;
@@ -44,5 +45,23 @@ export async function protectTabs(): Promise<ImportResult> {
     return { ok: true, message: "Every tab now asks before a hand edit.", log };
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Adds desk tickets from a JSON file (e.g. the old desk artifact's tickets). Tickets already in the tab are skipped. */
+export async function importTickets(_prev: ImportResult | null, form: FormData): Promise<ImportResult> {
+  const user = await getCurrentUser("import");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose a .json file first." };
+  if (file.size > 5_000_000) return { ok: false, message: "That file is too big for a ticket list." };
+  try {
+    const tickets = parseTicketImport(await file.text());
+    const added = await addTickets(getDb(), tickets);
+    refresh();
+    const skipped = tickets.length - added;
+    return { ok: true, message: `Added ${added} ticket${added === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
+  } catch (e) {
+    return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
   }
 }
