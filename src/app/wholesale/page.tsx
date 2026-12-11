@@ -14,6 +14,7 @@ import { isFollowUpDue, SETTLED_STATUSES } from "@/lib/sales";
 import { SheetError } from "@/components/SheetError";
 import { AutoShopifySync } from "@/components/AutoShopifySync";
 import { SortTh } from "@/components/SortTh";
+import { SelectAll } from "@/components/SelectAll";
 import { parseSort, sortBy } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Wholesale" };
@@ -126,11 +127,26 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
           No shops yet. {user.can("import") ? <>Import a shop list from <Link className="po-link" href="/admin/import">Import</Link>, or add one with New shop.</> : "Add one with New shop."}
         </p>
       ) : (
+        <form method="get" action="/wholesale/bulk">
+        {canEdit && (
+          <div className="bulk-bar sel-toolbar">
+            <span className="sel-hint muted">Tick shops (shift-click for a range) to act on them.</span>
+            <strong className="sel-count" data-selected-count="" />
+            <span className="sel-actions">
+              <span className="tool-group">
+                <span className="tool-label">Bulk</span>
+                <button type="submit" name="do" value="email">Email drafts…</button>
+                <button type="submit" name="do" value="samples" className="secondary">Sample boxes…</button>
+              </span>
+            </span>
+          </div>
+        )}
         <div className="table-wrap">
           <table className="grid">
             <thead>
               <tr>
-                {th("Shop", "shop")}{th("Region", "region")}{th("Tier", "tier")}{th("Status", "status")}{th("Orders", "orders", true)}{th("Spent", "spent", true)}
+                {canEdit && <th><SelectAll name="id" /></th>}
+                {th("Shop", "shop")}{th("Buyer name", "buyer")}{th("Region", "region")}{th("Tier", "tier")}{th("Status", "status")}{th("Orders", "orders", true)}{th("Spent", "spent", true)}
                 {th("Last touch", "lastTouch")}<th>Next action</th>{th("Follow up", "followUp")}{th("Sample", "sample")}
               </tr>
             </thead>
@@ -140,10 +156,12 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
                 const late = isFollowUpDue(v, today);
                 return (
                   <tr key={r.rowNumber} className={late ? "overdue" : undefined}>
+                    {canEdit && <td><input type="checkbox" name="id" value={String(v.id)} aria-label={`Select ${v.name}`} /></td>}
                     <td className="wrap">
                       <Link className="po-link" href={`/wholesale/${encodeURIComponent(String(v.id))}`}>{v.name}</Link>
                       {v.destination && <div className="muted small">{v.destination}</div>}
                     </td>
+                    <td className="wrap">{v.buyer}</td>
                     <td>{v.region}</td>
                     <td>{v.tier}</td>
                     <td><span className={pill(String(v.status ?? ""))}>{v.status}</span></td>
@@ -160,18 +178,20 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
           </table>
           {!shown.length && <p className="muted">No shops match these filters.</p>}
         </div>
+        </form>
       )}
     </>
   );
 }
 
-const SHOP_SORTS = ["shop", "region", "tier", "status", "orders", "spent", "lastTouch", "followUp", "sample"] as const;
+const SHOP_SORTS = ["shop", "buyer", "region", "tier", "status", "orders", "spent", "lastTouch", "followUp", "sample"] as const;
 type ShopSort = (typeof SHOP_SORTS)[number];
 
 function shopSortValue(v: Record<string, CellValue>, key: ShopSort): string | number | null {
   const n = (x: CellValue | undefined) => (x === null || x === undefined || x === "" ? null : Number(x));
   switch (key) {
     case "shop": return String(v.name ?? "");
+    case "buyer": return String(v.buyer ?? "");
     case "region": return String(v.region ?? "");
     case "tier": return String(v.tier ?? "");
     case "status": return SHOP_STATUSES.indexOf(v.status as never);
