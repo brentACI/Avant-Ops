@@ -3,6 +3,7 @@
  * Products → Gaps vs Shopify tab. Reading Shopify takes a few seconds, so the count is kept for
  * 5 minutes per server and dropped after a push or app edit on the Gaps page.
  */
+import { io } from "next/cache";
 import { products } from "@/schema/db";
 import { getDb } from "./sheets";
 import { getShopify } from "./services";
@@ -17,7 +18,8 @@ export function clearGapCount() {
   cached = null;
 }
 
-export function countShopifyGaps(): Promise<number> {
+export async function countShopifyGaps(): Promise<number> {
+  await io(); // the 5-minute clock
   if (cached && Date.now() - cached.at < TTL) return cached.value;
   const value = (async () => {
     const client = getShopify();
