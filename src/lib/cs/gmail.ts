@@ -1,6 +1,8 @@
 /**
  * The desk's mailbox, through the Gmail API with domain-wide delegation (see src/lib/mail.ts).
  *
+ * Replies go out From CS_SEND_AS when set (a "Send mail as" alias in that mailbox, e.g. support@), so the
+ * reply stays in the same thread that was read and archived.
  * Which mailbox: CS_MAILBOX (e.g. support@avantclimbing.com once it is a real Workspace user), else
  * MAIL_FROM. Scope: gmail.modify (read, send, drafts, labels, archive); add it to the service
  * account's delegation entry next to gmail.send (docs/SETUP.md §9).
@@ -92,7 +94,13 @@ export class GmailDesk implements CsMail {
   constructor(
     public mailbox = process.env.CS_MAILBOX || process.env.MAIL_FROM || "",
     private fromName = process.env.CS_FROM_NAME || "Avant Climbing",
+    /** The From address on replies. A Gmail "Send mail as" alias of `mailbox` (e.g. support@), else the mailbox. */
+    public sendAs = process.env.CS_SEND_AS || "",
   ) {}
+
+  private get from() {
+    return this.sendAs || this.mailbox;
+  }
 
   private async call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
     if (!this.mailbox) throw new Error("No desk mailbox: set CS_MAILBOX (or MAIL_FROM). See docs/SETUP.md §9.");
@@ -117,7 +125,7 @@ export class GmailDesk implements CsMail {
     const { threadId, inReplyTo } = await this.replyHeaders(mail.replyToMessageId);
     const r = await this.call<{ id: string; threadId: string }>("messages/send", {
       method: "POST",
-      body: { raw: rawReply(this.mailbox, this.fromName, mail, inReplyTo), ...(threadId ? { threadId } : {}) },
+      body: { raw: rawReply(this.from, this.fromName, mail, inReplyTo), ...(threadId ? { threadId } : {}) },
     });
     return { id: r.id, threadId: r.threadId, url: threadUrl(this.mailbox, r.threadId) };
   }
@@ -126,7 +134,7 @@ export class GmailDesk implements CsMail {
     const { threadId, inReplyTo } = await this.replyHeaders(mail.replyToMessageId);
     const r = await this.call<{ id: string; message: { threadId: string } }>("drafts", {
       method: "POST",
-      body: { message: { raw: rawReply(this.mailbox, this.fromName, mail, inReplyTo), ...(threadId ? { threadId } : {}) } },
+      body: { message: { raw: rawReply(this.from, this.fromName, mail, inReplyTo), ...(threadId ? { threadId } : {}) } },
     });
     return { id: r.id, url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(this.mailbox)}#drafts` };
   }
