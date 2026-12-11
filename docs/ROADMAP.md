@@ -103,7 +103,7 @@ Notes.** Steps the app can check itself (a product is Active in Shopify, a PO ex
 | Shipping revamp, bank changeover | One-off Notes checklists; shipping archived (done), bank changeover open (Backblaze, Allstate left). |
 
 Phases:
-1. Checklists in App Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Every note and checklist gets an **Assigned role** dropdown (All, Admin, Purchasing, Product developer, Customer service): your role's items come first, and a due checklist shows on Home for that role. Then archive the Google Doc with a link to App Notes.
+1. Checklists in App Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Every note and checklist gets an **Assigned role** dropdown (All, Admin, Purchasing, Product developer, Customer service): your role's items come first, and a due checklist shows on Home for that role. Then archive the Google Doc with a link to App Notes. **In review (#21).** Until phase 2, monthly inventory ordering is a Notes checklist too (Purchasing, monthly).
 2. PO placing/receiving checklist on the PO page.
 3. Product development data (stage, quotes, timeline, notes); move the 1026–1031 notes in.
 4. Self-checking launch checklist (may need the publications read scope).
