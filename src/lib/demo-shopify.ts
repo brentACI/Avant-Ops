@@ -126,6 +126,21 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
             })),
           ),
         };
+      } else if (q.includes("orders(first: 1, sortKey: CREATED_AT)")) {
+        // Marketing weekly numbers: every other retail order is the customer's first.
+        const m = String(variables.query ?? "").match(/created_at:>=(\S+) created_at:<=(\S+)/);
+        data = {
+          orders: page(
+            store.orders
+              .map((o, i) => ({ o, i }))
+              .filter(({ o }) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) <= m[2]))
+              .map(({ o, i }) => {
+                const id = `gid://shopify/Order/${5550000000000 + i}`;
+                const cid = o.customer?.id ?? `gid://shopify/Customer/${100 + i}`;
+                return { id, createdAt: o.createdAt, totalPriceSet: o.totalPriceSet, customer: { id: cid, orders: { nodes: [{ id: i % 2 === 0 ? id : "gid://shopify/Order/1" }] } } };
+              }),
+          ),
+        };
       } else if (q.includes("orders(")) {
         const m = String(variables.query ?? "").match(/created_at:>=(\S+) created_at:<=(\S+)/);
         const inRange = (o: ShopifyOrder) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) <= m[2]);

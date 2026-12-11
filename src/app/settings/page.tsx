@@ -42,7 +42,7 @@ async function Settings() {
     defs: SETTING_DEFS.filter((d) => d.group === g.id).map((d) => ({
       key: d.key,
       label: d.label,
-      multiline: /address|terms|billTo|requirements|signature/.test(d.key) || d.key.startsWith("warehouse."),
+      multiline: /address|terms|billTo|requirements|signature|links/.test(d.key) || d.key.startsWith("warehouse."),
     })),
   }));
   return (

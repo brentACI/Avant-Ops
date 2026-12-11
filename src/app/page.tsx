@@ -74,7 +74,7 @@ async function HomeFor() {
   );
 }
 
-/** Monthly checklists in App Notes not finished this month, for this person's roles (admins see all). */
+/** Monthly checklists in Team Notes not finished this month, for this person's roles (admins see all). */
 async function DueChecklists() {
   const user = await getAppUser();
   if (!user) return null;

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "New note" };
 export default function NewNotePage() {
   return (
     <section>
-      <p><Link href="/notes" className="back">← All app notes</Link></p>
+      <p><Link href="/notes" className="back">← All team notes</Link></p>
       <h1>New note</h1>
       <RecordForm mode="create" table="notes" values={{ category: "How-to" }} fields={fieldDefs(notes, NOTE_EDITABLE_FIELDS)} />
     </section>

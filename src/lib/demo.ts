@@ -2,7 +2,9 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, csTickets, notes, poLines, productIssues, productNotes, products, settings, vendors } from "@/schema/db";
+import { DB_TABLES, csTickets, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, vendors } from "@/schema/db";
+import { previousWeeks, shiftDate } from "./reports";
+import { todayIso } from "./forms";
 import { inventorySync } from "@/schema/legacy";
 import { MemorySheet } from "./memory-sheet";
 import type { TableSchema } from "@/schema/types";
@@ -47,6 +49,7 @@ export function demoSheet(): MemorySheet {
     { key: "warehouse.us", value: "OTW Warehouse\n456 Example Ave\nReno, NV 89502\nUSA" },
     { key: "company.billTo", value: "Avant Climbing Innovations LLC\n123 Example St\nBend, OR 97701\nUnited States" },
     { key: "po.terms", value: "Please confirm the order and ship date within 3 business days." },
+    { key: "marketing.summaryTo", value: "owner@example.com" },
     { key: "po.requirements", value: "PO Requirements — Avant Climbing Innovations\n\nINSPECTION SAMPLE REQUIREMENTS\n• Each PO batch must include 5 inspection sample pieces sent to the US Design Office (Ship by Air Express).\n• Samples must be randomly selected to represent the quality of the entire batch.\n\nSKU PACKAGING REQUIREMENTS\n• See the \"Production Specifications\" document for unit packaging requirements of each SKU.\n\nCASE & SHIPPING CARTON LABELING REQUIREMENTS\nCase Carton (Inner Carton or Bulk Polybag) Requirements:\n• Each case carton must contain only one SKU (No mixed SKUs inside cases).\n• Label each case with the provided \"Case Label\", which will include:\n   - Case ID\n   - Product SKU\n   - Quantity per Case\n\nShipping Carton (Outer / Master Carton) Requirements:\n• Shipping cartons may contain multiple SKUs, if all SKUs are labeled on the exterior.\n\nFULL ADDRESSES\nUS Warehouse:\nOTW Warehouse, 456 Example Ave, Reno, NV 89502, USA" },
     { key: "warehouse.nl", value: "NL Warehouse\nVoorbeeldstraat 1\n1234 AB Amsterdam\nNetherlands" },
   ];
@@ -77,6 +80,22 @@ export function demoSheet(): MemorySheet {
   tabs[settings.tab] = tab(settings, s);
   tabs[notes.tab] = tab(notes, n);
   tabs[productIssues.tab] = tab(productIssues, iss);
+  // Four submitted weeks before last week, so the Marketing tab has history and last week is due.
+  const lastWeek = previousWeeks(todayIso()).start;
+  tabs[marketingWeekly.tab] = tab(
+    marketingWeekly,
+    [
+      [14200.5, 131, 64.1, 3, 1, 1, 98000, 120500, 540.2, 5.6, 0, 0],
+      [15798.91, 152, 63.35, 3, 0, 2, 63165, 45492, 476.16, 4.96, 0, 0],
+      [11382.88, 93, 73.09, 3, 0, 2, 35653, 77898, 485.9, 7.65, 250, 0],
+      [9328.93, 108, 61.26, 3, 0, 1, 175043, 186714, 359.04, 6.2, 0, 400],
+    ].map(([retailSales, firstTimeCustomers, aov, reels, photos, emails, fbReach, igReach, adSpend, roas, hardware, talent], i) => ({
+      weekStart: shiftDate(lastWeek, -7 * (i + 1)),
+      retailSales, firstTimeCustomers, aov, retailOrders: Math.round(retailSales / aov),
+      reels, photos, emails, fbReach, igReach, adSpend, roas, hardware, talent, mdCost: 948.75,
+      submittedAt: "2026-12-01T19:00:00.000Z", submittedBy: "marketing@avantclimbing.com",
+    })),
+  );
   tabs[productNotes.tab] = tab(productNotes, [
     { id: "PN-1", family: "1026", topic: "Quote", at: "2026-07-27", by: "Brent", text: "Jason: custom hex drive screws, 20,000 pcs at $0.035, $200 mold fee." },
     { id: "PN-2", family: "1026", topic: "Quote", at: "2026-10-12", by: "Brent", text: "Two mold options:\n\n- $265 mold (MOQ 500): $2.65/unit\n- $960 stamping mold (MOQ 1000–3000): $2.00/unit" },

@@ -1,5 +1,5 @@
 /**
- * Checklists inside App Notes. A note's body is plain text; lines like "- [ ] Do this" are
+ * Checklists inside Team Notes. A note's body is plain text; lines like "- [ ] Do this" are
  * checklist items. Ticking one rewrites that line as "- [x] Do this — ✓ brent 2026-12-03", so the
  * sheet shows who ticked it and when. A monthly checklist counts only this month's ticks, so it
  * starts over on the 1st without any job touching the sheet.

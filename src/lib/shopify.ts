@@ -413,3 +413,31 @@ export async function setUnitCost(client: ShopifyClient, inventoryItemId: string
   const errs = data.inventoryItemUpdate.userErrors;
   return errs.length ? errs.map((e) => e.message).join("; ") : null;
 }
+
+export interface MarketingOrder {
+  id: string;
+  createdAt: string;
+  totalPriceSet: { shopMoney: { amount: string } };
+  /** `orders(first: 1)` is the customer's first order ever, so this order is a first purchase when the ids match. */
+  customer: { id: string; orders: { nodes: { id: string }[] } } | null;
+}
+
+/** Orders in a date range with what the Marketing weekly numbers need (total, and whether it's the customer's first order). */
+export async function fetchMarketingOrders(client: ShopifyClient, fromDate: string, toDate: string): Promise<MarketingOrder[]> {
+  return paginate<MarketingOrder, { orders: Page<never> }>(
+    client,
+    `query($cursor: String, $query: String!) {
+      orders(first: 100, after: $cursor, query: $query, sortKey: CREATED_AT) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id
+          createdAt
+          totalPriceSet { shopMoney { amount } }
+          customer { id orders(first: 1, sortKey: CREATED_AT) { nodes { id } } }
+        }
+      }
+    }`,
+    { query: `created_at:>=${fromDate} created_at:<=${toDate}` },
+    (d) => d.orders,
+  );
+}
