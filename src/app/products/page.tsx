@@ -8,6 +8,7 @@ import { fmtMoney, fmtNum } from "@/lib/po";
 import { SheetError } from "@/components/SheetError";
 import { SortTh } from "@/components/SortTh";
 import { SelectAll } from "@/components/SelectAll";
+import { ProductsNav } from "@/components/ProductsNav";
 import { heatScale } from "@/lib/heat";
 import { parseSort, sortBy } from "@/lib/sort";
 import { cogsMismatch } from "@/lib/cogs-check";
@@ -20,11 +21,10 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
       <div className="page-head">
         <h1>Products</h1>
         <span className="head-actions">
-          <Link href="/products/issues" className="button secondary">Issues</Link>
-          <Link href="/products/shopify-costs" className="button secondary">COGS vs Shopify</Link>
           <Link href="/products/new" className="button">New product</Link>
         </span>
       </div>
+      <ProductsNav active="/products" />
       <Suspense fallback={<p className="muted">Loading products…</p>}>
         <ProductList searchParams={searchParams} />
       </Suspense>
@@ -74,18 +74,31 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
         ))}
       </nav>
       <form method="get" action="/labels">
-      <div className="bulk-bar">
-        <span className="muted">{shown.length} products · tick some (shift-click for a range), then:</span>
+      <div className="bulk-bar sel-toolbar">
+        <span className="sel-hint muted">{shown.length} products. Tick rows (shift-click for a range) to act on them.</span>
         <strong className="sel-count" data-selected-count="" />
-        {user.can("products.edit") && <button type="submit" formAction="/products/bulk-edit">Edit selected products…</button>}
-        {user.can("labels.edit") && (
-          <>
-            <button type="submit" name="type" value="case" className="secondary">Case labels</button>
-            <button type="submit" name="type" value="unit" className="secondary">Unit barcodes</button>
-            <button type="submit" name="type" value="unit-origin" className="secondary">Unit barcodes with origin</button>
-            <button type="submit" formAction="/products/otw-upload" className="secondary">OTW upload file</button>
-          </>
-        )}
+        <span className="sel-actions">
+          {user.can("products.edit") && (
+            <span className="tool-group">
+              <span className="tool-label">Edit</span>
+              <button type="submit" formAction="/products/bulk-edit">Bulk edit…</button>
+            </span>
+          )}
+          {user.can("labels.edit") && (
+            <>
+              <span className="tool-group">
+                <span className="tool-label">Print labels</span>
+                <button type="submit" name="type" value="case" className="secondary">Case labels</button>
+                <button type="submit" name="type" value="unit" className="secondary">Unit barcodes</button>
+                <button type="submit" name="type" value="unit-origin" className="secondary">Unit barcodes + origin</button>
+              </span>
+              <span className="tool-group">
+                <span className="tool-label">Export</span>
+                <button type="submit" formAction="/products/otw-upload" className="secondary">OTW upload file</button>
+              </span>
+            </>
+          )}
+        </span>
       </div>
       <div className="table-wrap">
         <table className="grid">
