@@ -11,12 +11,22 @@ import { answerQuestion, sourcesFor } from "@/lib/ask";
 export const metadata: Metadata = { title: "Ask" };
 
 /** Answers from the Question bar (top right). Claude reads only the tables this person's role can open. */
-export default async function AskPage({ searchParams }: PageProps<"/ask">) {
-  const q = (await searchParams).q;
-  const question = (typeof q === "string" ? q : "").trim().slice(0, 1000);
+export default function AskPage({ searchParams }: PageProps<"/ask">) {
   return (
     <section className="ask-page">
       <h1>Ask</h1>
+      <Suspense fallback={null}>
+        <AskBody searchParams={searchParams} />
+      </Suspense>
+    </section>
+  );
+}
+
+async function AskBody({ searchParams }: { searchParams: PageProps<"/ask">["searchParams"] }) {
+  const q = (await searchParams).q;
+  const question = (typeof q === "string" ? q : "").trim().slice(0, 1000);
+  return (
+    <>
       <form action="/ask" className="ask-big">
         <input name="q" defaultValue={question} placeholder="Ask about products, POs, inventory, shops…" aria-label="Your question" autoFocus={!question} />
         <button type="submit">Ask</button>
@@ -28,7 +38,7 @@ export default async function AskPage({ searchParams }: PageProps<"/ask">) {
       ) : (
         <Sources />
       )}
-    </section>
+    </>
   );
 }
 
