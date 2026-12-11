@@ -10,6 +10,7 @@ import { NoteChecklist } from "@/components/NoteChecklist";
 import { periodOf, progress } from "@/lib/checklist";
 import { todayIso } from "@/lib/forms";
 import { SheetError } from "@/components/SheetError";
+import { DeleteNoteButton } from "@/components/DeleteNoteButton";
 
 export default function NotePage({ params }: PageProps<"/notes/[id]">) {
   return (
@@ -45,7 +46,7 @@ async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) 
     <>
       <h1>{v.title}</h1>
       <p className="muted small">
-        {v.category}{v.assignedRole ? ` · for ${v.assignedRole}` : ""}{v.updatedAt ? ` · updated ${v.updatedAt}` : ""}{v.updatedBy ? ` by ${v.updatedBy}` : ""}
+        {v.category}{v.assignedRole ? ` · for ${v.assignedRole}` : " · for all"}{v.updatedAt ? ` · updated ${v.updatedAt}` : ""}{v.updatedBy ? ` by ${v.updatedBy}` : ""}
       </p>
       {p.total > 0 && (
         <p className={`checklist-progress ${p.done === p.total ? "ok" : ""}`}>
@@ -56,6 +57,7 @@ async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) 
       <details className="edit-note">
         <summary className="button secondary">Edit note</summary>
         <RecordForm mode="edit" table="notes" id={id} rowNumber={note.rowNumber} values={v} fields={fieldDefs(notes, NOTE_EDITABLE_FIELDS)} readOnly={!user.can("notes.edit")} />
+        {user.can("notes.edit") && <DeleteNoteButton id={id} title={String(v.title ?? "")} />}
       </details>
     </>
   );

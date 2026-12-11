@@ -574,3 +574,13 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .po-close label.block { flex-direction: row; font-size: 13px; color: var(--charcoal); max-width: 640px; }
 .pill-partial { background: #fff1c9; color: #7a5600; margin-left: 6px; }
 .pill-received { background: #e2f0e4; color: #1f6b2e; }
+
+/* Delete note, with an "Are you sure?" step */
+.delete-note { margin-top: 12px; }
+.delete-note .danger-link { background: none; border: 0; padding: 0; min-height: 0; color: var(--danger); text-decoration: underline; cursor: pointer; font-size: 13px; }
+.delete-note.confirm { border: 1px solid var(--danger); background: #fff5f5; border-radius: 8px; padding: 12px 14px; max-width: 560px; }
+.delete-note.confirm .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+.brand-card { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; max-width: 420px; }
+.brand-card:hover { border-color: var(--red-2); }
