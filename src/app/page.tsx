@@ -139,7 +139,7 @@ async function HomeKpis() {
   return (
     <>
       <div className="kpis">
-        {tickets && <Link href="/cs" className={`kpi ${tickets.length ? "alert" : "good"}`}>
+        {tickets && <Link href="/customerservice" className={`kpi ${tickets.length ? "alert" : "good"}`}>
           <span className="kpi-label">Open customer service tickets</span>
           <strong className="kpi-value">{tickets.length}</strong>
           <span className="kpi-note">{tickets.length ? `${tickets.filter((t) => t.priority === "high").length} high priority` : "Inbox zero"}</span>

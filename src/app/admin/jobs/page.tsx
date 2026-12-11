@@ -69,6 +69,12 @@ async function Jobs() {
               <td><RunJobButton job={name} emails={name !== "sync-inventory"} /></td>
             </tr>
           ))}
+          <tr>
+            <td><strong>{JOBS["vat-export"].title}</strong></td>
+            <td>{JOBS["vat-export"].schedule}</td>
+            <td className="wrap small">{JOBS["vat-export"].text}</td>
+            <td><Link className="button secondary" href="/admin/vat">Open / download</Link></td>
+          </tr>
         </tbody>
       </table>
       <h2>Recent runs</h2>

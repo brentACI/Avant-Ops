@@ -18,7 +18,7 @@ type Badge = "tickets" | "toOrder" | "marketingDue" | "followUps";
 
 // Vendors lives under Products as a tab. Someone who can see vendors but not products still gets the menu item, pointing at Vendors.
 const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge; orPerm?: Permission; orHref?: string }[] = [
-  { href: "/cs", label: "Customer service", perm: "cs.view", badge: "tickets" },
+  { href: "/customerservice", label: "Customer service", perm: "cs.view", badge: "tickets" },
   { href: "/po", label: "POs", perm: "po.view" },
   { href: "/inventory", label: "Inventory", perm: "inventory.view", badge: "toOrder" },
   { href: "/products", label: "Products", perm: "products.view", orPerm: "vendors.view", orHref: "/vendors" },

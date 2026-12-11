@@ -1,5 +1,5 @@
 /**
- * Desk steps shared by the desk screen (src/app/cs/actions.ts) and the Claude connector
+ * Desk steps shared by the desk screen (src/app/customerservice/actions.ts) and the Claude connector
  * (src/lib/mcp/tools.ts), so both follow the same rules. The caller checks the person's role first.
  */
 import { csTickets } from "@/schema/db";
