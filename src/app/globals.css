@@ -685,3 +685,5 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .readonly-value { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 2px; font-weight: 600; }
 .receive-all { margin: 10px 0; }
 .po-details { flex-wrap: wrap; }
+.gap-head { display: flex; align-items: center; gap: 10px; margin-top: 28px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+.gap-jump { margin: 8px 0 0; }
