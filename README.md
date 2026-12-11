@@ -20,6 +20,17 @@ read or write and shows exactly which header is wrong.
 - **PO Lines** (`/po`): every PO line, filtered by status, with totals calculated by the app.
 - **PO editor** (`/po/<number>`): edit status, quantities, costs, lead time, ship method and notes per line,
   or set the whole PO's status. Every save stamps Last Updated / Updated By and is written to the Change Log.
+- **New PO** (`/po/new`) and **Add lines**: pick a vendor, enter US/NL/office quantities, get Draft lines with
+  the product's current cost, barcodes, lead time and estimated shipping.
+- **Printable PO and RFQ** (`/po/<number>/print`): branded document; Print / Save as PDF from the browser.
+  The RFQ hides costs.
+- **Reorder** (`/reorder`): stock and 90-day sales per warehouse (from the Inventory Sync sheet), open POs,
+  and suggested quantities in whole cases; selected lines become one Draft PO per vendor.
+- **Products** and **Vendors**: search, edit and create. A COGS change is also written to COGS History.
+- **Notes** (`/notes`): brand standards, how-tos and reference info (the stuff that used to sit in stray
+  sheet cells), searchable and stored in the DB's Notes tab. The import turns the reference rows under the
+  old Product List into a note.
+- **Settings**: company details, ship-to addresses, PO terms and reorder rules.
 - **Order changes** (`/changes`): customer requests to add, remove or swap products, or cancel an order,
   as tickets. A request that passes every guardrail (set at `/changes/settings`: auto-approve on/off,
   separate edit and cancel windows in hours, optional price caps) is done in Shopify right away and
@@ -46,6 +57,7 @@ npm run dev                        # http://localhost:3000
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Local dev server |
+| `npm run dev:demo` | Local dev server with built-in sample data (no Google access needed) |
 | `npm test` | Unit tests (no network, no real sheets) |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint |

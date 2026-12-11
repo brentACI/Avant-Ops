@@ -1,0 +1,59 @@
+/**
+ * Demo data for local development and screenshots: `npm run dev:demo`.
+ * Never used in production (see getDb in sheets.ts).
+ */
+import { DB_TABLES, notes, poLines, products, settings, vendors } from "@/schema/db";
+import { inventorySync } from "@/schema/legacy";
+import { MemorySheet } from "./memory-sheet";
+import type { TableSchema } from "@/schema/types";
+import type { CellValue } from "@/schema/types";
+
+function tab(table: TableSchema, rows: Record<string, CellValue | undefined>[]): CellValue[][] {
+  return [table.columns.map((c) => c.header), ...rows.map((r) => table.columns.map((c) => r[c.key] ?? ""))];
+}
+
+export function demoSheet(): MemorySheet {
+  const p = [
+    { sku: "1001", name: "Quick-Fire Cam Release (3 Pack)", status: "Active", caseQty: 50, primaryVendor: "Northwind Webbing Co.", leadTimeDays: 45, unitCost: 1.15, shippingCostEstimate: 0.12, cogs: 1.27, retailPrice: 14.95, unitBarcode: "198168000011" },
+    { sku: "1002", name: "Soft-Cinch Backfeed Preventer (5 Pack)", status: "Active", caseQty: 100, primaryVendor: "Northwind Webbing Co.", leadTimeDays: 45, unitCost: 0.82, shippingCostEstimate: 0.08, cogs: 0.9, retailPrice: 12.95 },
+    { sku: "1004", name: "LRS Chest Harness", status: "Active", caseQty: 25, primaryVendor: "Harbor Buckle Ltd.", leadTimeDays: 120, unitCost: 9.4, shippingCostEstimate: 0.6, cogs: 10, retailPrice: 59.95, unitBarcode: "198168000042" },
+    { sku: "1016", name: "Rip Strip Rope Protector", status: "Active", caseQty: 50, primaryVendor: "Summit Sports Products", leadTimeDays: 120, unitCost: 3.1, shippingCostEstimate: 0.25, cogs: 3.35, retailPrice: 24.95 },
+    { sku: "1025", name: "Rip-Strip HD Rope Protector", status: "Active", primaryVendor: "Summit Sports Products", leadTimeDays: 120, unitCost: 4.2, retailPrice: 29.95 },
+  ];
+  const v = [
+    { name: "Northwind Webbing Co.", contactName: "Lily Chen", email: "sales@example.com", paymentTerms: "30% deposit, 70% before shipping" },
+    { name: "Harbor Buckle Ltd.", contactName: "Kevin Wu", email: "kevin@example.com", paymentTerms: "Net 30" },
+    { name: "Summit Sports Products", contactName: "Anna Lin", email: "anna@example.com", paymentTerms: "50/50" },
+  ];
+  const l = [
+    { lineId: "83-1004", poNumber: "83", sku: "1004", status: "Ordered", vendor: "Harbor Buckle Ltd.", productName: "LRS Chest Harness", caseQty: 25, usQty: 400, nlQty: 200, unitCost: 9.4, shippingCost: 310, leadTimeDays: 120, shippingMethod: "Sea", dateCreated: "2026-09-02" },
+    { lineId: "84-1001", poNumber: "84", sku: "1001", status: "Draft", vendor: "Northwind Webbing Co.", productName: "Quick-Fire Cam Release (3 Pack)", caseQty: 50, usQty: 500, nlQty: 250, unitCost: 1.15, shippingCost: 90, leadTimeDays: 45, dateCreated: "2026-12-08" },
+    { lineId: "84-1002", poNumber: "84", sku: "1002", status: "Draft", vendor: "Northwind Webbing Co.", productName: "Soft-Cinch Backfeed Preventer (5 Pack)", caseQty: 100, usQty: 1000, nlQty: 500, unitCost: 0.82, shippingCost: 120, leadTimeDays: 45, dateCreated: "2026-12-08" },
+  ];
+  const inv = [
+    { sku: "1001", name: "Quick-Fire Cam Release (3 Pack)", usAvailable: 97, nlAvailable: 109, usSales90: 146, nlSales90: 134, updatedAt: "2026-12-10 18:19:35", status: "Active" },
+    { sku: "1002", name: "Soft-Cinch", usAvailable: 818, nlAvailable: 640, usSales90: 368, nlSales90: 293, updatedAt: "2026-12-10 18:19:35", status: "Active" },
+    { sku: "1004", name: "LRS Chest Harness", usAvailable: 150, nlAvailable: 76, usSales90: 211, nlSales90: 137, updatedAt: "2026-12-10 12:12:05", status: "Active" },
+    { sku: "1016", name: "Rip Strip", usAvailable: 565, nlAvailable: 120, usSales90: 826, nlSales90: 300, updatedAt: "2026-12-10 18:19:35", status: "Active" },
+    { sku: "1025", name: "Rip-Strip HD", usAvailable: 518, nlAvailable: 90, usSales90: 287, nlSales90: 160, updatedAt: "2026-12-10 18:19:35", status: "Active" },
+  ];
+  const s = [
+    { key: "company.name", value: "Avant Climbing Innovations" },
+    { key: "company.address", value: "123 Example St\nBend, OR 97701\nUSA" },
+    { key: "warehouse.us", value: "OTW Warehouse\n456 Example Ave\nReno, NV 89502\nUSA" },
+    { key: "warehouse.nl", value: "NL Warehouse\nVoorbeeldstraat 1\n1234 AB Amsterdam\nNetherlands" },
+  ];
+  const n = [
+    { id: "color-suffix-standards", title: "Color Suffix Standards", category: "Brand", body: "SKU suffixes for color variants.\n\nBlack: BLK\nSilver / Natural: SLV\nRed: RED\nBlue: BLU", updatedAt: "2026-12-10" },
+    { id: "new-product-checklist", title: "New product checklist", category: "How-to", body: "1. Create the product in Shopify.\n2. Add it under Products with unit cost, case qty and barcode.\n3. Generate a UPC-A at https://example.com/upc and set DPI in settings.", updatedAt: "2026-12-10" },
+  ];
+  const tabs: Record<string, CellValue[][]> = {};
+  for (const t of DB_TABLES) tabs[t.tab] = tab(t, []);
+  tabs[products.tab] = tab(products, p);
+  tabs[vendors.tab] = tab(vendors, v);
+  tabs[poLines.tab] = tab(poLines, l);
+  tabs[settings.tab] = tab(settings, s);
+  tabs[notes.tab] = tab(notes, n);
+  tabs[inventorySync.tab] = tab(inventorySync, inv);
+  return new MemorySheet(tabs);
+}

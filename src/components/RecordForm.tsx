@@ -1,0 +1,92 @@
+"use client";
+
+import { useActionState } from "react";
+import { createRecordAction, saveRecordAction, type ActionResult } from "@/app/products/actions";
+import type { CellValue } from "@/schema/types";
+
+export interface FieldDef {
+  key: string;
+  label: string;
+  type: "string" | "number" | "date" | "enum";
+  options?: readonly string[];
+  wide?: boolean;
+  multiline?: boolean;
+  required?: boolean;
+  /** Suggestions for a text field (datalist). */
+  suggestions?: string[];
+}
+
+function str(v: CellValue | undefined): string {
+  return v === null || v === undefined ? "" : String(v);
+}
+
+/**
+ * Edit or create form for one product or vendor. In edit mode only changed
+ * fields are sent, with the values shown at load time for the conflict check.
+ */
+export function RecordForm({
+  mode,
+  table,
+  id,
+  rowNumber,
+  fields,
+  values,
+}: {
+  mode: "edit" | "create";
+  table: "products" | "vendors" | "notes";
+  id?: string;
+  rowNumber?: number;
+  fields: FieldDef[];
+  values: Record<string, CellValue>;
+}) {
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>(
+    mode === "edit" ? saveRecordAction : createRecordAction,
+    null,
+  );
+  return (
+    <form action={action} className="card" key={JSON.stringify(values)}>
+      <input type="hidden" name="table" value={table} />
+      {mode === "edit" && (
+        <>
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="rowNumber" value={rowNumber} />
+        </>
+      )}
+      <div className="fields">
+        {fields.map((f) => (
+          <label key={f.key} className={f.wide ? "wide" : undefined}>
+            {f.label}
+            {f.required && mode === "create" ? " *" : ""}
+            {f.type === "enum" ? (
+              <select name={`f_${f.key}`} defaultValue={str(values[f.key]) || f.options?.[0]}>
+                {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : f.multiline ? (
+              <textarea name={`f_${f.key}`} rows={f.key === "body" ? 16 : 3} defaultValue={str(values[f.key])} />
+            ) : (
+              <input
+                name={`f_${f.key}`}
+                type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
+                step={f.type === "number" ? "any" : undefined}
+                defaultValue={str(values[f.key])}
+                list={f.suggestions ? `dl-${f.key}` : undefined}
+              />
+            )}
+            {mode === "edit" && <input type="hidden" name={`o_${f.key}`} value={str(values[f.key])} />}
+            {f.suggestions && (
+              <datalist id={`dl-${f.key}`}>
+                {f.suggestions.map((s) => <option key={s} value={s} />)}
+              </datalist>
+            )}
+          </label>
+        ))}
+      </div>
+      <div className="line-actions">
+        <button type="submit" disabled={pending}>
+          {pending ? "Saving…" : mode === "edit" ? "Save changes" : "Create"}
+        </button>
+        {state && <span className={state.ok ? "ok" : "fail"} role="status">{state.message}</span>}
+      </div>
+    </form>
+  );
+}

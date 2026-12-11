@@ -230,8 +230,19 @@ export class SheetsDb {
 }
 
 let db: SheetsDb | undefined;
-/** Shared instance for server code. */
+/**
+ * Shared instance for server code. With DEMO_DATA=1 outside production it uses
+ * in-memory sample data instead of Google Sheets (`npm run dev:demo`).
+ */
 export function getDb(): SheetsDb {
-  db ??= new SheetsDb();
+  if (!db) {
+    if (process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production") {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { demoSheet } = require("./demo") as typeof import("./demo");
+      db = new SheetsDb(demoSheet());
+    } else {
+      db = new SheetsDb();
+    }
+  }
   return db;
 }

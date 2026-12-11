@@ -42,16 +42,19 @@ describe("planImport", () => {
     expect(plan.warnings[0]).toMatch(/more than once/);
   });
 
-  it("blocks on unknown statuses and maps known aliases", () => {
+  it("imports unknown statuses as Closed with a warning and maps known aliases", () => {
     const plan = planImport({ ...empty, poLines: [legacyLine(6, { status: "Lost" }), legacyLine(7, { sku: "2", status: "cancelled" })] }, "2026-12-11");
-    expect(plan.errors[0]).toMatch(/status "Lost"/);
-    expect(plan.poLines[0].status).toBe("Canceled");
+    expect(plan.errors).toEqual([]);
+    expect(plan.warnings.join("\n")).toMatch(/status "Lost".*imported as Closed/);
+    expect(plan.poLines.map((l) => l.status)).toEqual(["Closed", "Canceled"]);
   });
 
   it("flags subtotal mismatches and sheet errors in numbers", () => {
     const plan = planImport({ ...empty, poLines: [legacyLine(6, { lineSubtotal: 150, unitCost: "#DIV/0!" })] }, "2026-12-11");
     expect(plan.warnings.join("\n")).toMatch(/unitCost was "#DIV\/0!"/);
-    expect(plan.errors.join("\n")).toMatch(/Subtotal/);
+    expect(plan.errors).toEqual([]);
+    expect(plan.warnings[0]).toMatch(/^Subtotal \(USD\): old sheet 150, import 0/);
+    expect(plan.totals.find((t) => t.label === "Subtotal (USD)")?.matches).toBe(false);
   });
 
   it("cleans products: duplicates, missing names, bad numbers, statuses", () => {
@@ -69,5 +72,31 @@ describe("planImport", () => {
     expect(plan.products).toHaveLength(1);
     expect(plan.products[0]).toMatchObject({ sku: "1016", name: "1016", status: "Discontinued", cogs: null, unitBarcode: "123" });
     expect(plan.warnings).toHaveLength(3);
+  });
+});
+
+describe("Product List reference tables", () => {
+  it("stops at the first blank row", () => {
+    const plan = planImport(
+      {
+        poLines: [],
+        vendors: [],
+        cogsHistory: [],
+        products: [
+          { rowNumber: 3, values: { sku: "1001", name: "Cam", status: "Active" } },
+          { rowNumber: 4, values: { sku: "1002", name: "Cinch", status: "Active" } },
+          { rowNumber: 6, values: { sku: "Color Suffix Standards", name: null } },
+          { rowNumber: 7, values: { sku: "Black", name: "BLK" } },
+        ],
+      },
+      "2026-12-11",
+    );
+    expect(plan.products.map((p) => p.sku)).toEqual(["1001", "1002"]);
+    expect(plan.warnings[0]).toMatch(/before row 6 \("Color Suffix Standards"\).*2 rows/);
+    expect(plan.notes).toEqual([
+      expect.objectContaining({ id: "color-suffix-standards", title: "Color Suffix Standards", category: "Products" }),
+    ]);
+    expect(plan.notes[0].body).toMatch(/Color Suffix Standards\nBlack: BLK$/);
+    expect(plan.totals.find((t) => t.label === "Products")).toMatchObject({ legacy: 2, imported: 2 });
   });
 });
