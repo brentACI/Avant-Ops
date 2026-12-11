@@ -11,7 +11,7 @@ import { SheetError } from "@/components/SheetError";
 export default function NotePage({ params }: PageProps<"/notes/[id]">) {
   return (
     <section>
-      <p><Link href="/notes" className="back">← All notes</Link></p>
+      <p><Link href="/notes" className="back">← All app notes</Link></p>
       <Suspense fallback={<p className="muted">Loading note…</p>}>
         <Note params={params} />
       </Suspense>

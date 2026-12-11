@@ -6,7 +6,7 @@ const MODULES = [
   { href: "/po/new", title: "New PO", text: "Pick a vendor, enter quantities, and get a Draft PO with current costs." },
   { href: "/products", title: "Products", text: "Costs, barcodes, vendors and specs. COGS changes are logged automatically." },
   { href: "/vendors", title: "Vendors", text: "Contacts, addresses and payment terms used on POs." },
-  { href: "/notes", title: "Notes", text: "Brand standards, how-tos and reference info, searchable, in one place." },
+  { href: "/notes", title: "App Notes", text: "Brand standards, how-tos and reference info, searchable, in one place." },
   { href: "/settings", title: "Settings", text: "Company details, ship-to addresses, PO terms and reorder rules." },
   { href: "/admin/import", title: "Import", text: "One-time copy from the old Product MASTER and PO Tracker, with a totals check." },
 ];
