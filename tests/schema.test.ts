@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { poLines } from "@/schema/tables";
+import { legacyPoLines as poLines } from "@/schema/legacy";
+import { poLines as dbPoLines } from "@/schema/db";
 import {
   SchemaMismatchError,
   columnLetter,
@@ -81,8 +82,8 @@ describe("validateValue", () => {
     expect(validateValue(getColumn(poLines, "orderQty"), 5)).toMatch(/calculated by the sheet/);
   });
   it("enforces status options", () => {
-    expect(validateValue(getColumn(poLines, "status"), "Ordered")).toBeNull();
-    expect(validateValue(getColumn(poLines, "status"), "Shipped")).toMatch(/must be one of/);
+    expect(validateValue(getColumn(dbPoLines, "status"), "Ordered")).toBeNull();
+    expect(validateValue(getColumn(dbPoLines, "status"), "Shipped")).toMatch(/must be one of/);
   });
 });
 

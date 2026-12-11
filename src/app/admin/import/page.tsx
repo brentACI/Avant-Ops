@@ -1,0 +1,77 @@
+import { Suspense } from "react";
+import { getDb } from "@/lib/sheets";
+import { getCurrentUser } from "@/lib/user";
+import { planImport } from "@/lib/migrate";
+import { readLegacy } from "@/lib/legacy-import";
+import { todayIso } from "@/lib/forms";
+import { fmtNum } from "@/lib/po";
+import { SheetError } from "@/components/SheetError";
+import { ImportButton } from "@/components/ImportButton";
+
+export default function ImportPage() {
+  return (
+    <section>
+      <h1>Import from the old sheets</h1>
+      <p className="muted">
+        Reads Product MASTER and the PO Tracker (read only, nothing in them changes) and shows what would go into the
+        Avant Ops DB. Nothing is written until you press Import, and it only runs into an empty DB.
+      </p>
+      <Suspense fallback={<p className="muted">Reading the old sheets…</p>}>
+        <Preview />
+      </Suspense>
+    </section>
+  );
+}
+
+async function Preview() {
+  const user = await getCurrentUser();
+  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+
+  let plan;
+  try {
+    plan = planImport(await readLegacy(getDb()), todayIso());
+  } catch (error) {
+    return <SheetError error={error} />;
+  }
+
+  return (
+    <>
+      <h2>Totals check</h2>
+      <table className="grid narrow">
+        <thead>
+          <tr><th>What</th><th className="num">Old sheets</th><th className="num">Import</th><th></th></tr>
+        </thead>
+        <tbody>
+          {plan.totals.map((t) => (
+            <tr key={t.label}>
+              <td>{t.label}</td>
+              <td className="num">{fmtNum(t.legacy)}</td>
+              <td className="num">{fmtNum(t.imported)}</td>
+              <td>{t.matches ? "✓" : <span className="fail">differs</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">
+        Shipping per PO line is taken as the old sheet&apos;s landed cost minus its subtotal, so each line&apos;s landed
+        cost carries over exactly. Order qty, subtotal, landed cost and expected arrival are calculated by the app.
+      </p>
+
+      {plan.errors.length > 0 && (
+        <>
+          <h2>Fix these in the old sheets first ({plan.errors.length})</h2>
+          <ul className="error">{plan.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+        </>
+      )}
+
+      <h2>Cleaned up during import ({plan.warnings.length})</h2>
+      {plan.warnings.length ? (
+        <ul className="small">{plan.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+      ) : (
+        <p className="muted">Nothing.</p>
+      )}
+
+      <ImportButton disabled={plan.errors.length > 0} />
+    </>
+  );
+}

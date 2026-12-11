@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { setPoStatus, type ActionResult } from "@/app/po/actions";
-import { PO_STATUSES } from "@/schema/tables";
+import { PO_STATUSES } from "@/schema/db";
 
 /** Sets the status of every line on a PO at once. */
 export function PoStatusForm({ poNumber, current }: { poNumber: string; current: string }) {

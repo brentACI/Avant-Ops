@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { diffForm, todayIso } from "@/lib/forms";
-import { poLines, PO_EDITABLE_FIELDS } from "@/schema/tables";
+import { poLines, PO_EDITABLE_FIELDS } from "@/schema/db";
 
 function form(entries: Record<string, string>) {
   const f = new FormData();

@@ -1,10 +1,13 @@
 /**
  * Google Sheets data access. Every read and write is checked against a
- * TableSchema (src/schema/tables.ts) first.
+ * TableSchema (src/schema/db.ts) first.
  *
  * Credentials: on Cloud Run the app runs as its own service account, found
  * automatically through Application Default Credentials. Locally, run
  * `gcloud auth application-default login` (see docs/SETUP.md). No key files.
+ *
+ * Values are written RAW: what the app writes is exactly what is stored, so
+ * "2026-12-10" stays text and "1001" stays "1001".
  */
 import { GoogleAuth } from "google-auth-library";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
@@ -16,17 +19,24 @@ import {
   getColumn,
   identityMatches,
   parseCell,
-  sameValue,
   resolveColumns,
   rowsToRecords,
+  sameValue,
   validateValue,
 } from "./schema";
 
-/** The two Sheets API calls the app needs. Swappable in tests. */
+export interface ValueRange {
+  range: string;
+  values: CellValue[][];
+}
+
+/** The Sheets API calls the app needs. Swappable in tests (tests/fake-sheet.ts). */
 export interface SheetsTransport {
   getValues(spreadsheetId: string, range: string): Promise<CellValue[][]>;
-  updateValues(spreadsheetId: string, range: string, values: CellValue[][]): Promise<void>;
-  batchUpdateValues(spreadsheetId: string, data: { range: string; values: CellValue[][] }[]): Promise<void>;
+  batchUpdateValues(spreadsheetId: string, data: ValueRange[]): Promise<void>;
+  appendValues(spreadsheetId: string, range: string, values: CellValue[][]): Promise<void>;
+  getSheetTitles(spreadsheetId: string): Promise<string[]>;
+  addSheets(spreadsheetId: string, titles: string[]): Promise<void>;
 }
 
 const API = "https://sheets.googleapis.com/v4/spreadsheets";
@@ -36,25 +46,53 @@ export class GoogleSheetsTransport implements SheetsTransport {
     scopes: ["https://www.googleapis.com/auth/spreadsheets"],
   });
 
-  async getValues(id: string, range: string): Promise<CellValue[][]> {
+  private async request<T>(opts: { url: string; method?: "GET" | "POST" | "PUT"; data?: unknown }): Promise<T> {
     const client = await this.auth.getClient();
+    const res = await client.request<T>(opts);
+    return res.data;
+  }
+
+  async getValues(id: string, range: string): Promise<CellValue[][]> {
     const url =
       `${API}/${id}/values/${encodeURIComponent(range)}` +
       `?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`;
-    const res = await client.request<{ values?: CellValue[][] }>({ url });
-    return res.data.values ?? [];
+    const data = await this.request<{ values?: CellValue[][] }>({ url });
+    return data.values ?? [];
   }
 
-  async updateValues(id: string, range: string, values: CellValue[][]): Promise<void> {
-    const client = await this.auth.getClient();
-    const url = `${API}/${id}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
-    await client.request({ url, method: "PUT", data: { range, values } });
+  async batchUpdateValues(id: string, data: ValueRange[]): Promise<void> {
+    await this.request({
+      url: `${API}/${id}/values:batchUpdate`,
+      method: "POST",
+      data: { valueInputOption: "RAW", data },
+    });
   }
 
-  async batchUpdateValues(id: string, data: { range: string; values: CellValue[][] }[]): Promise<void> {
-    const client = await this.auth.getClient();
-    const url = `${API}/${id}/values:batchUpdate`;
-    await client.request({ url, method: "POST", data: { valueInputOption: "USER_ENTERED", data } });
+  async appendValues(id: string, range: string, values: CellValue[][]): Promise<void> {
+    const url =
+      `${API}/${id}/values/${encodeURIComponent(range)}:append` +
+      `?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
+    await this.request({ url, method: "POST", data: { values } });
+  }
+
+  async getSheetTitles(id: string): Promise<string[]> {
+    const data = await this.request<{ sheets?: { properties: { title: string } }[] }>({
+      url: `${API}/${id}?fields=sheets.properties.title`,
+    });
+    return (data.sheets ?? []).map((s) => s.properties.title);
+  }
+
+  async addSheets(id: string, titles: string[]): Promise<void> {
+    if (!titles.length) return;
+    await this.request({
+      url: `${API}/${id}:batchUpdate`,
+      method: "POST",
+      data: {
+        requests: titles.map((title) => ({
+          addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } },
+        })),
+      },
+    });
   }
 }
 
@@ -74,32 +112,87 @@ export class SheetsDb {
     return rowsToRecords(table, columns, data);
   }
 
+  /**
+   * Creates any missing tabs and writes the header row into empty ones.
+   * Never changes a tab that already has a header; it only checks that header
+   * matches the schema. Returns a list of what it did.
+   */
+  async ensureTables(tables: readonly TableSchema[]): Promise<string[]> {
+    const done: string[] = [];
+    const byId = new Map<string, TableSchema[]>();
+    for (const t of tables) {
+      const id = spreadsheetId(t.spreadsheet);
+      byId.set(id, [...(byId.get(id) ?? []), t]);
+    }
+    for (const [id, group] of byId) {
+      const existing = new Set(await this.transport.getSheetTitles(id));
+      const missing = group.filter((t) => !existing.has(t.tab));
+      await this.transport.addSheets(id, missing.map((t) => t.tab));
+      missing.forEach((t) => done.push(`Created tab "${t.tab}"`));
+      for (const t of group) {
+        const [header = []] = await this.transport.getValues(id, `${quoteTab(t.tab)}!A${t.headerRow}:ZZ${t.headerRow}`);
+        if (header.every((c) => c === null || c === "")) {
+          await this.transport.batchUpdateValues(id, [
+            { range: `${quoteTab(t.tab)}!A${t.headerRow}`, values: [t.columns.map((c) => c.header)] },
+          ]);
+          done.push(`Wrote headers for "${t.tab}"`);
+        } else {
+          resolveColumns(t, header); // an existing tab must match the schema
+        }
+      }
+    }
+    return done;
+  }
+
+  /**
+   * Adds rows at the end of a table. Column positions come from the sheet's
+   * header row, so rows land correctly even if someone reordered the columns.
+   */
+  async appendRows(table: TableSchema, records: Record<string, CellValue>[]): Promise<void> {
+    if (!records.length) return;
+    for (const r of records) {
+      for (const col of table.columns) {
+        const v = r[col.key];
+        if (col.required && (v === null || v === undefined || v === "")) {
+          throw new Error(`${table.name}: ${col.header} can't be empty (${JSON.stringify(r)}).`);
+        }
+      }
+    }
+    const id = spreadsheetId(table.spreadsheet);
+    const tab = quoteTab(table.tab);
+    const [header = []] = await this.transport.getValues(id, `${tab}!A${table.headerRow}:ZZ${table.headerRow}`);
+    const columns = resolveColumns(table, header);
+    const width = Math.max(header.length, ...[...columns.values()].map((i) => i + 1));
+    const rows = records.map((r) => {
+      const row: CellValue[] = Array(width).fill("");
+      for (const col of table.columns) row[columns.get(col.key)!] = r[col.key] ?? "";
+      return row;
+    });
+    await this.transport.appendValues(id, `${tab}!A${table.headerRow}`, rows);
+  }
+
   /** Writes one field of one row. See updateFields. */
-  async updateField(
-    table: TableSchema,
-    record: SheetRecord,
-    key: string,
-    value: CellValue,
-  ): Promise<void> {
+  async updateField(table: TableSchema, record: SheetRecord, key: string, value: CellValue): Promise<void> {
     await this.updateFields(table, record, { [key]: value });
   }
 
   /**
    * Writes several fields of one row in a single request. Before writing it:
-   * 1. validates every value against the schema (no formula columns, valid enums),
+   * 1. validates every value against the schema (no read-only columns, valid enums),
    * 2. re-reads the header row and finds columns by header text,
    * 3. confirms the row still holds the same record (the table's identity columns),
    * 4. if `expected` is given, confirms each changed field still holds the value the
    *    user saw, so two people editing at once can't silently overwrite each other.
+   * Returns the values that were there before, for the change log.
    */
   async updateFields(
     table: TableSchema,
     record: SheetRecord,
     changes: Record<string, CellValue>,
     expected?: Record<string, CellValue>,
-  ): Promise<void> {
+  ): Promise<Record<string, CellValue>> {
     const keys = Object.keys(changes);
-    if (keys.length === 0) return;
+    if (keys.length === 0) return {};
     for (const key of keys) {
       const invalid = validateValue(getColumn(table, key), changes[key]);
       if (invalid) throw new Error(invalid);
@@ -117,12 +210,11 @@ export class SheetsDb {
       throw new RowMovedError(table, n, identity);
     }
 
+    const before = Object.fromEntries(
+      keys.map((key) => [key, parseCell(getColumn(table, key), row[columns.get(key)!])]),
+    );
     if (expected) {
-      const conflicts = keys.filter((key) => {
-        if (!(key in expected)) return false;
-        const current = parseCell(getColumn(table, key), row[columns.get(key)!]);
-        return !sameValue(current, expected[key]);
-      });
+      const conflicts = keys.filter((key) => key in expected && !sameValue(before[key], expected[key]));
       if (conflicts.length) throw new ConflictError(table, conflicts.map((k) => getColumn(table, k).header));
     }
 
@@ -133,6 +225,7 @@ export class SheetsDb {
         values: [[changes[key]]],
       })),
     );
+    return before;
   }
 }
 

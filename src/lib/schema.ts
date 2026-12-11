@@ -75,7 +75,7 @@ function describeProblems(table: TableSchema, problems: HeaderProblem[]): string
   return (
     `The ${table.name} sheet doesn't match what the app expects, so nothing was read or written.\n` +
     `Check the header row in ${where}:\n${lines.join("\n")}\n` +
-    `If a header was renamed on purpose, update src/schema/tables.ts to match.`
+    `If a header was renamed on purpose, update src/schema/db.ts to match.`
   );
 }
 

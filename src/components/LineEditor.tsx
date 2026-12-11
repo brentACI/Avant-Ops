@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { updatePoLine, type ActionResult } from "@/app/po/actions";
-import { PO_STATUSES } from "@/schema/tables";
+import { PO_STATUSES } from "@/schema/db";
+import { fmtMoney, lineTotals } from "@/lib/po";
 import type { CellValue } from "@/schema/types";
 
 type Values = Record<string, CellValue>;
@@ -12,7 +13,7 @@ const NUMBER_FIELDS: { key: string; label: string; step?: string }[] = [
   { key: "nlQty", label: "NL qty" },
   { key: "officeQty", label: "Office qty" },
   { key: "unitCost", label: "Unit cost ($)", step: "0.01" },
-  { key: "poShipping", label: "PO shipping ($)", step: "0.01" },
+  { key: "shippingCost", label: "Shipping ($)", step: "0.01" },
   { key: "leadTimeDays", label: "Lead time (days)" },
 ];
 
@@ -31,23 +32,22 @@ export function LineEditor({
   shippingMethods: string[];
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(updatePoLine, null);
-  // Remount the inputs when the saved values change so they show what's in the sheet.
+  // Remount the inputs when the saved values change so they show what's in the DB.
   const formKey = JSON.stringify(values);
+  const totals = lineTotals(values);
 
   return (
     <form action={action} className="line" key={formKey}>
       <input type="hidden" name="rowNumber" value={rowNumber} />
-      <input type="hidden" name="poNumber" value={str(values.poNumber)} />
-      <input type="hidden" name="sku" value={str(values.sku)} />
+      <input type="hidden" name="lineId" value={str(values.lineId)} />
 
       <div className="line-head">
         <div>
           <strong>{str(values.sku)}</strong> <span className="muted">{str(values.productName)}</span>
         </div>
         <div className="muted">
-          Order qty {str(values.orderQty)} · Landed {typeof values.totalLandedCost === "number"
-            ? values.totalLandedCost.toLocaleString("en-US", { style: "currency", currency: "USD" })
-            : str(values.totalLandedCost)} · Expected {str(values.expectedArrival) || "—"}
+          Order qty {totals.orderQty} · Subtotal {fmtMoney(totals.subtotal)} · Landed {fmtMoney(totals.landed)} ·
+          Expected {totals.expectedArrival ?? "—"}
         </div>
       </div>
 

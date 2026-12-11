@@ -1,18 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { PO_STATUSES, poLines } from "@/schema/tables";
+import { OPEN_PO_STATUSES, PO_STATUSES, poLines } from "@/schema/db";
+import { fmtMoney, fmtNum, lineTotals } from "@/lib/po";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import type { SheetRecord } from "@/schema/types";
 
-const OPEN_STATUSES = ["Draft", "Quote Requested", "Ordered"];
-
 export default function PoLinesPage({ searchParams }: PageProps<"/po">) {
   return (
     <section>
       <h1>PO Lines</h1>
-      <Suspense fallback={<p className="muted">Loading from the PO Tracker…</p>}>
+      <Suspense fallback={<p className="muted">Loading from the Avant Ops DB…</p>}>
         <PoLinesTable searchParams={searchParams} />
       </Suspense>
     </section>
@@ -35,7 +34,7 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
 
   const shown = records.filter((r) => {
     const s = String(r.values.status ?? "");
-    if (status === "open") return OPEN_STATUSES.includes(s);
+    if (status === "open") return OPEN_PO_STATUSES.includes(s);
     if (status === "all") return true;
     return s === status;
   });
@@ -55,34 +54,29 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
         <thead>
           <tr>
             <th>PO #</th><th>SKU</th><th>Product</th><th>Vendor</th><th>Status</th>
-            <th className="num">US</th><th className="num">NL</th><th className="num">Unit cost</th>
+            <th className="num">Units</th><th className="num">Unit cost</th>
             <th className="num">Landed cost</th><th>Expected</th>
           </tr>
         </thead>
         <tbody>
-          {shown.map((r) => (
+          {shown.map((r) => {
+            const t = lineTotals(r.values);
+            return (
             <tr key={r.rowNumber}>
               <td><Link href={`/po/${encodeURIComponent(String(r.values.poNumber))}`} className="po-link">{r.values.poNumber}</Link></td>
               <td>{r.values.sku}</td>
               <td>{r.values.productName}</td>
               <td>{r.values.vendor}</td>
               <td><span className={`pill pill-${String(r.values.status ?? "").toLowerCase().replace(/\s+/g, "-")}`}>{r.values.status}</span></td>
-              <td className="num">{fmtNum(r.values.usQty)}</td>
-              <td className="num">{fmtNum(r.values.nlQty)}</td>
+              <td className="num">{fmtNum(t.orderQty)}</td>
               <td className="num">{fmtMoney(r.values.unitCost)}</td>
-              <td className="num">{fmtMoney(r.values.totalLandedCost)}</td>
-              <td>{r.values.expectedArrival}</td>
+              <td className="num">{fmtMoney(t.landed)}</td>
+              <td>{t.expectedArrival}</td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </>
   );
-}
-
-function fmtNum(v: unknown) {
-  return typeof v === "number" ? v.toLocaleString("en-US") : (v as string) ?? "";
-}
-function fmtMoney(v: unknown) {
-  return typeof v === "number" ? v.toLocaleString("en-US", { style: "currency", currency: "USD" }) : (v as string) ?? "";
 }

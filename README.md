@@ -2,21 +2,27 @@
 
 Avant Climbing's internal operations app: purchase orders, reorder planning, product data and labels.
 
-**Google Sheets is the database.** The Product MASTER, Avant PO Tracker and Avant Inventory Snapshot
-sheets stay where they are and stay readable by anyone with access. This app replaces the Apps Script
-menus that used to read and write them.
+**Google Sheets is the database.** All data lives in one clean spreadsheet, the **Avant Ops Database**
+(owned by the avantclimbing.com Workspace): one tab per table, headers in row 1, plain values, no
+formulas or scripts. The app is the only writer; people can view, filter and export it. The old
+Product MASTER and PO Tracker sheets are read once by the import at `/admin/import` and otherwise left
+alone until they're retired.
 
 ## Why this exists
 
 The Apps Scripts found columns by header text and by fixed position, so renaming one header (on
 2026-12-10, "Status" became a second "Last Updated") silently broke three automations. This app keeps
-one schema for every table (`src/schema/tables.ts`). If a sheet stops matching it, the app refuses to
+one schema for every table (`src/schema/db.ts`). If a sheet stops matching it, the app refuses to
 read or write and shows exactly which header is wrong.
 
 ## What's here today
 
-- **PO Lines** (`/po`): every line from Master PO Lines, filtered by status. Read only for now.
-- Safe Sheets data layer: header checks, row identity checks before writes, no writes to formula columns.
+- **PO Lines** (`/po`): every PO line, filtered by status, with totals calculated by the app.
+- **PO editor** (`/po/<number>`): edit status, quantities, costs, lead time, ship method and notes per line,
+  or set the whole PO's status. Every save stamps Last Updated / Updated By and is written to the Change Log.
+- **Import** (`/admin/import`): one-time copy from the old sheets with a totals check and a list of
+  everything it cleaned up. Runs only into an empty DB.
+- Safe Sheets data layer: header checks, row identity checks and conflict checks before writes.
 - Google sign-in through Identity-Aware Proxy, limited to avantclimbing.com accounts.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for what comes next.

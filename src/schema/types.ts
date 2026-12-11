@@ -46,7 +46,8 @@ export interface TableSchema {
   identity: readonly string[];
 }
 
-export type SpreadsheetKey = "productMaster" | "poTracker" | "inventorySnapshot";
+/** "db" is the clean Avant Ops DB. The others are the legacy sheets, read only for the import. */
+export type SpreadsheetKey = "db" | "productMaster" | "poTracker" | "inventorySnapshot";
 
 export type CellValue = string | number | boolean | null;
 
