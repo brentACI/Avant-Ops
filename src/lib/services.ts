@@ -8,6 +8,9 @@ import { GmailMailer, MemoryMailer, type Mailer } from "./mail";
 import type { JobDeps } from "./jobs";
 import { GmailDesk, type CsMail } from "./cs/gmail";
 import { GcsFiles, MemoryFiles, type FileStore } from "./files";
+import { shipheroConfigured, shipheroPing } from "./shiphero";
+import { qbPing, qbStatus } from "./quickbooks";
+import { pgAvailable } from "./pg";
 import { askClaudeJson, claudeConfigured, type AskJson } from "./cs/claude";
 import type { DeskDeps } from "./cs/run";
 import { delegatedGmailToken } from "./mail";
@@ -120,6 +123,9 @@ export function checkDeps(): CheckDeps {
       canStoreSecrets: async () => true,
       mailFrom: "reports@avantclimbing.com",
       deskMailbox: "support@avantclimbing.com",
+      database: null,
+      shiphero: { configured: async () => true, ping: async () => ({ account: "demo@avantclimbing.com", renewed: false, expiresAt: Date.now() + 20 * 86_400_000 }) },
+      quickbooks: { status: async () => "connected", ping: async () => "Avant Climbing Innovations (demo)" },
     };
   }
   return {
@@ -140,5 +146,14 @@ export function checkDeps(): CheckDeps {
     canStoreSecrets,
     mailFrom: process.env.MAIL_FROM,
     deskMailbox: process.env.CS_MAILBOX || process.env.MAIL_FROM,
+    database: pgAvailable()
+      ? async () => {
+          const { getPool } = await import("./pg");
+          const r = await (await getPool()).query("select count(*)::int as n from information_schema.tables where table_schema = 'public'");
+          return Number(r.rows[0]?.n ?? 0);
+        }
+      : null,
+    shiphero: { configured: () => shipheroConfigured(), ping: () => shipheroPing() },
+    quickbooks: { status: () => qbStatus(), ping: () => qbPing() },
   };
 }

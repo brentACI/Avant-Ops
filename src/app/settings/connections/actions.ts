@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/user";
 import { getDb } from "@/lib/sheets";
 import { logChanges } from "@/lib/changelog";
 import { settings } from "@/schema/db";
-import { isKeyId, KEYS, setSecret, type KeyId } from "@/lib/secrets";
+import { isKeyId, KEYS, PASTED_KEYS, setSecret, type KeyId } from "@/lib/secrets";
 import { createShopifyClient } from "@/lib/shopify";
 import { claudeClient, DESK_MODEL } from "@/lib/cs/claude";
 import { isDemo } from "@/lib/services";
@@ -32,7 +32,7 @@ export async function saveKeyAction(_prev: KeyResult | null, form: FormData): Pr
   const user = await getCurrentUser("settings.edit");
   if (!user) return { ok: false, message: "Only admins can change connections." };
   const id = String(form.get("key") ?? "");
-  if (!isKeyId(id)) return { ok: false, message: "Unknown key." };
+  if (!isKeyId(id) || !PASTED_KEYS.includes(id)) return { ok: false, message: "Unknown key." };
   const value = String(form.get("value") ?? "").trim();
   if (!value) return { ok: false, message: "Paste the key first." };
   if (!KEYS[id].pattern.test(value)) return { ok: false, message: `That doesn't look like a ${KEYS[id].label}. ${KEYS[id].hint}` };

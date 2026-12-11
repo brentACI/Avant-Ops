@@ -7,19 +7,21 @@ import { KeyForm } from "@/components/KeyForm";
 import { RunJobButton } from "@/components/RunJobButton";
 import { runChecks, type CheckResult } from "@/lib/connections";
 import { checkDeps } from "@/lib/services";
-import { KEYS, secretInfo, type KeyId } from "@/lib/secrets";
+import { KEYS, PASTED_KEYS, secretInfo } from "@/lib/secrets";
+import { headers } from "next/headers";
+import { qbRedirectUri, qbStatus } from "@/lib/quickbooks";
 import { readSettings } from "@/lib/records";
 import { getDb } from "@/lib/sheets";
 
 export const metadata: Metadata = { title: "Connections" };
 
-export default function ConnectionsPage() {
+export default function ConnectionsPage({ searchParams }: PageProps<"/settings/connections">) {
   return (
     <section>
       <h1>Settings</h1>
       <SettingsTabs current="connections" />
       <Suspense fallback={<p className="muted">Checking connections…</p>}>
-        <Connections />
+        <Connections searchParams={searchParams} />
       </Suspense>
     </section>
   );
@@ -27,15 +29,22 @@ export default function ConnectionsPage() {
 
 const DOT: Record<CheckResult["state"], string> = { ok: "Working", warn: "Needs attention", fail: "Not working", off: "Not set up" };
 
-async function Connections() {
+async function Connections({ searchParams }: { searchParams: PageProps<"/settings/connections">["searchParams"] }) {
   await connection();
+  const sp = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const user = await getCurrentUser("settings.edit");
   if (!user) return <p className="error">Only admins can see and change connections.</p>;
   const [results, info, s] = await Promise.all([
     runChecks(checkDeps()),
-    Promise.all((Object.keys(KEYS) as KeyId[]).map(async (k) => [k, await secretInfo(k)] as const)),
+    Promise.all(PASTED_KEYS.map(async (k) => [k, await secretInfo(k)] as const)),
     readSettings(getDb()).catch(() => null),
   ]);
+  const qb = await qbStatus().catch(() => "no-keys" as const);
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host") ?? "hq.avantclimbing.com"}`;
+  const qbOk = one(sp.qbOk);
+  const qbError = one(sp.qbError);
   const alertTo = s?.values["alerts.to"] || "nobody (set Alerts on the General tab)";
   return (
     <>
@@ -58,6 +67,24 @@ async function Connections() {
       </ul>
       <div className="conn-actions">
         <span className="muted small">Run the hourly check now (it emails only about a new failure):</span> <RunJobButton job="connection-check" emails={false} />
+      </div>
+
+      <h2 id="quickbooks">QuickBooks Online</h2>
+      {qbOk && <p className="ok-text" role="status">QuickBooks is connected.</p>}
+      {qbError && <p className="error-text" role="status">{qbError}</p>}
+      <div className="key-card">
+        {qb === "no-keys" ? (
+          <p className="muted">Save the QuickBooks Client ID and Secret below first, then connect here.</p>
+        ) : (
+          <p>
+            <a className="button" href="/api/quickbooks/connect">{qb === "connected" ? "Reconnect QuickBooks" : "Connect QuickBooks"}</a>{" "}
+            <span className="muted small">{qb === "connected" ? "Connected. Reconnect only if it stops working." : "Opens Intuit's sign-in; pick the Avant company."}</span>
+          </p>
+        )}
+        <p className="muted small">
+          In the Intuit app (developer.intuit.com → your app → Settings → Redirect URIs, Production), add exactly:{" "}
+          <code>{qbRedirectUri(origin)}</code>
+        </p>
       </div>
 
       <h2>API keys</h2>

@@ -46,6 +46,12 @@ export interface CheckDeps {
   canStoreSecrets: () => Promise<boolean>;
   mailFrom: string | undefined;
   deskMailbox: string | undefined;
+  /** Cloud SQL: null when it's turned off (demo, CLOUD_SQL_DISABLED); else a ping that returns the table count. */
+  database?: (() => Promise<number>) | null;
+  /** ShipHero: whether a token is saved, and a read-only ping (renews the access token if needed). */
+  shiphero?: { configured: () => Promise<boolean>; ping: () => Promise<{ account: string; renewed: boolean; expiresAt: number | null }> };
+  /** QuickBooks Online: setup state and a read-only ping returning the company name. */
+  quickbooks?: { status: () => Promise<"no-keys" | "not-connected" | "connected">; ping: () => Promise<string> };
   now?: Date;
 }
 
@@ -143,6 +149,41 @@ export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
         : { state: "ok", detail: `Reads and replies from ${d.deskMailbox}.` };
     }),
   );
+
+  if (d.database !== undefined) {
+    const ping = d.database;
+    out.push(
+      await check("database", "Database (Cloud SQL)", async () => {
+        if (!ping) return { state: "off", detail: "Turned off here (demo or CLOUD_SQL_DISABLED)." };
+        const n = await ping();
+        return { state: "ok", detail: `Connected to avant_hq with ${n} tables. The Sheet is still the live database; this is the nightly copy.` };
+      }),
+    );
+  }
+
+  if (d.shiphero) {
+    const sh = d.shiphero;
+    out.push(
+      await check("shiphero", "ShipHero (US warehouse POs)", async () => {
+        if (!(await sh.configured())) return { state: "off", detail: "No ShipHero tokens yet.", fix: "Paste the ShipHero access and refresh tokens below." };
+        const r = await sh.ping();
+        const exp = r.expiresAt ? ` Access token good until ${new Date(r.expiresAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium" })}.` : "";
+        return { state: "ok", detail: `Connected as ${r.account}.${r.renewed ? " Renewed the access token just now." : ""}${exp} Read only for now; the app will only create POs there, never touch products.` };
+      }),
+    );
+  }
+
+  if (d.quickbooks) {
+    const qb = d.quickbooks;
+    out.push(
+      await check("quickbooks", "QuickBooks Online (Finance)", async () => {
+        const st = await qb.status();
+        if (st === "no-keys") return { state: "off", detail: "No QuickBooks app keys yet.", fix: "Paste the Client ID and Secret from developer.intuit.com below." };
+        if (st === "not-connected") return { state: "warn", detail: "App keys saved, but not connected to your QuickBooks company yet.", fix: "Click Connect QuickBooks below and sign in to Intuit." };
+        return { state: "ok", detail: `Connected to ${await qb.ping()}. Read only (reports and company info).` };
+      }),
+    );
+  }
 
   out.push(
     await check("jobs", "Scheduled jobs", async () => {

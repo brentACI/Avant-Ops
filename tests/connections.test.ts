@@ -35,7 +35,12 @@ describe("connection checks", () => {
   it("shows everything green when it all works (write scopes cover reads)", async () => {
     const d = await deps();
     await d.db.appendRows(jobRuns, [{ startedAt: "2026-12-11T09:00:00Z", job: "morning", trigger: "schedule", status: "OK", seconds: 3, summary: "ok" }]);
-    const r = await runChecks(d);
+    const r = await runChecks({
+      ...d,
+      database: async () => 21,
+      shiphero: { configured: async () => true, ping: async () => ({ account: "admin@avantclimbing.com", renewed: false, expiresAt: null }) },
+      quickbooks: { status: async () => "connected", ping: async () => "Avant" },
+    });
     expect(r.map((x) => [x.id, x.state])).toEqual([
       ["sheets", "ok"],
       ["keys", "ok"],
@@ -43,6 +48,9 @@ describe("connection checks", () => {
       ["claude", "ok"],
       ["gmail-send", "ok"],
       ["gmail-desk", "ok"],
+      ["database", "ok"],
+      ["shiphero", "ok"],
+      ["quickbooks", "ok"],
       ["jobs", "ok"],
     ]);
   });
