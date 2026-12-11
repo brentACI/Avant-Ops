@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import { SHOP_REGIONS, SHOP_STATUSES, SHOP_TIERS, shops } from "@/schema/db";
-import type { SheetRecord } from "@/schema/types";
+import type { CellValue, SheetRecord } from "@/schema/types";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { todayIso } from "@/lib/forms";
@@ -11,7 +11,9 @@ import { reportTimeZone } from "@/lib/reports";
 import { fmtMoney } from "@/lib/po";
 import { isFollowUpDue, SETTLED_STATUSES } from "@/lib/sales";
 import { SheetError } from "@/components/SheetError";
-import { RefreshShopifyButton } from "@/components/SalesForms";
+import { AutoShopifySync } from "@/components/AutoShopifySync";
+import { SortTh } from "@/components/SortTh";
+import { parseSort, sortBy } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Wholesale" };
 
@@ -59,19 +61,15 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
       if (tier && String(v.tier ?? "") !== tier) return false;
       if (q && ![v.name, v.destination, v.city, v.buyer, v.email].some((x) => String(x ?? "").toLowerCase().includes(q))) return false;
       return true;
-    })
-    .sort((a, b) => {
-      // Due follow-ups first, then tier, then pipeline stage, then name.
-      const d = Number(isFollowUpDue(b.values, today)) - Number(isFollowUpDue(a.values, today));
-      if (d) return d;
-      const t = String(a.values.tier ?? "9").localeCompare(String(b.values.tier ?? "9"));
-      if (t) return t;
-      const s = SHOP_STATUSES.indexOf(a.values.status as never) - SHOP_STATUSES.indexOf(b.values.status as never);
-      return s || String(a.values.name).localeCompare(String(b.values.name));
     });
+  // Brent, 2026-12-11: sortable columns; biggest spenders first by default.
+  const sort = parseSort(p, SHOP_SORTS, "spent", "desc");
+  const ordered = sortBy(shown, (r) => shopSortValue(r.values, sort.key), sort.dir);
+  const lastSync = rows.map((r) => String(r.values.shopifyCheckedAt ?? "")).filter(Boolean).sort().pop() ?? null;
+  const th = (label: string, col: ShopSort, num?: boolean) => <SortTh label={label} col={col} path="/wholesale" params={p} sort={sort} num={num} />;
 
   const link = (o: Record<string, string>) => {
-    const s = new URLSearchParams({ ...(status ? { status } : {}), ...(region ? { region } : {}), ...(tier ? { tier } : {}), ...(q ? { q } : {}), ...(view ? { view } : {}), ...o });
+    const s = new URLSearchParams({ ...(status ? { status } : {}), ...(region ? { region } : {}), ...(tier ? { tier } : {}), ...(q ? { q } : {}), ...(view ? { view } : {}), ...(one("sort") ? { sort: one("sort"), dir: one("dir") } : {}), ...o });
     for (const [k, v] of [...s]) if (!v) s.delete(k);
     return `/wholesale${s.size ? `?${s}` : ""}`;
   };
@@ -119,7 +117,7 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
         <input name="q" defaultValue={q} placeholder="Search shop, crag, city, buyer…" aria-label="Search shops" />
         <button type="submit" className="secondary">Search</button>
       </form>
-      {canEdit && <RefreshShopifyButton label="Sync with Shopify" />}
+      {canEdit && <AutoShopifySync lastSync={lastSync} />}
       </div>
       {!rows.length ? (
         <p className="card muted">
@@ -130,12 +128,12 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
           <table className="grid">
             <thead>
               <tr>
-                <th>Shop</th><th>Region</th><th>Tier</th><th>Status</th><th className="num">Orders</th><th className="num">Spent</th>
-                <th>Last touch</th><th>Next action</th><th>Follow up</th><th>Sample</th>
+                {th("Shop", "shop")}{th("Region", "region")}{th("Tier", "tier")}{th("Status", "status")}{th("Orders", "orders", true)}{th("Spent", "spent", true)}
+                {th("Last touch", "lastTouch")}<th>Next action</th>{th("Follow up", "followUp")}{th("Sample", "sample")}
               </tr>
             </thead>
             <tbody>
-              {shown.map((r) => {
+              {ordered.map((r) => {
                 const v = r.values;
                 const late = isFollowUpDue(v, today);
                 return (
@@ -163,4 +161,22 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
       )}
     </>
   );
+}
+
+const SHOP_SORTS = ["shop", "region", "tier", "status", "orders", "spent", "lastTouch", "followUp", "sample"] as const;
+type ShopSort = (typeof SHOP_SORTS)[number];
+
+function shopSortValue(v: Record<string, CellValue>, key: ShopSort): string | number | null {
+  const n = (x: CellValue | undefined) => (x === null || x === undefined || x === "" ? null : Number(x));
+  switch (key) {
+    case "shop": return String(v.name ?? "");
+    case "region": return String(v.region ?? "");
+    case "tier": return String(v.tier ?? "");
+    case "status": return SHOP_STATUSES.indexOf(v.status as never);
+    case "orders": return n(v.totalOrders);
+    case "spent": return n(v.totalSpent);
+    case "lastTouch": return String(v.lastTouch ?? "");
+    case "followUp": return String(v.followUp ?? "");
+    case "sample": return String(v.sampleSent ?? "");
+  }
 }
