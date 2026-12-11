@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import { SortTh } from "@/components/SortTh";
 import { ExternalLink } from "@/components/ExternalLink";
+import { FillWebsitesButton } from "@/components/FillWebsitesButton";
 import { parseSort, sortBy } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Vendors" };
@@ -27,8 +28,8 @@ export default function VendorsPage({ searchParams }: PageProps<"/vendors">) {
 
 async function VendorList({ searchParams }: { searchParams: PageProps<"/vendors">["searchParams"] }) {
   const params = await searchParams;
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("vendors.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   let rows, prods;
   try {
     const db = getDb();
@@ -43,7 +44,10 @@ async function VendorList({ searchParams }: { searchParams: PageProps<"/vendors"
   const th = (label: string, col: typeof sort.key, num?: boolean) => (
     <SortTh label={label} col={col} path="/vendors" params={params} sort={sort} num={num} />
   );
+  const blankSites = rows.filter((r) => !String(r.values.website ?? "").trim()).length;
   return (
+    <>
+    {user.can("vendors.edit") && <FillWebsitesButton blank={blankSites} />}
     <div className="table-wrap">
       <table className="grid">
         <thead>
@@ -64,5 +68,6 @@ async function VendorList({ searchParams }: { searchParams: PageProps<"/vendors"
         </tbody>
       </table>
     </div>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
+import type { Permission } from "@/lib/access";
 import { diffForm, INVALID, parseInput, todayIso } from "@/lib/forms";
 import { slugify } from "@/lib/migrate";
 import { createRecords, readSettings, saveRecord, setSetting, validateNew } from "@/lib/records";
@@ -23,15 +24,18 @@ function stamps(table: TableSchema, email: string): Record<string, CellValue> {
   return { ...(has("updatedAt") ? { updatedAt: todayIso() } : {}), ...(has("updatedBy") ? { updatedBy: email } : {}) };
 }
 
-const NO_USER = { ok: false, message: "You need an Avant Climbing Google account to make changes." };
+/** Who may change each editable table. */
+const EDIT_PERMISSION = { products: "products.edit", vendors: "vendors.edit", notes: "notes.edit" } as const satisfies Record<keyof typeof EDITABLE_TABLES, Permission>;
+
+const NO_USER = { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Saves the changed fields of one product or vendor. */
 export async function saveRecordAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const user = await getCurrentUser();
-  if (!user) return NO_USER;
   const key = form.get("table");
   if (!isEditableTable(key)) return { ok: false, message: "Unknown table." };
+  const user = await getCurrentUser(EDIT_PERMISSION[key]);
+  if (!user) return NO_USER;
   const { table, fields } = EDITABLE_TABLES[key];
 
   const idKey = table.identity[0];
@@ -60,10 +64,10 @@ export async function saveRecordAction(_prev: ActionResult | null, form: FormDat
 
 /** Creates one product or vendor, then opens it. */
 export async function createRecordAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const user = await getCurrentUser();
-  if (!user) return NO_USER;
   const key = form.get("table");
   if (!isEditableTable(key)) return { ok: false, message: "Unknown table." };
+  const user = await getCurrentUser(EDIT_PERMISSION[key]);
+  if (!user) return NO_USER;
   const { table, path } = EDITABLE_TABLES[key];
 
   const values: Record<string, CellValue> = {};
@@ -102,7 +106,7 @@ export async function createRecordAction(_prev: ActionResult | null, form: FormD
 
 /** Saves every changed setting on the Settings page. */
 export async function saveSettingsAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser("settings.edit");
   if (!user) return NO_USER;
   try {
     const db = getDb();

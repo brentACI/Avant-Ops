@@ -217,3 +217,41 @@ a.kpi:hover { border-color: var(--red-2); }
 .bulk-edit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .bulk-edit p { flex-basis: 100%; margin: 0; }
 .bulk-edit label.inline { flex-direction: row; align-items: center; gap: 6px; align-self: center; }
+fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.user-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+.user-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.user-row .user-email { min-width: 240px; }
+.user-row input[name="email"] { min-width: 240px; }
+.user-roles { display: flex; flex-wrap: wrap; gap: 12px; font-size: 14px; }
+.user-roles label { display: inline-flex; gap: 4px; align-items: center; }
+.access-matrix td { vertical-align: top; }
+.access-matrix select.lvl-edit { background: #eef7ef; }
+.access-matrix select.lvl-view { background: #f3f3ef; }
+.access-matrix select.lvl-none { color: var(--muted); }
+.notice { background: #fff7e6; border: 1px solid #f0d9a8; padding: 10px 14px; border-radius: 8px; }
+
+/* Column headers: short labels on one line, full meaning on hover; clear sort arrows. */
+.grid th { white-space: nowrap; vertical-align: bottom; }
+.grid th.sortable a { text-decoration: none; }
+.grid th .sort-arrow { color: #8f8c88; font-size: 13px; }
+.grid th.sorted .sort-arrow { color: var(--red); }
+.grid th[title] { cursor: help; }
+.grid th.sortable[title] { cursor: pointer; }
+.grid.inventory td.wrap { min-width: 0; max-width: 18em; }
+.grid.inventory td.wrap:nth-child(2) { min-width: 11em; }
+
+/* Wide tables scroll inside their own box, which ends at the bottom of the window, so the sideways
+   scrollbar is always on screen (not only at the end of a long table). Styled scrollbars stay visible
+   on Macs even when "show scroll bars" is set to automatic. Header row stays put while scrolling. */
+.table-wrap { overflow: auto; max-height: calc(100vh - 140px); border: 1px solid var(--line); background: #fff; }
+.table-wrap > .grid { border: 0; }
+.table-wrap::-webkit-scrollbar { height: 12px; width: 12px; }
+.table-wrap::-webkit-scrollbar-track { background: #efefeb; }
+.table-wrap::-webkit-scrollbar-thumb { background: #b9b6b1; border-radius: 6px; border: 2px solid #efefeb; }
+.table-wrap::-webkit-scrollbar-thumb:hover { background: #8f8c88; }
+.table-wrap { scrollbar-color: #b9b6b1 #efefeb; }
+.grid th { z-index: 1; }
+@media print { .table-wrap { max-height: none; overflow: visible; border: 0; } }
+.inline-form { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; flex-wrap: wrap; }
+.grid td.days-left { font-weight: 700; color: #1f1f1f; }
+.settings-toc a.toc-page { border-style: dashed; }

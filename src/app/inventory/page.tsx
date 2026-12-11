@@ -31,8 +31,8 @@ export default function InventoryPage({ searchParams }: PageProps<"/inventory">)
 }
 
 async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory">["searchParams"] }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("inventory.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   const p = await searchParams;
   const view = VIEWS.find((v) => v.key === p.view)?.key ?? "us";
   const tier = typeof p.tier === "string" && ["A", "B", "C"].includes(p.tier) ? p.tier : "all";
@@ -94,8 +94,9 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
     (a, b) => a[region].tier.localeCompare(b[region].tier) || a[region].daysUntilOrder - b[region].daysUntilOrder,
   );
   const filtered = tier === "all" ? sorted : sorted.filter((r) => r[region].tier === tier);
-  const sort = parseSort(p, INVENTORY_SORTS, null);
-  const shown = sort.key === null ? filtered : sortBy(filtered, (r) => inventorySortValue(r, region, sort.key as InventorySort), sort.dir);
+  // Default: most urgent first (fewest days until I need to order), like the old Snapshot tabs.
+  const sort = parseSort(p, INVENTORY_SORTS, "daysUntilOrder", "asc");
+  const shown = sortBy(filtered, (r) => inventorySortValue(r, region, sort.key), sort.dir);
   const toRow = (r: InventoryRow): InventoryTableRow => {
     const s = r[region];
     const input = inputsBySku.get(r.sku);
@@ -112,6 +113,7 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
       daysUntilOrder: fmtDays(s.daysUntilOrder),
       daysUntilOrderValue: s.daysUntilOrder,
       daysOfInventory: fmtDays(s.daysOfInventory),
+      daysOfInventoryValue: s.daysOfInventory,
       daysToStockout: fmtDays(s.daysToStockout),
       stockoutBeforeLead: atStockoutRisk(s, r.leadTimeDays, settings),
       available: s.available,

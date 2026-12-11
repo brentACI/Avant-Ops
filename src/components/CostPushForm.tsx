@@ -20,7 +20,8 @@ export function CostPushForm({ rows }: { rows: CostRow[] }) {
     });
   return (
     <form action={action}>
-      <table className="grid">
+      <div className="table-wrap">
+<table className="grid">
         <thead>
           <tr>
             <th>
@@ -50,6 +51,7 @@ export function CostPushForm({ rows }: { rows: CostRow[] }) {
           ))}
         </tbody>
       </table>
+</div>
       <div className="line-actions">
         <button type="submit" disabled={pending || picked.size === 0}>
           {pending ? "Updating Shopify…" : `Push ${picked.size || ""} app COGS to Shopify`}

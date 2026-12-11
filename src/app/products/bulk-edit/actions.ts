@@ -16,8 +16,8 @@ export interface BulkResult {
 
 /** Sets one field to the same value on every ticked product, in one write, logged per product. */
 export async function bulkEditProductsAction(_prev: BulkResult | null, form: FormData): Promise<BulkResult> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, message: "You need an Avant Climbing Google account to make changes." };
+  const user = await getCurrentUser("products.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
   const field = String(form.get("field") ?? "");
   if (!(PRODUCT_EDITABLE_FIELDS as readonly string[]).includes(field)) return { ok: false, message: "Pick a field to change." };
   const col = getColumn(products, field);

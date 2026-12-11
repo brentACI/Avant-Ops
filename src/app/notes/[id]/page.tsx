@@ -20,8 +20,8 @@ export default function NotePage({ params }: PageProps<"/notes/[id]">) {
 }
 
 async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("notes.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   const id = decodeURIComponent((await params).id);
   let all;
   try {
@@ -41,7 +41,7 @@ async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) 
       <article className="card"><NoteBody text={String(v.body ?? "")} /></article>
       <details className="edit-note">
         <summary className="button secondary">Edit note</summary>
-        <RecordForm mode="edit" table="notes" id={id} rowNumber={note.rowNumber} values={v} fields={fieldDefs(notes, NOTE_EDITABLE_FIELDS)} />
+        <RecordForm mode="edit" table="notes" id={id} rowNumber={note.rowNumber} values={v} fields={fieldDefs(notes, NOTE_EDITABLE_FIELDS)} readOnly={!user.can("notes.edit")} />
       </details>
     </>
   );

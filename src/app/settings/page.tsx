@@ -23,8 +23,8 @@ export default function SettingsPage() {
 }
 
 async function Settings() {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("settings.edit");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   let values;
   try {
     ({ values } = await readSettings(getDb()));
@@ -43,7 +43,14 @@ async function Settings() {
   }));
   return (
     <>
-      <SettingsForm groups={groups} values={values} />
+      <SettingsForm
+        groups={groups}
+        values={values}
+        pages={[
+          ...(user.can("jobs.view") ? [{ href: "/admin/jobs", title: "Scheduled jobs" }] : []),
+          ...(user.can("users") ? [{ href: "/admin/users", title: "Users & access" }] : []),
+        ]}
+      />
       <Link href="/admin/jobs" className="settings-banner">
         <span>
           <strong>Scheduled jobs</strong>

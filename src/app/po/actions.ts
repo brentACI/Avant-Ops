@@ -51,8 +51,8 @@ async function saveLine(
 
 /** Saves the changed fields of one PO line. */
 export async function updatePoLine(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, message: "You need an Avant Climbing Google account to make changes." };
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
 
   const record: SheetRecord = {
     rowNumber: Number(form.get("rowNumber")),
@@ -76,8 +76,8 @@ export async function updatePoLine(_prev: ActionResult | null, form: FormData): 
 
 /** Sets the status of every line on one PO. */
 export async function setPoStatus(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, message: "You need an Avant Climbing Google account to make changes." };
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
 
   const poNumber = String(form.get("poNumber") ?? "");
   const status = String(form.get("status") ?? "");
@@ -117,8 +117,8 @@ export async function setPoStatus(_prev: ActionResult | null, form: FormData): P
  * to `po` when given.
  */
 export async function createPoLinesAction(_prev: CreateResult | null, form: FormData): Promise<CreateResult> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, message: "You need an Avant Climbing Google account to make changes." };
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
 
   const useSelection = form.get("useSelection") === "1";
   const fixedVendor = String(form.get("vendor") ?? "").trim();

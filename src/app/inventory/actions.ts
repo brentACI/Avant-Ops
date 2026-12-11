@@ -18,8 +18,8 @@ export interface InputsResult {
  * page. Fields per SKU: `pb_<sku>` / `o_pb_<sku>` and `om_<sku>` / `o_om_<sku>`.
  */
 export async function saveInventoryInputs(_prev: InputsResult | null, form: FormData): Promise<InputsResult> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, message: "You need an Avant Climbing Google account to make changes." };
+  const user = await getCurrentUser("inventory.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
   const region = form.get("region") === "nl" ? "nl" : "us";
   const preKey = region === "nl" ? "nlPreBooks" : "usPreBooks";
 

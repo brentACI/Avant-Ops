@@ -1,0 +1,111 @@
+/**
+ * Roles and what each may do.
+ *
+ * Access is a matrix: for each role and each area, None, View or Edit. Admins change it on the
+ * Users page (stored in the "Role Access" tab); anything not set there uses ROLE_DEFAULTS below.
+ * Pages check "<area>.view", server actions "<area>.edit", so hiding a menu item is never the only
+ * protection. The Admin role always has full access; Settings, Users & access and Import are admin-only.
+ */
+import { ROLES, type Role } from "@/schema/db";
+
+export const ACCESS_LEVELS = ["None", "View", "Edit"] as const;
+export type AccessLevel = (typeof ACCESS_LEVELS)[number];
+
+/** Areas of the app. `levels` lists the choices that make sense for the area. */
+export const AREAS = [
+  { id: "sales", title: "Sales report", levels: ["None", "View"], help: "Daily sales numbers on Home (the daily email)" },
+  { id: "po", title: "POs", levels: ["None", "View", "Edit"], help: "PO lines, PO and RFQ documents; Edit creates and changes POs" },
+  { id: "inventory", title: "Inventory", levels: ["None", "View", "Edit"], help: "Dashboard; Edit changes pre-books and order multiples" },
+  { id: "products", title: "Products", levels: ["None", "View", "Edit"], help: "Product list and pages; Edit includes new products and bulk edit" },
+  { id: "costs", title: "Push COGS to Shopify", levels: ["None", "Edit"], help: "COGS vs Shopify page and pushing unit costs" },
+  { id: "labels", title: "Labels & OTW file", levels: ["None", "Edit"], help: "Case labels, unit barcodes, PDFs and the ShipHero upload" },
+  { id: "vendors", title: "Vendors", levels: ["None", "View", "Edit"], help: "Vendor list and pages" },
+  { id: "notes", title: "App Notes", levels: ["None", "View", "Edit"], help: "Brand standards, how-tos" },
+  { id: "jobs", title: "Scheduled jobs", levels: ["None", "View", "Edit"], help: "Job history; Edit runs jobs now" },
+] as const satisfies readonly { id: string; title: string; levels: readonly AccessLevel[]; help: string }[];
+export type Area = (typeof AREAS)[number]["id"];
+
+/** Admin-only, never assignable: Settings, Users & access, and the one-time Import. */
+export type Permission = "home" | "users" | "import" | "settings.edit" | `${Area}.view` | `${Area}.edit`;
+
+export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>> = {
+  Purchasing: { sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View" },
+  "Product developer": { sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "None" },
+  "Customer service": { sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None" },
+};
+
+export type AccessMatrix = Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>>;
+
+/** The matrix with saved overrides (role, area, access rows) on top of the defaults. */
+export function buildMatrix(rows: Record<string, unknown>[]): AccessMatrix {
+  const m = JSON.parse(JSON.stringify(ROLE_DEFAULTS)) as AccessMatrix;
+  for (const r of rows) {
+    const role = ROLES.find((x) => x === r.role);
+    const area = AREAS.find((a) => a.id === r.area);
+    const level = ACCESS_LEVELS.find((l) => l === r.access);
+    if (!role || role === "Admin" || !area || !level) continue;
+    if (!(area.levels as readonly string[]).includes(level)) continue;
+    m[role][area.id] = level;
+  }
+  return m;
+}
+
+export function parseRoles(raw: unknown): Role[] {
+  const parts = String(raw ?? "").split(/[,;]/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return ROLES.filter((r) => parts.includes(r.toLowerCase()));
+}
+
+const rank = (l: AccessLevel) => ACCESS_LEVELS.indexOf(l);
+
+/** Everything the given roles allow: the best level per area across roles. */
+export function permissionsFor(roles: readonly Role[], matrix: AccessMatrix = ROLE_DEFAULTS): Set<Permission> {
+  const perms = new Set<Permission>();
+  if (!roles.length) return perms;
+  perms.add("home");
+  if (roles.includes("Admin")) {
+    perms.add("users");
+    perms.add("import");
+    perms.add("settings.edit");
+    for (const a of AREAS) {
+      perms.add(`${a.id}.view`);
+      perms.add(`${a.id}.edit`);
+    }
+    return perms;
+  }
+  for (const a of AREAS) {
+    const best = roles.map((r) => matrix[r as Exclude<Role, "Admin">][a.id]).reduce((x, y) => (rank(y) > rank(x) ? y : x), "None" as AccessLevel);
+    if (rank(best) >= rank("View")) perms.add(`${a.id}.view`);
+    if (best === "Edit") {
+      perms.add(`${a.id}.view`);
+      perms.add(`${a.id}.edit`);
+    }
+  }
+  return perms;
+}
+
+export function adminEmails(): string[] {
+  return (process.env.ADMIN_EMAILS ?? "").split(/[,\s]+/).map((e) => e.trim().toLowerCase()).filter(Boolean);
+}
+
+export interface UserRow {
+  email: string;
+  roles: Role[];
+  active: boolean;
+}
+
+/**
+ * Roles for a signed-in Avant account.
+ * - ADMIN_EMAILS are always Admin.
+ * - With no active Admin in the Users tab and no ADMIN_EMAILS ("setup mode"), everyone is Admin,
+ *   as before roles existed, so turning roles on can't lock anyone out.
+ * - Otherwise: the person's active row, or no roles at all.
+ */
+export function resolveRoles(email: string, rows: UserRow[], admins = adminEmails()): { roles: Role[]; setupMode: boolean } {
+  const e = email.toLowerCase();
+  const setupMode = !rows.some((r) => r.active && r.roles.includes("Admin")) && admins.length === 0;
+  if (setupMode) return { roles: ["Admin"], setupMode };
+  const row = rows.find((r) => r.email.toLowerCase() === e && r.active);
+  const roles = new Set<Role>(row?.roles ?? []);
+  if (admins.includes(e)) roles.add("Admin");
+  return { roles: ROLES.filter((r) => roles.has(r)), setupMode };
+}

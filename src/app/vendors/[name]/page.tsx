@@ -20,8 +20,8 @@ export default function VendorPage({ params }: PageProps<"/vendors/[name]">) {
 }
 
 async function Vendor({ params }: { params: PageProps<"/vendors/[name]">["params"] }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("vendors.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   const name = decodeURIComponent((await params).name);
   let all, prods;
   try {
@@ -40,9 +40,9 @@ async function Vendor({ params }: { params: PageProps<"/vendors/[name]">["params
         {webUrl(vendor.values.website) && (
           <span className="head-link"><ExternalLink url={vendor.values.website} label="Open website / store" /></span>
         )}
-        <Link className="button" href={`/po/new?vendor=${encodeURIComponent(name)}`}>New PO for this vendor</Link>
+        {user.can("po.edit") && <Link className="button" href={`/po/new?vendor=${encodeURIComponent(name)}`}>New PO for this vendor</Link>}
       </div>
-      <RecordForm mode="edit" table="vendors" id={name} rowNumber={vendor.rowNumber} values={vendor.values} fields={fieldDefs(vendors, VENDOR_EDITABLE_FIELDS)} />
+      <RecordForm mode="edit" table="vendors" id={name} rowNumber={vendor.rowNumber} values={vendor.values} fields={fieldDefs(vendors, VENDOR_EDITABLE_FIELDS)} readOnly={!user.can("vendors.edit")} />
       <h2>Products ({theirs.length})</h2>
       <ul className="small">
         {theirs.map((p) => (

@@ -16,8 +16,8 @@ export interface ImportResult {
 
 /** Re-reads the old sheets, re-checks the plan, and writes it into the empty DB. */
 export async function runImport(_prev: ImportResult | null, form: FormData): Promise<ImportResult> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, message: "You need an Avant Climbing Google account to do this." };
+  const user = await getCurrentUser("import");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant Ops admin." };
   if (form.get("confirm") !== "yes") return { ok: false, message: "Tick the box to confirm first." };
 
   try {
@@ -36,8 +36,8 @@ export async function runImport(_prev: ImportResult | null, form: FormData): Pro
 
 /** Creates any missing DB tabs and puts an edit warning on every tab. Safe to run any time. */
 export async function protectTabs(): Promise<ImportResult> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, message: "You need an Avant Climbing Google account to do this." };
+  const user = await getCurrentUser("import");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant Ops admin." };
   try {
     const db = getDb();
     const log = [...(await db.ensureTables(DB_TABLES)), ...(await db.protectTables(DB_TABLES))];

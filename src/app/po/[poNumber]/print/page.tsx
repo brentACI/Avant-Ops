@@ -30,8 +30,8 @@ async function Doc({
   params: PageProps<"/po/[poNumber]/print">["params"];
   searchParams: PageProps<"/po/[poNumber]/print">["searchParams"];
 }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("po.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   await io(); // reads today's date below
   const poNumber = decodeURIComponent((await params).poNumber);
   const rfq = (await searchParams).type === "rfq";

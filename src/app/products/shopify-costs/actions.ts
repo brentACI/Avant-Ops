@@ -20,8 +20,8 @@ export interface PushResult {
  * change in the Change Log (table "Shopify").
  */
 export async function pushCostsAction(_prev: PushResult | null, form: FormData): Promise<PushResult> {
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, message: "You need an Avant Climbing Google account to do this." };
+  const user = await getCurrentUser("costs.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant Ops admin." };
   const chosen = new Set(form.getAll("sku").map(String));
   if (!chosen.size) return { ok: false, message: "Tick at least one SKU." };
 
