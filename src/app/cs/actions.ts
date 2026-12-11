@@ -57,6 +57,26 @@ export async function loadDesk(): Promise<DeskData | { error: string }> {
   }
 }
 
+/** "Check mail" on the desk: runs triage now (same as the 15-minute job) and logs it in Job Runs. */
+export async function syncDesk(): Promise<{ ok: boolean; message: string }> {
+  const user = await editor();
+  if (!user) return { ok: false, message: NO_ACCESS };
+  const { runJob } = await import("@/lib/jobs");
+  const { jobDeps } = await import("@/lib/services");
+  const { ok, summary } = await runJob("cs-triage", jobDeps(false), `desk (${user.email})`);
+  return { ok, message: summary };
+}
+
+/** One sentence on what scheduled triage did since `since` (an ISO time), or null if nothing. */
+export async function deskActivitySince(since: string): Promise<string | null> {
+  const user = await getCurrentUser("cs.view");
+  if (!user || isNaN(Date.parse(since))) return null;
+  const { jobRuns } = await import("@/schema/db");
+  const { deskActivity } = await import("@/lib/cs/activity");
+  const runs = await deskDeps().db.readTableIfExists(jobRuns);
+  return deskActivity(runs.map((r) => r.values), new Date(since).toISOString());
+}
+
 async function editor() {
   return getCurrentUser("cs.edit");
 }

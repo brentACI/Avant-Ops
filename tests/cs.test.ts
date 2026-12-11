@@ -224,6 +224,33 @@ describe("triage", () => {
     expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk })).toMatch(/^0 new tickets/);
   });
 
+  it("archives a thanks on a closed ticket and reopens one on a real follow-up", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk });
+    await saveTicket(db, "demo-msg-alex", { status: "done", closedAt: "2026-12-10" }, "a@x.com");
+    const thread = mail.threads["demo-thread-alex"];
+    const reply = (id: string, text: string) => thread.push({ ...thread[0], id, subject: "Re: Rip strip velcro fraying", text });
+    mail.labels = {}; // Gmail's search finds the thread again once a new message arrives.
+
+    reply("m-thanks", "Thanks!");
+    const thanks: typeof demoAsk = async (s, p) => (p.includes("Thanks!") && p.includes("ALREADY HAS A DESK TICKET (closed)") ? { noReplyNeeded: true, reason: "just thanks" } : demoAsk(s, p));
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: thanks })).toMatch(/1 "thanks" reply archived/);
+    let t = await get(db, "demo-msg-alex");
+    expect(t.status).toBe("done");
+    expect(mail.archived).toEqual(["demo-thread-alex"]);
+    expect(t.facts!.at(-1)).toMatch(/no reply needed.*archived/);
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: thanks })).toBe("0 new tickets, 0 not customer service.");
+
+    reply("m-again", "Actually the new one is fraying too.");
+    expect(await triage({ db, shopify: () => shop, mail: () => mail, ask: demoAsk })).toMatch(/1 updated by a new reply/);
+    t = await get(db, "demo-msg-alex");
+    expect(t.status).toBe("open");
+    expect(t.draft?.replyToMessageId).toBe("m-again");
+    expect(t.seenMessageIds).toEqual(["m-thanks", "m-again"]);
+    expect((await readTickets(db)).filter((x) => x.threadId === "demo-thread-alex").length).toBe(1);
+  });
+
   it("drops order changes for orders that aren't the customer's", () => {
     const last = { id: "m1", from: "A <a@example.com>", to: "", cc: "", replyTo: "", subject: "Hi", date: "Thu, 10 Dec 2026 10:00:00 +0000", labels: [], text: "" };
     const t = buildTicket(
