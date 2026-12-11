@@ -374,3 +374,8 @@ button.pill { border: none; }
 .checklist-progress { margin: 4px 0 10px; }
 .checklist-progress.ok strong { color: #2e8b57; }
 .note-tags { display: flex; gap: 6px; font-style: normal; }
+
+/* Inventory: both warehouses at a glance. */
+.wh-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 8px 0 4px; }
+.wh-summary .kpi.current { box-shadow: 0 0 0 2px var(--charcoal) inset; }
+.tab-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
