@@ -87,6 +87,7 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
         values={product.values}
         fields={fieldDefs(products, PRODUCT_EDITABLE_FIELDS, { primaryVendor: vendorNames }, { subvendors: vendorNames })}
         readOnly={!user.can("products.edit")}
+        highlightEmpty
       />
       <h2>COGS history</h2>
       {cogs.length ? (
