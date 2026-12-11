@@ -41,6 +41,8 @@ export interface SheetsTransport {
   getTabProtections(spreadsheetId: string): Promise<TabProtection[]>;
   /** Adds a "show a warning when editing" protection to each whole tab. */
   addEditWarnings(spreadsheetId: string, sheetIds: number[], description: string): Promise<void>;
+  /** Deletes one whole row (1-based sheet row) of a tab; the rows below move up. */
+  deleteRow(spreadsheetId: string, tabTitle: string, rowNumber: number): Promise<void>;
 }
 
 export interface TabProtection {
@@ -138,6 +140,16 @@ export class GoogleSheetsTransport implements SheetsTransport {
     });
   }
 
+  async deleteRow(id: string, tabTitle: string, rowNumber: number): Promise<void> {
+    const tab = (await this.getTabProtections(id)).find((t) => t.title === tabTitle);
+    if (!tab) throw new Error(`No tab "${tabTitle}"`);
+    await this.request({
+      url: `${API}/${id}:batchUpdate`,
+      method: "POST",
+      data: { requests: [{ deleteDimension: { range: { sheetId: tab.sheetId, dimension: "ROWS", startIndex: rowNumber - 1, endIndex: rowNumber } } }] },
+    });
+  }
+
   async addSheets(id: string, titles: string[]): Promise<void> {
     if (!titles.length) return;
     await this.request({
@@ -208,6 +220,7 @@ export class SheetsDb {
       appendValues: wrap(inner.appendValues),
       addSheets: wrap(inner.addSheets),
       addEditWarnings: wrap(inner.addEditWarnings),
+      deleteRow: wrap(inner.deleteRow),
     };
   }
 
@@ -393,6 +406,25 @@ export class SheetsDb {
         values: rows,
       },
     ]);
+  }
+
+  /**
+   * Deletes one record's row, after re-checking the headers and that the row still holds the same
+   * record (identity columns), like updateFields. Returns the values it had, for the change log.
+   */
+  async deleteRecord(table: TableSchema, record: SheetRecord): Promise<Record<string, CellValue>> {
+    if (record.rowNumber <= table.headerRow) throw new Error("That isn't a data row.");
+    const id = spreadsheetId(table.spreadsheet);
+    const tab = quoteTab(table.tab);
+    const [header = []] = await this.transport.getValues(id, `${tab}!A${table.headerRow}:ZZ${table.headerRow}`);
+    const columns = resolveColumns(table, header);
+    const n = record.rowNumber;
+    const [row = []] = await this.transport.getValues(id, `${tab}!A${n}:ZZ${n}`);
+    const identity = Object.fromEntries(table.identity.map((k) => [k, record.values[k]]));
+    if (!identityMatches(table, columns, row, identity)) throw new RowMovedError(table, n, identity);
+    const before = Object.fromEntries(table.columns.map((c) => [c.key, parseCell(c, row[columns.get(c.key)!])]));
+    await this.transport.deleteRow(id, table.tab, n);
+    return before;
   }
 
   /** Writes one field of one row. See updateFields. */

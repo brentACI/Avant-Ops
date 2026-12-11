@@ -28,7 +28,11 @@ import { NEEDS_OWNER_FLAG, type Ticket, type TicketAction } from "./types";
  * Support@ and orders@ mail (labels), plus customers who write to a person's address directly
  * (the Primary inbox tab), plus spam. Claude drops anything that isn't customer service.
  */
-export const TRIAGE_QUERY = "(label:Support OR label:Orders@ OR (in:inbox category:primary) OR in:spam) newer_than:21d";
+// Gmail's `category:primary` matches nothing when the inbox tabs are off (Brent uses Priority Inbox), so
+// "primary" is spelled as the inbox minus the other categories. Found 2026-12-11: mail straight to
+// brent@ never reached the desk.
+export const INBOX_PRIMARY = "(in:inbox -category:promotions -category:social -category:updates -category:forums)";
+export const TRIAGE_QUERY = `(label:Support OR label:Orders@ OR ${INBOX_PRIMARY} OR in:spam) newer_than:21d`;
 export const TRIAGED_LABEL = "Claude-triaged";
 /** Gmail label on unsolicited sales pitches the desk archived (Brent, 2026-12-11: label + archive, never Spam). */
 export const PITCH_LABEL = "Cold pitch";
@@ -81,7 +85,7 @@ export function shopAddresses(values: unknown[]): Set<string> {
 }
 
 /**
- * Mail from a wholesale account: a shop on the Sales tab, or a Shopify customer with a wholesale tag
+ * Mail from a wholesale account: a shop on the Wholesale tab, or a Shopify customer with a wholesale tag
  * (Settings → Shopify) whose order this is. Wholesale mail never becomes a ticket and is never
  * archived or labeled: it stays in Brent's inbox for him to handle by hand.
  */
