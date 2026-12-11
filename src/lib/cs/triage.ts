@@ -21,7 +21,11 @@ import { adminOrderUrl, catalog as loadCatalog, SHIPPING } from "./shopify-ops";
 import { addTickets, readCsSettings, readTickets } from "./store";
 import { NEEDS_OWNER_FLAG, type Ticket, type TicketAction } from "./types";
 
-export const TRIAGE_QUERY = "(label:Support OR label:Orders@ OR in:spam) newer_than:21d";
+/**
+ * Support@ and orders@ mail (labels), plus customers who write to a person's address directly
+ * (the Primary inbox tab), plus spam. Claude drops anything that isn't customer service.
+ */
+export const TRIAGE_QUERY = "(label:Support OR label:Orders@ OR (in:inbox category:primary) OR in:spam) newer_than:21d";
 export const TRIAGED_LABEL = "Claude-triaged";
 const OUR_DOMAIN = "avantclimbing.com";
 const NOT_CS = "not CS";
