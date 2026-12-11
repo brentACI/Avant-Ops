@@ -7,6 +7,7 @@ import { fieldDefs } from "@/lib/fields";
 import { fmtMoney } from "@/lib/po";
 import { RecordForm } from "@/components/RecordForm";
 import { SheetError } from "@/components/SheetError";
+import { cogsMismatch } from "@/lib/cogs-check";
 
 export default function ProductPage({ params }: PageProps<"/products/[sku]">) {
   return (
@@ -58,6 +59,8 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
           <Link className="button secondary" href={`/products/otw-upload?sku=${encodeURIComponent(sku)}`}>OTW upload</Link>
         </span>}
       </div>
+      <VendorLinks primary={product.values.primaryVendor} subs={product.values.subvendors} known={vendorNames} canView={user.can("vendors.view")} />
+      {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
         mode="edit"
@@ -107,5 +110,31 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
         <p className="muted">No changes recorded since the import.</p>
       )}
     </>
+  );
+}
+
+/** The product's vendors, each linking to its vendor page (the reverse of the vendor page's product list). */
+function VendorLinks({ primary, subs, known, canView }: { primary: unknown; subs: unknown; known: string[]; canView: boolean }) {
+  const p = String(primary ?? "").trim();
+  const others = String(subs ?? "").split(/[,;\n]/).map((s) => s.trim()).filter((s) => s && s !== p);
+  if (!p && !others.length) return <p className="muted small">No vendor yet.</p>;
+  const link = (name: string) =>
+    canView && known.includes(name) ? (
+      <Link className="po-link" href={`/vendors/${encodeURIComponent(name)}`}>{name}</Link>
+    ) : (
+      <span>{name}</span>
+    );
+  return (
+    <p className="vendor-links">
+      {p && <>Vendor: {link(p)}</>}
+      {others.length > 0 && (
+        <>
+          {p ? " · " : ""}Subvendors:{" "}
+          {others.map((o, i) => (
+            <span key={o}>{i > 0 ? ", " : ""}{link(o)}</span>
+          ))}
+        </>
+      )}
+    </p>
   );
 }
