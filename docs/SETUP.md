@@ -166,9 +166,20 @@ into tickets with your playbook (`src/lib/cs/playbook.ts`).
 1. **Gmail read access.** Workspace admin console → Security → API controls → Manage domain-wide
    delegation → edit the app's entry (from §7) and set the scopes to both, comma-separated:
    `https://www.googleapis.com/auth/gmail.send,https://www.googleapis.com/auth/gmail.modify`
-2. **Which mailbox.** The desk uses `CS_MAILBOX`, or `MAIL_FROM` if that isn't set. Today the Support
-   and Orders@ labels live in Brent's mailbox, so `MAIL_FROM` already works. If support@ later becomes
-   its own Workspace user, set `CS_MAILBOX=support@avantclimbing.com` (and move the labels there).
+2. **Which mailbox.** The desk reads `CS_MAILBOX`, or `MAIL_FROM` if that isn't set. Keep it on
+   Brent's mailbox: support@ is forwarded there (Admin console → Gmail → Routing → recipient address
+   map), orders@ lands there, and customers often write to brent@ directly. Triage scans the Support
+   and Orders@ labels, the Primary inbox tab and spam; Claude skips anything that isn't customer service.
+   **Reply from support@:** in that Gmail, Settings → Accounts → Send mail as → Add another email
+   address → `support@avantclimbing.com` (leave "Treat as an alias" ticked),
+   then click the link in the verification email (it arrives through the forward). Then set
+   `CS_SEND_AS=support@avantclimbing.com` on the service and the job:
+   ```
+   gcloud run services update avant-ops --region us-west1 --update-env-vars CS_SEND_AS=support@avantclimbing.com
+   gcloud run jobs update avant-ops-jobs --region us-west1 --update-env-vars CS_SEND_AS=support@avantclimbing.com
+   ```
+   Replies then go out From support@ but stay in the thread the desk read, so archive and mark read
+   still work. Without the alias, Gmail quietly sends From the mailbox itself.
    `CS_FROM_NAME` sets the sender name (default "Avant Climbing").
 3. **Shopify scopes.** The desk's order changes need `write_draft_orders`, `write_order_edits` and
    `write_orders` on the Shopify token, plus `read_products` for the product list. Add them to the
