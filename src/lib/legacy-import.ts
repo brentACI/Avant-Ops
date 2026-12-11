@@ -38,5 +38,10 @@ export async function writeImport(db: SheetsDb, plan: ImportPlan): Promise<strin
     await db.appendRows(table, rows);
     log.push(`Imported ${rows.length} rows into "${table.tab}"`);
   }
+  try {
+    log.push(...(await db.protectTables(DB_TABLES)));
+  } catch (e) {
+    log.push(`Couldn't add edit warnings to the tabs (${e instanceof Error ? e.message : String(e)}). Use "Protect tabs" on the Import page.`);
+  }
   return log;
 }
