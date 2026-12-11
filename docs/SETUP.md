@@ -132,7 +132,7 @@ gcloud run jobs create avant-ops-jobs --region $REGION --image $IMAGE \
 # The scheduler's own identity, allowed only to start this job.
 gcloud iam service-accounts create avant-ops-scheduler --display-name "Avant Ops scheduler"
 SCHED=avant-ops-scheduler@$PROJECT.iam.gserviceaccount.com
-gcloud run jobs add-iam-policy-binding avant-ops-jobs --region $REGION --member serviceAccount:$SCHED --role roles/run.invoker
+gcloud run jobs add-iam-policy-binding avant-ops-jobs --region $REGION --member serviceAccount:$SCHED --role roles/run.developer  # run.invoker cannot pass the per-run job name (overrides)
 
 run() { # name, cron (Pacific time), job
   gcloud scheduler jobs create http "$1" --location $REGION --schedule "$2" --time-zone America/Los_Angeles \
