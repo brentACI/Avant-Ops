@@ -10,21 +10,22 @@ function form(entries: Record<string, string>) {
 
 it("returns only the fields that changed, with their original values", () => {
   const diff = diffForm(poLines, PO_EDITABLE_FIELDS, form({
-    f_status: "Closed", o_status: "Ordered",
-    f_usQty: "500", o_usQty: "500",
+    f_usQty: "600", o_usQty: "500",
+    f_nlQty: "200", o_nlQty: "200",
     f_unitCost: "4.20", o_unitCost: "4.2",
     f_notes: "  ", o_notes: "",
   }));
-  expect(diff).toEqual({ changes: { status: "Closed" }, expected: { status: "Ordered" }, errors: [] });
+  expect(diff).toEqual({ changes: { usQty: 600 }, expected: { usQty: 500 }, errors: [] });
 });
 
-it("reports bad numbers and invalid statuses instead of saving", () => {
+it("reports bad numbers instead of saving, and ignores fields that aren't editable per line", () => {
   const diff = diffForm(poLines, PO_EDITABLE_FIELDS, form({
     f_usQty: "five hundred", o_usQty: "500",
     f_status: "Shipped", o_status: "Ordered",
+    f_leadTimeDays: "10", o_leadTimeDays: "45",
   }));
   expect(diff.changes).toEqual({});
-  expect(diff.errors).toHaveLength(2);
+  expect(diff.errors).toHaveLength(1);
 });
 
 it("allows clearing an optional field", () => {

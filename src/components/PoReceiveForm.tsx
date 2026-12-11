@@ -29,15 +29,6 @@ export function PoReceiveForm({ poNumber, lines }: { poNumber: string; lines: Va
   // Remount when the saved counts change, so the inputs show what's in the DB.
   const key = JSON.stringify(open.map((l) => used.map((w) => l[w.rcv])));
 
-  const fillAll = () => {
-    for (const l of open) {
-      for (const w of used) {
-        const input = form.current?.elements.namedItem(`rcv_${str(l.lineId)}_${w.key}`) as HTMLInputElement | null;
-        if (input) input.value = String(qty(l[w.qty]));
-      }
-    }
-  };
-
   return (
     <form action={action} ref={form} key={key} className="card po-receive">
       <input type="hidden" name="poNumber" value={poNumber} />
@@ -99,7 +90,6 @@ export function PoReceiveForm({ poNumber, lines }: { poNumber: string; lines: Va
       </div>
       <div className="row-actions">
         <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save received counts"}</button>
-        <button type="button" className="secondary" onClick={fillAll} disabled={pending}>Fill in everything as received</button>
         {state && <span className={state.ok ? "ok" : "fail"} role="status">{state.message}</span>}
       </div>
     </form>

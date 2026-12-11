@@ -2,7 +2,6 @@
 
 import { useActionState } from "react";
 import { updatePoLine, type ActionResult } from "@/app/po/actions";
-import { PO_STATUSES } from "@/schema/db";
 import { expectedLabel, fmtMoney, lineTotals, outstanding, receivedQty } from "@/lib/po";
 import type { CellValue } from "@/schema/types";
 
@@ -14,7 +13,6 @@ const NUMBER_FIELDS: { key: string; label: string; step?: string }[] = [
   { key: "officeQty", label: "Office qty" },
   { key: "unitCost", label: "Unit cost ($)", step: "0.01" },
   { key: "shippingCost", label: "Shipping ($)", step: "0.01" },
-  { key: "leadTimeDays", label: "Lead time (days)" },
 ];
 
 function str(v: CellValue | undefined): string {
@@ -25,11 +23,12 @@ function str(v: CellValue | undefined): string {
 export function LineEditor({
   rowNumber,
   values,
-  shippingMethods,
+  productLead,
 }: {
   rowNumber: number;
   values: Values;
-  shippingMethods: string[];
+  /** The product's Lead Time (days): PO lines always use it (edit it on the product). */
+  productLead: number | null;
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(updatePoLine, null);
   // Remount the inputs when the saved values change so they show what's in the DB.
@@ -40,6 +39,7 @@ export function LineEditor({
     <form action={action} className="line" key={formKey}>
       <input type="hidden" name="rowNumber" value={rowNumber} />
       <input type="hidden" name="lineId" value={str(values.lineId)} />
+      <input type="hidden" name="poNumber" value={str(values.poNumber)} />
 
       <div className="line-head">
         <div>
@@ -56,12 +56,7 @@ export function LineEditor({
       <div className="fields">
         <label>
           Status
-          <select name="f_status" defaultValue={str(values.status)}>
-            {PO_STATUSES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-          <input type="hidden" name="o_status" value={str(values.status)} />
+          <span className="readonly-value" title="Set for the whole PO above. Receiving updates it per line.">{str(values.status)}</span>
         </label>
         {NUMBER_FIELDS.map((f) => (
           <label key={f.key}>
@@ -77,14 +72,10 @@ export function LineEditor({
           </label>
         ))}
         <label>
-          Expected arrival (override)
-          <input name="f_expectedOverride" type="date" defaultValue={str(values.expectedOverride)} title="Leave blank to use Date Created + lead time. Changes are logged." />
-          <input type="hidden" name="o_expectedOverride" value={str(values.expectedOverride)} />
-        </label>
-        <label>
-          Shipping method
-          <input name="f_shippingMethod" list="shipping-methods" defaultValue={str(values.shippingMethod)} />
-          <input type="hidden" name="o_shippingMethod" value={str(values.shippingMethod)} />
+          Lead time (days)
+          <span className="readonly-value" title="From the product's Lead Time (days). Change it on the product page.">
+            {productLead ?? str(values.leadTimeDays) ?? "–"} <span className="muted small">from product</span>
+          </span>
         </label>
         <label className="wide">
           Notes
@@ -92,11 +83,6 @@ export function LineEditor({
           <input type="hidden" name="o_notes" value={str(values.notes)} />
         </label>
       </div>
-      <datalist id="shipping-methods">
-        {shippingMethods.map((m) => (
-          <option key={m} value={m} />
-        ))}
-      </datalist>
 
       <div className="line-actions">
         <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save line"}</button>
