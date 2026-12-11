@@ -190,7 +190,7 @@ export const SETTING_DEFS = [
   { key: "warehouse.us", group: "shipTo", label: "US warehouse", default: "" },
   { key: "warehouse.nl", group: "shipTo", label: "EU warehouse (NL)", default: "" },
   { key: "warehouse.office", group: "shipTo", label: "US design office", default: "" },
-  { key: "po.terms", group: "po", label: "Notes to supplier", default: "" },
+  { key: "po.terms", group: "po", label: "Notes to vendor", default: "" },
   { key: "po.requirements", group: "po", label: "PO Requirements (page 2)", default: "" },
   { key: "inventory.cycleA", group: "inventory", label: "Days of stock to order for A-tier SKUs", default: "60" },
   { key: "inventory.cycleB", group: "inventory", label: "Days of stock to order for B-tier SKUs", default: "90" },
