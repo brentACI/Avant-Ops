@@ -22,7 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </Link>
           <nav>
             <Link href="/po">POs</Link>
-            <Link href="/reorder">Reorder</Link>
+            <Link href="/inventory">Inventory</Link>
             <Link href="/products">Products</Link>
             <Link href="/vendors">Vendors</Link>
             <Link href="/notes">App Notes</Link>

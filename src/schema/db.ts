@@ -164,9 +164,15 @@ export const SETTING_DEFS = [
   { key: "warehouse.office", label: "Ship to: US design office", default: "" },
   { key: "po.terms", label: "Notes to supplier (printed on every PO and RFQ)", default: "" },
   { key: "po.requirements", label: "PO Requirements (printed as page 2 of every PO and RFQ)", default: "" },
-  { key: "reorder.cycleDays", label: "Reorder: days between orders", default: "30" },
-  { key: "reorder.safetyDays", label: "Reorder: safety stock (days of sales)", default: "14" },
-  { key: "reorder.roundTo", label: "Reorder: round up to this many units if a product has no case qty", default: "25" },
+  { key: "inventory.cycleA", label: "Inventory: days of stock to order for A-tier SKUs", default: "60" },
+  { key: "inventory.cycleB", label: "Inventory: days of stock to order for B-tier SKUs", default: "90" },
+  { key: "inventory.cycleC", label: "Inventory: days of stock to order for C-tier SKUs", default: "180" },
+  { key: "inventory.safetyDays", label: "Inventory: safety stock (days of sales)", default: "15" },
+  { key: "inventory.orderWindowDays", label: "Inventory: suggest an order when it's due within this many days", default: "30" },
+  { key: "inventory.roundTo", label: "Inventory: round suggested orders up to this many units (unless a SKU sets its own)", default: "25" },
+  { key: "inventory.seaLeadDays", label: "Inventory: lead times of this many days or more ship by Sea, shorter by Air", default: "90" },
+  { key: "inventory.tierA", label: "Inventory: A tier = top share of 90-day sales (0.8 = 80%)", default: "0.8" },
+  { key: "inventory.tierB", label: "Inventory: B tier = up to this share of 90-day sales (0.95 = 95%)", default: "0.95" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
 
@@ -185,6 +191,27 @@ export const changeLog: TableSchema = {
     { key: "field", header: "Field", type: "string", required: true },
     { key: "oldValue", header: "Old Value", type: "string" },
     { key: "newValue", header: "New Value", type: "string" },
+  ],
+};
+
+/**
+ * Per-SKU inventory inputs that used to be the "Manual Inputs" columns of the
+ * old US/NL Inventory Snapshot tabs. One row per SKU, only for SKUs that need one.
+ */
+export const inventoryInputs: TableSchema = {
+  name: "Inventory Inputs",
+  spreadsheet: "db",
+  tab: "Inventory Inputs",
+  headerRow: 1,
+  identity: ["sku"],
+  columns: [
+    { key: "sku", header: "SKU", type: "string", required: true },
+    { key: "usPreBooks", header: "US Pre-Books Committed", type: "number" },
+    { key: "nlPreBooks", header: "NL Pre-Books Committed", type: "number" },
+    { key: "orderMultiple", header: "Order Multiple (units)", type: "number" },
+    { key: "notes", header: "Notes", type: "string" },
+    { key: "updatedAt", header: "Last Updated", type: "date" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
   ],
 };
 
@@ -212,4 +239,4 @@ export const notes: TableSchema = {
 export const NOTE_EDITABLE_FIELDS = ["title", "category", "body"] as const;
 
 /** Every DB table, in tab order. */
-export const DB_TABLES = [products, vendors, poLines, notes, cogsHistory, settings, changeLog] as const;
+export const DB_TABLES = [products, vendors, poLines, inventoryInputs, notes, cogsHistory, settings, changeLog] as const;

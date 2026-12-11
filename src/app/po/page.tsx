@@ -13,7 +13,7 @@ export default function PoLinesPage({ searchParams }: PageProps<"/po">) {
       <div className="page-head">
         <h1>PO Lines</h1>
         <div className="actions">
-          <Link className="button secondary" href="/reorder">Reorder</Link>
+          <Link className="button secondary" href="/inventory?view=order">Reorder</Link>
           <Link className="button" href="/po/new">New PO</Link>
         </div>
       </div>

@@ -169,6 +169,12 @@ export class SheetsDb {
     return rowsToRecords(table, columns, data);
   }
 
+  /** Like readTable, but returns [] if the tab doesn't exist yet (a table added after the import). */
+  async readTableIfExists(table: TableSchema): Promise<SheetRecord[]> {
+    const titles = await this.transport.getSheetTitles(spreadsheetId(table.spreadsheet));
+    return titles.includes(table.tab) ? this.readTable(table) : [];
+  }
+
   /**
    * Creates any missing tabs and writes the header row into empty ones.
    * Never changes a tab that already has a header; it only checks that header

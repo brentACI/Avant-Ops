@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { Suspense } from "react";
 import Link from "next/link";
 import { poLines, vendors } from "@/schema/db";
@@ -31,6 +32,7 @@ async function Doc({
 }) {
   const user = await getCurrentUser();
   if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  await io(); // reads today's date below
   const poNumber = decodeURIComponent((await params).poNumber);
   const rfq = (await searchParams).type === "rfq";
 

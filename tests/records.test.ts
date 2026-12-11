@@ -40,14 +40,14 @@ describe("records", () => {
   it("adds a setting row the first time, then updates it", async () => {
     const { db } = await freshDb();
     let s = await readSettings(db);
-    expect(s.values["reorder.cycleDays"]).toBe("30");
-    await setSetting(db, "a@avantclimbing.com", "reorder.cycleDays", "21", "30", s.records);
+    expect(s.values["inventory.cycleA"]).toBe("60");
+    await setSetting(db, "a@avantclimbing.com", "inventory.cycleA", "21", "60", s.records);
     s = await readSettings(db);
-    expect(s.values["reorder.cycleDays"]).toBe("21");
-    await setSetting(db, "a@avantclimbing.com", "reorder.cycleDays", "28", "21", s.records);
+    expect(s.values["inventory.cycleA"]).toBe("21");
+    await setSetting(db, "a@avantclimbing.com", "inventory.cycleA", "28", "21", s.records);
     s = await readSettings(db);
     expect(s.records).toHaveLength(1);
-    expect(s.values["reorder.cycleDays"]).toBe("28");
+    expect(s.values["inventory.cycleA"]).toBe("28");
     await expect(setSetting(db, "a", "nope", "1", "", s.records)).rejects.toThrow(/Unknown setting/);
   });
 });

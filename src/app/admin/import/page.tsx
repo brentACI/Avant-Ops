@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -33,6 +34,7 @@ export default function ImportPage() {
 async function Preview() {
   const user = await getCurrentUser();
   if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  await io(); // reads today's date below
 
   let plan;
   try {
