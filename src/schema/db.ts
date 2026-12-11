@@ -333,6 +333,21 @@ export const productIssues: TableSchema = {
 };
 export const ISSUE_EDITABLE_FIELDS = ["sku", "title", "priority", "status", "assignedRole", "details"] as const;
 
+/** Comments on product issues, oldest first (like a Trello card's activity). Added only, never edited. */
+export const issueComments: TableSchema = {
+  name: "Issue Comments",
+  spreadsheet: "db",
+  tab: "Issue Comments",
+  headerRow: 1,
+  identity: ["issueId", "at", "by"],
+  columns: [
+    { key: "issueId", header: "Issue ID", type: "string", required: true },
+    { key: "at", header: "When", type: "string", required: true },
+    { key: "by", header: "Who", type: "string" },
+    { key: "text", header: "Comment", type: "string", required: true },
+  ],
+};
+
 /**
  * Stock and 90-day sales per SKU from Shopify. Replaced in full by the nightly
  * sync (src/lib/jobs/sync-inventory.ts); never edited by hand or by a screen.
@@ -437,6 +452,7 @@ export const DB_TABLES = [
   reports,
   notes,
   productIssues,
+  issueComments,
   cogsHistory,
   settings,
   changeLog,

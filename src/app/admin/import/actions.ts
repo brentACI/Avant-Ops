@@ -8,7 +8,7 @@ import { readLegacy, writeImport } from "@/lib/legacy-import";
 import { todayIso } from "@/lib/forms";
 import { DB_TABLES } from "@/schema/db";
 import { addTickets, parseTicketImport } from "@/lib/cs/store";
-import { addIssues, parseTrelloBoard } from "@/lib/issues";
+import { addIssues, parseTrello } from "@/lib/issues";
 import { addNotes } from "@/lib/note-import";
 
 export interface ImportResult {
@@ -76,9 +76,10 @@ export async function importIssues(_prev: ImportResult | null, form: FormData): 
   if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose the Trello .json export first." };
   if (file.size > 20_000_000) return { ok: false, message: "That file is too big for a Trello board." };
   try {
-    const { added, skipped } = await addIssues(getDb(), parseTrelloBoard(await file.text()));
+    const { issues, comments } = parseTrello(await file.text());
+    const r = await addIssues(getDb(), issues, comments);
     refresh();
-    return { ok: true, message: `Added ${added} issue${added === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
+    return { ok: true, message: `Added ${r.added} issue${r.added === 1 ? "" : "s"}${r.skipped ? `; ${r.skipped} already there` : ""}${r.comments ? `; ${r.comments} comment${r.comments === 1 ? "" : "s"}` : ""}.` };
   } catch (e) {
     return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
   }
