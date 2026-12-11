@@ -14,7 +14,7 @@ export default function VatPage() {
     <section>
       <h1>Monthly VAT export</h1>
       <p className="muted">
-        NL-fulfilled orders with their Shopify VAT invoice numbers, in the same columns as the old &ldquo;VAT Orders Monthly Report&rdquo; sheet. It&apos;s emailed
+        NL-fulfilled orders with their Shopify VAT invoice numbers,. It&apos;s emailed
         automatically once a month to the recipients in <Link className="po-link" href="/settings">Settings → Monthly VAT export</Link>.
       </p>
       <Suspense fallback={<p className="muted">Loading…</p>}>

@@ -19,7 +19,7 @@ export default function JobsPage() {
       <SettingsTabs current="jobs" />
       <h2>Scheduled jobs</h2>
       <p className="muted">
-        These replace the old Apps Script triggers. They run on their own on the schedule below (Pacific time); &quot;Run now&quot;
+        These run on their own on the schedule below (Pacific time); &quot;Run now&quot;
         runs the same code immediately. Every run is recorded in the Job Runs tab.
       </p>
       <Suspense fallback={<p className="muted">Loading…</p>}>

@@ -27,7 +27,7 @@ function emailHtml(x: VatExport, appUrl?: string): string {
   const list = (items: string[]) => escapeHtml(items.slice(0, 40).join(", ") + (items.length > 40 ? `, and ${items.length - 40} more` : ""));
   return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">
 <p>Attached: <strong>${escapeHtml(vatFileName(x.month))}</strong>, the VAT export for <strong>${escapeHtml(x.label)}</strong> (orders fulfilled from the NL warehouse).</p>
-<p>${x.totals.orders} orders with a VAT invoice. Totals (mixed currencies, as in the old sheet): gross ${money(x.totals.gross)}, VAT ${money(x.totals.vat)}, net ${money(x.totals.net)}.</p>
+<p>${x.totals.orders} orders with a VAT invoice. Totals (mixed currencies): gross ${money(x.totals.gross)}, VAT ${money(x.totals.vat)}, net ${money(x.totals.net)}.</p>
 ${x.noInvoice.length ? `<p style="color:#666">Not in the file, no VAT invoice in Shopify (usually outside the EU): ${list(x.noInvoice)}.</p>` : ""}
 ${x.skipped.length ? `<p style="color:#666">Not in the file, not paid or cancelled: ${list(x.skipped)}.</p>` : ""}
 ${appUrl ? `<p style="color:#666">Download any month again: ${escapeHtml(appUrl)}/admin/vat</p>` : ""}
