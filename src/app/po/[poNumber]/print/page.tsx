@@ -173,8 +173,7 @@ async function Doc({
       {settings["po.requirements"] && (
         <article className="doc po-doc po-sheet">
           <section className="doc-page2">
-            <h2>PO Requirements · {settings["company.name"]}</h2>
-            <p className="doc-terms">{settings["po.requirements"]}</p>
+            <Requirements text={settings["po.requirements"]} company={settings["company.name"]} />
           </section>
           <PoFooter settings={settings} page={2} pages={pages} />
         </article>
@@ -203,5 +202,29 @@ function PoFooter({ settings, page, pages }: { settings: Record<string, string>;
         {page === 1 && pages > 1 ? <><br />See page 2: PO Requirements</> : null}
       </div>
     </footer>
+  );
+}
+
+/**
+ * Page 2. The text is printed in full, as typed in Settings. Its first line
+ * is the title when it starts with "PO Requirements"; ALL-CAPS lines and
+ * lines ending in ":" are shown as headings.
+ */
+function Requirements({ text, company }: { text: string; company: string }) {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const hasTitle = /^\s*PO Requirements/i.test(lines[0] ?? "");
+  const title = hasTitle ? lines.shift()!.trim() : `PO Requirements · ${company}`;
+  return (
+    <>
+      <h2>{title}</h2>
+      <div className="doc-terms po-req">
+        {lines.map((l, i) => {
+          const t = l.trim();
+          if (!t) return <div key={i} className="po-req-gap" />;
+          const heading = (/^[A-Z0-9 &/()'-]{4,}$/.test(t) && /[A-Z]{3}/.test(t)) || (/:$/.test(t) && !/^[•-]/.test(t));
+          return heading ? <h4 key={i}>{t}</h4> : <div key={i}>{l}</div>;
+        })}
+      </div>
+    </>
   );
 }
