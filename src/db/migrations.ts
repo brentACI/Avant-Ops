@@ -497,4 +497,8 @@ create table if not exists "my_gmail" (
 create index if not exists "my_gmail_identity" on "my_gmail" ("thread_id");
 `,
   },
+  {
+    id: "0010_my_gmail_remind",
+    sql: `alter table "my_gmail" add column if not exists "remind_at" text;`,
+  },
 ];

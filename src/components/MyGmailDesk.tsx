@@ -7,7 +7,7 @@
  */
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { archiveMyGmailAction, checkMyGmailAction, hideMyGmailAction, moveMyGmailAction, replyMyGmailAction, type ActionResult } from "@/app/my-gmail/actions";
+import { archiveMyGmailAction, checkMyGmailAction, hideMyGmailAction, moveMyGmailAction, replyMyGmailAction, snoozeMyGmailAction, unsnoozeMyGmailAction, type ActionResult } from "@/app/my-gmail/actions";
 
 export interface MyGmailRow {
   threadId: string;
@@ -21,15 +21,22 @@ export interface MyGmailRow {
   receivedAt: string;
   doneNote: string;
   url: string;
+  remindAt: string;
 }
 
-type Tab = "Needs you" | "FYI" | "Filtered" | "Done";
-const TABS: Tab[] = ["Needs you", "FYI", "Filtered", "Done"];
+type Tab = "Needs you" | "FYI" | "Filtered" | "Later" | "Done";
+const TABS: Tab[] = ["Needs you", "FYI", "Filtered", "Later", "Done"];
+const SNOOZES = [
+  { days: "1", label: "1 day" },
+  { days: "7", label: "1 week" },
+  { days: "30", label: "1 month" },
+];
 const BUCKETS = ["Needs you", "FYI", "Filtered"];
 
 const who = (from: string) => from.replace(/<.*>/, "").replace(/"/g, "").trim() || from;
 const email = (from: string) => from.match(/<([^>]+)>/)?.[1] ?? from;
 const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
+const remindDay = (iso: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "");
 
 export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRow[]; signedAs: string; autoArchive: boolean }) {
   const router = useRouter();
@@ -40,8 +47,12 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
   const [syncMsg, setSyncMsg] = useState<ActionResult | null>(null);
 
   const open = items.filter((i) => i.status === "open");
-  const rows = useMemo(() => (tab === "Done" ? items.filter((i) => i.status !== "open") : open.filter((i) => i.bucket === tab)), [items, tab, open]);
-  const count = (b: string) => open.filter((i) => i.bucket === b).length;
+  const later = items.filter((i) => i.status === "snoozed").sort((a, b) => a.remindAt.localeCompare(b.remindAt));
+  const rows = useMemo(
+    () => (tab === "Done" ? items.filter((i) => i.status === "done") : tab === "Later" ? later : open.filter((i) => i.bucket === tab)),
+    [items, tab, open, later],
+  );
+  const count = (b: string) => (b === "Later" ? later.length : open.filter((i) => i.bucket === b).length);
   // The picked email, or the first of the tab when nothing (or something gone) is picked.
   const m = items.find((i) => i.threadId === sel && (rows.some((r) => r.threadId === sel) || i.status !== "open")) ?? rows[0] ?? null;
 
@@ -60,7 +71,7 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
             <div className="eyebrow">Brent&apos;s inbox</div>
             <h1>My Gmail</h1>
             <div className="sum">
-              <b>{count("Needs you")}</b> need you · <b>{count("FYI")}</b> FYI · <b>{count("Filtered")}</b> filtered
+              <b>{count("Needs you")}</b> need you · <b>{count("FYI")}</b> FYI · <b>{count("Filtered")}</b> filtered{later.length ? ` · ${later.length} later` : ""}
             </div>
             <div className="sync-row">
               <button type="button" className="sync-btn" onClick={sync} disabled={syncing} title="Read the inbox now (it also runs every 15 minutes)">
@@ -104,13 +115,13 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
                     </span>
                     <span className="what">{x.subject || "(no subject)"}</span>
                     <span className="chips">
-                      {tab === "Done" ? <span className="tag">{x.doneNote || "Done"}</span> : x.draft ? <span className="tag brent">Draft ready</span> : null}
+                      {tab === "Done" ? <span className="tag">{x.doneNote || "Done"}</span> : tab === "Later" ? <span className="tag">Back {remindDay(x.remindAt)}</span> : x.draft ? <span className="tag brent">Draft ready</span> : null}
                     </span>
                   </button>
                 </li>
               ))
             ) : (
-              <li className="empty">{tab === "Done" ? "Nothing done yet." : tab === "Needs you" ? "Nothing needs you. Inbox zero." : "Nothing here."}</li>
+              <li className="empty">{tab === "Done" ? "Nothing done yet." : tab === "Later" ? "Nothing snoozed." : tab === "Needs you" ? "Nothing needs you. Inbox zero." : "Nothing here."}</li>
             )}
           </ul>
         </nav>
@@ -131,7 +142,8 @@ function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; on
   const [busy, setBusy] = useState<string | null>(null);
   const [res, setRes] = useState<Record<string, ActionResult>>({});
   const [confirmSend, setConfirmSend] = useState(false);
-  const closed = m.status !== "open";
+  const closed = m.status === "done";
+  const snoozed = m.status === "snoozed";
   const needs = m.bucket === "Needs you";
 
   const run = async (key: string, fn: (fd: FormData) => Promise<ActionResult>, extra: Record<string, string> = {}) => {
@@ -164,7 +176,22 @@ function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; on
           </div>
         </div>
       )}
-      <div className={closed ? "dim" : ""}>
+      {snoozed && (
+        <div className="closed snoozed">
+          <span className="check" aria-hidden="true">
+            ⏰
+          </span>
+          <div>
+            <b>Snoozed</b>
+            <span>Back in your inbox {remindDay(m.remindAt)}, 7 AM. Archived in Gmail until then (label &quot;HQ snoozed&quot;).</span>
+          </div>
+          <button className="btn" disabled={!!busy} onClick={() => run("unsnooze", (fd) => unsnoozeMyGmailAction(null, fd))}>
+            {busy === "unsnooze" ? "Working…" : "Bring back now"}
+          </button>
+        </div>
+      )}
+      {result("unsnooze")}
+      <div className={closed || snoozed ? "dim" : ""}>
         <div className="chips">
           <span className={`tag${needs ? " high" : ""}`}>{m.bucket}</span>
           {m.draft && needs && <span className="tag brent">Draft ready</span>}
@@ -192,7 +219,7 @@ function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; on
           )}
         </div>
 
-        {!closed && (needs || m.draft) && (
+        {!closed && !snoozed && (needs || m.draft) && (
           <div className="card">
             <h3>Draft reply</h3>
             <div className="field">
@@ -208,7 +235,7 @@ function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; on
           </div>
         )}
 
-        {!closed && (
+        {!closed && !snoozed && (
           <div className="card">
             <div className="cardhead">
               <h3>Proposed actions</h3>
@@ -245,6 +272,20 @@ function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; on
                 <button className={`btn${needs ? "" : " go"}`} disabled={!!busy} onClick={() => run("archive", (fd) => archiveMyGmailAction(null, fd))}>
                   {busy === "archive" ? "Working…" : "Archive"}
                 </button>
+              </div>
+            </div>
+            <div className="act">
+              <div>
+                <div className="t">Remind me later</div>
+                <div className="d">Archives it now and puts it back in your inbox at 7 AM on that day.</div>
+                {result("snooze")}
+              </div>
+              <div className="btns">
+                {SNOOZES.map((o) => (
+                  <button key={o.days} className="btn" disabled={!!busy} onClick={() => run("snooze", (fd) => snoozeMyGmailAction(null, fd), { days: o.days })}>
+                    {busy === "snooze" ? "…" : o.label}
+                  </button>
+                ))}
               </div>
             </div>
             <div className="act">

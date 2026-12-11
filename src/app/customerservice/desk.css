@@ -108,6 +108,7 @@
 .csdesk .btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .csdesk .closed { display: flex; align-items: center; gap: 14px; background: var(--ok); color: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
 .csdesk .closed > div { flex: 1; }
+.csdesk .closed.snoozed { background: var(--charcoal, #3d3e42); }
 .csdesk .closed b { display: block; font: 700 20px/1.2 var(--cs-font-cond, "IBM Plex Sans Condensed"), sans-serif; }
 .csdesk .closed span { font-size: 14px; opacity: .95; }
 .csdesk .closed .check { font-size: 26px; line-height: 1; }

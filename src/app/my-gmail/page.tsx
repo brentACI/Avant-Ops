@@ -52,6 +52,7 @@ async function Inbox() {
     receivedAt: i.receivedAt,
     doneNote: i.doneNote,
     url: threadUrl(mailbox, i.threadId),
+    remindAt: i.remindAt,
   }));
   return <MyGmailDesk items={rows} signedAs={signedAs} autoArchive={/^y/i.test(settings["myGmail.autoArchive"] ?? "")} />;
 }

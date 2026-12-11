@@ -22,12 +22,14 @@ import type { CsMail, ThreadMessage } from "./cs/gmail";
 /** The whole inbox: Brent keeps it near zero and treats it as his to-do list (2026-12-11). */
 export const MY_GMAIL_QUERY = "in:inbox";
 export const FILTERED_LABEL = "HQ filtered";
+export const SNOOZED_LABEL = "HQ snoozed";
+export const SNOOZE_DAYS = [1, 7, 30] as const;
 export const BUCKETS = ["Needs you", "FYI", "Filtered"] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
 export interface MyGmailItem {
   threadId: string;
-  status: "open" | "done";
+  status: "open" | "done" | "snoozed";
   bucket: Bucket;
   from: string;
   subject: string;
@@ -38,6 +40,7 @@ export interface MyGmailItem {
   lastMessageId: string;
   doneNote: string;
   updatedAt: string;
+  remindAt: string;
   record?: SheetRecord;
 }
 
@@ -49,7 +52,7 @@ export function toItem(r: SheetRecord): MyGmailItem {
   const bucket = BUCKETS.includes(v.bucket as Bucket) ? (v.bucket as Bucket) : "Needs you";
   return {
     threadId: str(v.threadId),
-    status: v.status === "done" ? "done" : "open",
+    status: v.status === "done" ? "done" : v.status === "snoozed" ? "snoozed" : "open",
     bucket,
     from: str(v.from),
     subject: str(v.subject),
@@ -60,6 +63,7 @@ export function toItem(r: SheetRecord): MyGmailItem {
     lastMessageId: str(v.lastMessageId),
     doneNote: str(v.doneNote),
     updatedAt: str(v.updatedAt),
+    remindAt: str(v.remindAt),
     record: r,
   };
 }
@@ -92,6 +96,21 @@ export function parseVerdict(json: unknown): Pick<MyGmailItem, "bucket" | "summa
   const bucket = BUCKETS.includes(o.bucket as Bucket) ? (o.bucket as Bucket) : "Needs you";
   const clean = (s: unknown, max: number) => str(s, max).replace(/\s*—\s*/g, ", ");
   return { bucket, summary: clean(o.summary, 400), suggestion: clean(o.suggestion, 400), draft: bucket === "Needs you" ? clean(o.draft, 6000) : "" };
+}
+
+/**
+ * When a "Remind me later" comes due: 7 AM in the given time zone, that many days from now.
+ */
+export function remindAtFor(now: Date, days: number, timeZone = "America/Los_Angeles"): string {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now.getTime() + days * 86_400_000));
+  const [y, m, d] = day.split("-").map(Number);
+  const hourIn = (t: Date) => Number(new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(t));
+  // Try each UTC offset from -12 to +14 until 7 AM local lands on that day.
+  for (let off = -14; off <= 12; off++) {
+    const t = new Date(Date.UTC(y, m - 1, d, 7 + off));
+    if (hourIn(t) === 7 && new Intl.DateTimeFormat("en-CA", { timeZone }).format(t) === day) return t.toISOString();
+  }
+  return new Date(Date.UTC(y, m - 1, d, 15)).toISOString();
 }
 
 /** Whether a thread is still in the inbox (any message labeled INBOX), archived, or gone (deleted). */
@@ -130,6 +149,26 @@ export async function syncMyGmail(deps: SyncDeps): Promise<string> {
   let added = 0, resorted = 0, handled = 0, filtered = 0, archived = 0;
   const errors: string[] = [];
 
+  // 0. Reminders that came due: back to the inbox (in Gmail too) and open here.
+  let reminded = 0;
+  for (const i of items) {
+    if (i.status !== "snoozed" || !i.record || (i.remindAt && i.remindAt > now)) continue;
+    try {
+      const where = await inboxState(mail, i.threadId);
+      if (where === "gone") {
+        await db.updateFields(myGmail, i.record, { status: "done", doneNote: "Deleted in Gmail", remindAt: "", updatedAt: now });
+        continue;
+      }
+      if (where === "archived") await mail.unarchive(i.threadId);
+      await db.updateFields(myGmail, i.record, { status: "open", doneNote: "", remindAt: "", updatedAt: now });
+      i.status = "open";
+      inInbox.add(i.threadId);
+      reminded++;
+    } catch (e) {
+      errors.push(`${i.threadId}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
   // 1. Open items no longer in the inbox: Brent archived, deleted or moved them in Gmail.
   //    (Checked on the thread itself, so an old thread still in the inbox isn't mistaken for archived.)
   for (const i of items) {
@@ -160,7 +199,8 @@ export async function syncMyGmail(deps: SyncDeps): Promise<string> {
       }
       // Brent's own reply while the thread stays in his inbox: still a to-do, nothing new to sort.
       if (existing && (existing.lastMessageId === last.id || fromOwner(last, mail.mailbox))) {
-        if (existing.status === "done" && existing.record) await db.updateFields(myGmail, existing.record, { status: "open", doneNote: "", updatedAt: now });
+        // Back in the inbox by hand in Gmail (also ends a snooze early).
+        if (existing.status !== "open" && existing.record) await db.updateFields(myGmail, existing.record, { status: "open", doneNote: "", remindAt: "", updatedAt: now });
         continue;
       }
       if (asked >= (deps.max ?? 40)) continue; // the rest next time
@@ -174,6 +214,7 @@ export async function syncMyGmail(deps: SyncDeps): Promise<string> {
         receivedAt: last.date ? new Date(last.date).toISOString() : now,
         lastMessageId: last.id,
         doneNote: "",
+        remindAt: "",
         updatedAt: now,
       };
       if (existing?.record) {
@@ -201,6 +242,7 @@ export async function syncMyGmail(deps: SyncDeps): Promise<string> {
   return [
     `My Gmail: ${left} inbox thread${left === 1 ? "" : "s"} checked, ${added} new, ${resorted} with new mail.`,
     handled ? `${handled} handled in Gmail.` : "",
+    reminded ? `${reminded} reminder${reminded === 1 ? "" : "s"} back in the inbox.` : "",
     filtered ? `${filtered} filtered${deps.autoArchive ? ` (${archived} archived)` : " (auto-archive is off)"}.` : "",
     errors.length ? `Errors: ${errors.slice(0, 3).join("; ")}` : "",
   ]
