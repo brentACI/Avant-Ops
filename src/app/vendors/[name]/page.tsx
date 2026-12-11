@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { isSubvendorOf } from "@/lib/subvendors";
 import { products, VENDOR_EDITABLE_FIELDS, vendors } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -33,6 +34,7 @@ async function Vendor({ params }: { params: PageProps<"/vendors/[name]">["params
   const vendor = all.find((r) => r.values.name === name);
   if (!vendor) return <p className="error">No vendor named {name}.</p>;
   const theirs = prods.filter((p) => p.values.primaryVendor === name);
+  const asSub = prods.filter((p) => isSubvendorOf(p.values, name));
   return (
     <>
       <div className="page-head">
@@ -49,6 +51,17 @@ async function Vendor({ params }: { params: PageProps<"/vendors/[name]">["params
           <li key={p.rowNumber}><Link className="po-link" href={`/products/${encodeURIComponent(String(p.values.sku))}`}>{p.values.sku}</Link> {p.values.name}</li>
         ))}
       </ul>
+      {asSub.length > 0 && (
+        <>
+          <h2>Listed as a subvendor ({asSub.length})</h2>
+          <p className="muted small">Reference only: these products have another primary vendor.</p>
+          <ul className="small">
+            {asSub.map((p) => (
+              <li key={p.rowNumber}><Link className="po-link" href={`/products/${encodeURIComponent(String(p.values.sku))}`}>{p.values.sku}</Link> {p.values.name} <span className="muted">(primary: {String(p.values.primaryVendor ?? "none")})</span></li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }

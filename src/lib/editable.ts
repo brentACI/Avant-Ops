@@ -18,4 +18,4 @@ export function isEditableTable(k: unknown): k is EditableTableKey {
 export const MULTILINE_FIELDS = new Set(["body", "addressEnglish", "addressChinese", "vendorCostNotes"]);
 
 /** Fields shown wide (full row) in forms. */
-export const WIDE_FIELDS = new Set(["title", "body", "vendorCostNotes", "customsDescription", "addressEnglish", "addressChinese", "notes", "capabilities", "name"]);
+export const WIDE_FIELDS = new Set(["title", "body", "vendorCostNotes", "customsDescription", "addressEnglish", "addressChinese", "notes", "capabilities", "name", "subvendors"]);

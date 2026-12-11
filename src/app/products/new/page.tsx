@@ -36,7 +36,7 @@ async function NewProduct() {
       mode="create"
       table="products"
       values={{ status: "Draft" }}
-      fields={fieldDefs(products, products.columns.map((c) => c.key), { primaryVendor: vendorRows.map((r) => String(r.values.name)) })}
+      fields={fieldDefs(products, products.columns.map((c) => c.key), { primaryVendor: vendorRows.map((r) => String(r.values.name)) }, { subvendors: vendorRows.map((r) => String(r.values.name)) })}
     />
   );
 }

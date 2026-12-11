@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { createRecordAction, saveRecordAction, type ActionResult } from "@/app/products/actions";
 import type { CellValue } from "@/schema/types";
+import { MultiPick } from "./MultiPick";
 
 export interface FieldDef {
   key: string;
@@ -14,6 +15,8 @@ export interface FieldDef {
   required?: boolean;
   /** Suggestions for a text field (datalist). */
   suggestions?: string[];
+  /** Pick any number of these (stored comma-separated in one cell). */
+  choices?: string[];
 }
 
 function str(v: CellValue | undefined): string {
@@ -60,7 +63,9 @@ export function RecordForm({
           <label key={f.key} className={f.wide ? "wide" : undefined}>
             {f.label}
             {f.required && mode === "create" ? " *" : ""}
-            {f.type === "enum" ? (
+            {f.choices ? (
+              <MultiPick name={`f_${f.key}`} value={str(values[f.key])} choices={f.choices} disabled={readOnly} />
+            ) : f.type === "enum" ? (
               <select name={`f_${f.key}`} defaultValue={str(values[f.key]) || f.options?.[0]}>
                 {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
