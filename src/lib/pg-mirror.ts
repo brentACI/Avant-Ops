@@ -104,6 +104,8 @@ async function renumber(c: Pick<Pool, "query">, t: TableSchema) {
 /** For a table that lives in Postgres: rewrites the Sheet copy from it (row for row), fixing any drift. */
 export async function copyToSheet(pool: Pool, sheets: SheetsDb, t: TableSchema): Promise<CopyResult> {
   await inTransaction(pool, (c) => renumber(c, t));
+  // A tab that was never made in the Sheet (the app hadn't saved to it yet) is created first.
+  await sheets.ensureTables([t]);
   const cols = t.columns.map(pgColumn).map(q).join(", ");
   const r = await pool.query<Record<string, unknown>>(`select ${cols} from ${q(pgTable(t))} order by ${q(META.row)}`);
   const records = r.rows.map((row) => Object.fromEntries(t.columns.map((c) => [c.key, row[pgColumn(c)] === null || row[pgColumn(c)] === undefined ? "" : (row[pgColumn(c)] as string | number)])));
