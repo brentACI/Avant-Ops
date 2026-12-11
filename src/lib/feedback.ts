@@ -3,7 +3,7 @@ import { feedback, FEEDBACK_KINDS, FEEDBACK_STATUSES } from "@/schema/db";
 
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
-export type FeedbackItem = { id: string; at: string; kind: FeedbackKind; text: string; page: string; by: string; byEmail: string; status: FeedbackStatus; note: string; updatedAt: string };
+export type FeedbackItem = { id: string; at: string; kind: FeedbackKind; text: string; page: string; by: string; byEmail: string; status: FeedbackStatus; note: string; updatedAt: string; files: string[] };
 
 export const MAX_FEEDBACK = 5000;
 
@@ -26,18 +26,26 @@ export function cleanPage(raw: unknown): string {
 /** Adds one item as New. Returns its id. */
 export async function addFeedback(
   db: SheetsDb,
-  f: { kind: FeedbackKind; text: string; page: string; by: string; byEmail: string },
+  f: { kind: FeedbackKind; text: string; page: string; by: string; byEmail: string; id?: string; files?: string[] },
   now = new Date(),
 ): Promise<string> {
   await db.ensureTables([feedback]);
   const at = now.toISOString();
-  const prefix = f.kind === "Bug" ? "BUG" : "FEAT";
-  const id = `${prefix}-${at.replace(/\D/g, "").slice(0, 12)}-${Math.random().toString(36).slice(2, 5)}`;
+  const id = f.id ?? newFeedbackId(f.kind, now);
   await db.appendRows(feedback, [
-    { id, at, kind: f.kind, text: f.text.trim().slice(0, MAX_FEEDBACK), page: cleanPage(f.page), by: f.by, byEmail: f.byEmail, status: "New", note: "", updatedAt: at },
+    { id, at, kind: f.kind, text: f.text.trim().slice(0, MAX_FEEDBACK), page: cleanPage(f.page), by: f.by, byEmail: f.byEmail, status: "New", note: "", updatedAt: at, files: (f.files ?? []).join("\n") },
   ]);
   return id;
 }
+
+/** "BUG-202612111342-x7q": made before saving, so screenshots can be stored under it first. */
+export function newFeedbackId(kind: FeedbackKind, now = new Date()): string {
+  const prefix = kind === "Bug" ? "BUG" : "FEAT";
+  return `${prefix}-${now.toISOString().replace(/\D/g, "").slice(0, 12)}-${Math.random().toString(36).slice(2, 5)}`;
+}
+
+export const MAX_SHOTS = 6;
+export const SHOT_TYPES = /^image\/(png|jpeg|gif|webp)$/;
 
 /** Every item, newest first. */
 export async function readFeedback(db: SheetsDb): Promise<FeedbackItem[]> {
@@ -46,7 +54,7 @@ export async function readFeedback(db: SheetsDb): Promise<FeedbackItem[]> {
     .map((r) => {
       const v = r.values;
       const str = (k: string) => (v[k] == null ? "" : String(v[k]));
-      return { id: str("id"), at: str("at"), kind: str("kind") as FeedbackKind, text: str("text"), page: str("page"), by: str("by"), byEmail: str("byEmail"), status: (str("status") || "New") as FeedbackStatus, note: str("note"), updatedAt: str("updatedAt") };
+      return { id: str("id"), at: str("at"), kind: str("kind") as FeedbackKind, text: str("text"), page: str("page"), by: str("by"), byEmail: str("byEmail"), status: (str("status") || "New") as FeedbackStatus, note: str("note"), updatedAt: str("updatedAt"), files: str("files").split("\n").filter(Boolean) };
     })
     .sort((a, b) => b.at.localeCompare(a.at));
 }

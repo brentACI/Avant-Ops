@@ -57,6 +57,15 @@ async function HomeFor() {
           <Link className="po-link" href="/admin/users">Add yourself as Admin</Link> to switch them on.
         </p>
       )}
+      {[...KPI_PERMS, ...ROLE_PERMS].some((perm) => user.can(perm)) && (
+        <>
+          <h2 className="home-h">At a glance</h2>
+          <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
+            <RoleTiles />
+            <HomeKpis />
+          </Suspense>
+        </>
+      )}
       {user.can("sales.view") && (
         <Suspense fallback={<p className="muted">Loading the daily report…</p>}>
           <DailyReportView />
@@ -66,15 +75,6 @@ async function HomeFor() {
         <Suspense fallback={null}>
           <DueChecklists />
         </Suspense>
-      )}
-      {[...KPI_PERMS, ...ROLE_PERMS].some((perm) => user.can(perm)) && (
-        <>
-          <h2 className="home-h">At a glance</h2>
-          <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
-            <RoleTiles />
-            <HomeKpis />
-          </Suspense>
-        </>
       )}
     </>
   );
@@ -172,11 +172,10 @@ async function HomeKpis() {
   const inv = user.can("inventory.view");
   await io(); // reads today's date below
   const db = getDb();
-  let k, syncedAt;
+  let k;
   try {
     const data = await loadInventory(db);
     if (data) {
-      syncedAt = data.syncedAt;
       k = computeKpis(data.poLines.map((r) => r.values), data.rows, data.products.map((r) => r.values), todayIso(), data.settings);
     }
   } catch (e) {
@@ -211,11 +210,6 @@ async function HomeKpis() {
           <span className="kpi-label">Inventory on hand (at COGS)</span>
           <strong className="kpi-value">{fmtMoney(k.inventoryValue)}</strong>
           <span className="kpi-note">{k.inventoryUnits.toLocaleString("en-US")} units in US + EU</span>
-        </Link>}
-        {k && purch && <Link href="/inventory" className="kpi">
-          <span className="kpi-label">Units sold, last 90 days</span>
-          <strong className="kpi-value">{k.sales90.toLocaleString("en-US")}</strong>
-          <span className="kpi-note">{syncedAt ? `Shopify sync ${String(syncedAt).replace("T", " ").slice(0, 16)}${String(syncedAt).includes("T") ? " UTC" : ""}` : "US + EU"}</span>
         </Link>}
         {k && prod && <Link href="/products" className={`kpi ${k.productGaps ? "alert" : "good"}`}>
           <span className="kpi-label">Active products missing data</span>

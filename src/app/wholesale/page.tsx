@@ -130,11 +130,11 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
         <form method="get" action="/wholesale/bulk">
         {canEdit && (
           <div className="bulk-bar sel-toolbar">
-            <span className="sel-hint muted">Tick shops (shift-click for a range) to act on them.</span>
+            <span className="sel-hint muted">Tick shops (shift-click for a range) to send sample boxes or email drafts to all of them at once.</span>
             <strong className="sel-count" data-selected-count="" />
             <span className="sel-actions">
               <span className="tool-group">
-                <span className="tool-label">Bulk</span>
+                <span className="tool-label">Send to ticked shops</span>
                 <button type="submit" name="do" value="email">Email drafts…</button>
                 <button type="submit" name="do" value="samples" className="secondary">Sample boxes…</button>
               </span>

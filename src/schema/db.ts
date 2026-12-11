@@ -426,6 +426,8 @@ export const feedback: TableSchema = {
     { key: "status", header: "Status", type: "enum", options: FEEDBACK_STATUSES, required: true },
     { key: "note", header: "Admin Note", type: "string" },
     { key: "updatedAt", header: "Last Updated", type: "string" },
+    // Screenshot paths in file storage (feedback/<id>/<file>), one per line.
+    { key: "files", header: "Screenshots", type: "string", addedLater: true },
   ],
 };
 

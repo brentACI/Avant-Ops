@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { submitFeedback, type FeedbackState } from "@/app/feedback/actions";
 import { PendingButton } from "@/components/PendingButton";
 
@@ -13,6 +13,21 @@ export function FeedbackButton({ canSeeList }: { canSeeList: boolean }) {
   const path = usePathname();
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const shotsRef = useRef<HTMLInputElement>(null);
+  const [shotCount, setShotCount] = useState(0);
+
+  // Pasting a screenshot into the box (Cmd+V after Cmd+Shift+Ctrl+4) adds it to the files.
+  const onPaste = (e: ClipboardEvent) => {
+    const imgs = [...e.clipboardData.files].filter((f) => f.type.startsWith("image/"));
+    const input = shotsRef.current;
+    if (!imgs.length || !input) return;
+    e.preventDefault();
+    const dt = new DataTransfer();
+    [...(input.files ?? [])].forEach((f) => dt.items.add(f));
+    imgs.forEach((f, n) => dt.items.add(new File([f], f.name && f.name !== "image.png" ? f.name : `pasted-${Date.now()}-${n + 1}.png`, { type: f.type })));
+    input.files = dt.files;
+    setShotCount(dt.files.length);
+  };
   // When the panel was last opened: only results after that are shown.
   const [openedAt, setOpenedAt] = useState(0);
   const fresh = !!state?.at && state.at > openedAt;
@@ -52,8 +67,13 @@ export function FeedbackButton({ canSeeList }: { canSeeList: boolean }) {
             rows={4}
             required
             maxLength={5000}
-            placeholder={kind === "Feature" ? "What should the app do?" : "What went wrong, and what did you expect?"}
+            placeholder={kind === "Feature" ? "What should the app do?" : "What went wrong, and what did you expect? Paste a screenshot here too."}
+            onPaste={onPaste}
           />
+          <label className="fab-shots small">
+            <span>{shotCount ? `${shotCount} screenshot${shotCount === 1 ? "" : "s"} attached` : "Add screenshots"}</span>
+            <input ref={shotsRef} type="file" name="shots" accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange={(e) => setShotCount(e.currentTarget.files?.length ?? 0)} />
+          </label>
           <p className="small muted fab-page">Page: {path}</p>
           <div className="fab-foot">
             <PendingButton pendingText="Saving…">Log it</PendingButton>
@@ -67,7 +87,10 @@ export function FeedbackButton({ canSeeList }: { canSeeList: boolean }) {
         </form>
       )}
       <button type="button" className="fab" aria-expanded={open} aria-label={open ? "Close" : "Add a feature idea or report a bug"} title="Add feature / report bug" onClick={() => {
-          if (!open) setOpenedAt(Date.now());
+          if (!open) {
+            setOpenedAt(Date.now());
+            setShotCount(0);
+          }
           setOpen(!open);
         }}>
         <span aria-hidden="true">{open ? "×" : "+"}</span>

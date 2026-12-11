@@ -14,8 +14,20 @@ import { fetchVariantInfo, findGaps, GAP_SECTIONS } from "./shopify-gaps";
 const TTL = 5 * 60_000;
 let cached: { at: number; value: Promise<number> } | null = null;
 
+let lastKnown: number | undefined;
+
 export function clearGapCount() {
   cached = null;
+}
+
+/**
+ * The menu's badge: the last count this server worked out, without waiting on Shopify. Starts a
+ * fresh count in the background when the cached one is missing or stale. Undefined until one is known.
+ */
+export async function peekShopifyGaps(): Promise<number | undefined> {
+  await io();
+  if (!cached || Date.now() - cached.at >= TTL) void countShopifyGaps().catch(() => undefined);
+  return lastKnown;
 }
 
 export async function countShopifyGaps(): Promise<number> {
@@ -30,7 +42,7 @@ export async function countShopifyGaps(): Promise<number> {
     return mismatches.length + GAP_SECTIONS.reduce((n, s) => n + sections[s].length, 0);
   })();
   cached = { at: Date.now(), value };
-  value.catch(() => {
+  value.then((n) => (lastKnown = n)).catch(() => {
     if (cached?.value === value) cached = null;
   });
   return value;

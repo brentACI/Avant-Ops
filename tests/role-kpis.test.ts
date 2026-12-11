@@ -18,7 +18,7 @@ describe("desk tiles", () => {
     );
     const by = Object.fromEntries(tiles.map((x) => [x.label, x.value]));
     expect(by["Open tickets"]).toBe("2");
-    expect(by["Ready to approve"]).toBe("1");
+    expect(by["Ready to approve"]).toBeUndefined();
     expect(by["Waiting on Brent"]).toBe("1");
     expect(by["Oldest open ticket"]).toBe("3 days");
     expect(by["Closed, last 7 days"]).toBe("1");
