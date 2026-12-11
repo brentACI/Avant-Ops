@@ -92,10 +92,13 @@ export function IssueBoard({ columns, canEdit }: { columns: BoardColumn[]; canEd
                 role="link"
                 aria-label={c.title}
               >
+                <div className="issue-product">
+                  <strong>{c.skuName || c.sku}</strong>{" "}
+                  <Link className="plain-link small" href={`/products/${encodeURIComponent(c.sku)}`} onClick={(e) => e.stopPropagation()}>{c.sku}</Link>
+                </div>
                 <span className="issue-title">{c.title}</span>
                 <p className="small muted">
-                  <Link className="plain-link" href={`/products/${encodeURIComponent(c.sku)}`} onClick={(e) => e.stopPropagation()}>{c.sku}</Link> {c.skuName}
-                  {c.meta}
+                  {c.meta.replace(/^ · /, "")}
                   {c.comments ? ` · 💬 ${c.comments}` : ""}
                 </p>
               </article>

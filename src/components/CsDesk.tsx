@@ -359,7 +359,7 @@ export function CsDesk({ initial }: { initial: DeskData }) {
             {data.canEdit && (
               <div className="sync-row">
                 <button type="button" className="sync-btn" onClick={sync} disabled={syncing} title="Look for new customer email now (it also runs every 15 minutes)">
-                  {syncing ? "Checking mail…" : "Check mail now"}
+                  {syncing ? "Checking inbox…" : "Check inbox now"}
                 </button>
                 {syncMsg && <span className={`sync-msg ${syncMsg.ok ? "good" : "bad"}`}>{syncMsg.message}</span>}
               </div>
