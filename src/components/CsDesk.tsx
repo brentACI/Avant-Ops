@@ -332,7 +332,7 @@ export function CsDesk({ initial }: { initial: DeskData }) {
           <span className={`pill${data.settings.autoApprove ? " good" : ""}`}>Auto Order Change - {data.settings.autoApprove ? "On" : "Off"}</span>
           {data.canSettings && (
             <button className="pill setbtn" aria-expanded={settingsOpen} aria-controls="cs-settings" onClick={() => setSettingsOpen((o) => !o)}>
-              Settings
+              Desk settings
             </button>
           )}
         </div>

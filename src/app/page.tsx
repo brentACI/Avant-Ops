@@ -16,18 +16,6 @@ import { openTickets } from "@/lib/cs/triage";
 
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
 
-const MODULES: { href: string; title: string; text: string; perm: Permission }[] = [
-  { href: "/cs", title: "Customer service desk", text: "Customer emails as tickets with a draft reply and proposed Shopify actions. Approve, edit or skip each one.", perm: "cs.view" },
-  { href: "/inventory", title: "Inventory", text: "US and EU stock, ABC tiers, days of inventory and suggested orders, like the old Snapshot tabs.", perm: "inventory.view" },
-  { href: "/po", title: "Purchase orders", text: "Every PO line by status. Open a PO to edit it, add lines, or print the PO or RFQ.", perm: "po.view" },
-  { href: "/po/new", title: "New PO", text: "Pick a vendor, enter quantities, and get a Draft PO with current costs.", perm: "po.edit" },
-  { href: "/products", title: "Products", text: "Costs, barcodes, vendors and specs. COGS changes are logged automatically.", perm: "products.view" },
-  { href: "/vendors", title: "Vendors", text: "Contacts, addresses and payment terms used on POs.", perm: "vendors.view" },
-  { href: "/notes", title: "App Notes", text: "Brand standards, how-tos and reference info, searchable, in one place.", perm: "notes.view" },
-  { href: "/settings", title: "Settings", text: "Company details, ship-to addresses, PO terms, inventory rules and report recipients.", perm: "settings.edit" },
-  { href: "/admin/jobs", title: "Scheduled jobs", text: "The nightly Shopify sync and the daily and weekly report emails. Run any of them now.", perm: "jobs.view" },
-  { href: "/admin/users", title: "Users & access", text: "Add people, give them roles, and choose what each role can see and change.", perm: "users" },
-];
 
 export default function Home() {
   return (
@@ -72,16 +60,6 @@ async function HomeFor() {
           </Suspense>
         </>
       )}
-      <ul className="cards">
-        {MODULES.filter((m) => user.can(m.perm)).map((m) => (
-          <li key={m.href}>
-            <Link href={m.href}>
-              <strong>{m.title}</strong>
-              <span>{m.text}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </>
   );
 }
@@ -209,18 +187,15 @@ async function DailyReportView() {
   }
   return (
       <>
-        <div className="page-head">
-          <h1>Daily sales report{report ? <span className="muted"> · {fmtDay(report.date)}</span> : null}</h1>
-          <Link href="/admin/jobs" className="button secondary">Jobs &amp; emails</Link>
-        </div>
+        <h1>Daily sales report{report ? <span className="muted"> · {fmtDay(report.date)}</span> : null}</h1>
         {report ? (
           <>
             <div className="kpis">
-              <div className={`kpi ${report.unfulfilledLate ? "alert" : "good"}`}>
+              <Link href="/orders/unfulfilled" className={`kpi ${report.unfulfilledLate ? "alert" : "good"}`}>
                 <span className="kpi-label">Unfulfilled &gt; 2 business days</span>
                 <strong className="kpi-value">{report.unfulfilledLate}</strong>
-                <span className="kpi-note">Paid, open, created before {fmtDay(report.unfulfilledBefore)}</span>
-              </div>
+                <span className="kpi-note">Paid, open, created before {fmtDay(report.unfulfilledBefore)} · see the list</span>
+              </Link>
               <div className="kpi">
                 <span className="kpi-label">Retail · yesterday</span>
                 <strong className="kpi-value">{usd(report.retail.yesterday)}</strong>

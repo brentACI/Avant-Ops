@@ -110,7 +110,22 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
           ),
         };
       } else if (q.includes("fulfillment_status") || String(variables.query ?? "").includes("fulfillment_status")) {
-        data = { orders: page(Array.from({ length: store.unfulfilledLate }, (_, i) => ({ id: `gid://shopify/Order/${i}` }))) };
+        // Late ones (5 and 4 days old) plus two from today, like a normal morning.
+        const ages = [...Array.from({ length: store.unfulfilledLate }, (_, i) => 5 - i), ...(q.includes("displayFulfillmentStatus") ? [0, 0] : [])];
+        data = {
+          orders: page(
+            ages.map((days, i) => ({
+              id: `gid://shopify/Order/${7790000000000 + i}`,
+              name: `#${20440 + i}`,
+              createdAt: new Date(Date.now() - days * 86_400_000).toISOString(),
+              displayFulfillmentStatus: i === 1 ? "PARTIALLY_FULFILLED" : "UNFULFILLED",
+              tags: i === 0 ? ["NL Fulfillment"] : [],
+              customer: { displayName: ["Lena Vogel", "Sam Ortiz", "Jo Park", "Ravi Shah"][i % 4] },
+              shippingAddress: { city: ["Utrecht", "Boulder", "Austin", "Leeds"][i % 4], countryCodeV2: ["NL", "US", "US", "GB"][i % 4] },
+              totalPriceSet: { shopMoney: { amount: ["62.40", "118.00", "45.50", "89.95"][i % 4] } },
+            })),
+          ),
+        };
       } else if (q.includes("orders(")) {
         const m = String(variables.query ?? "").match(/created_at:>=(\S+) created_at:<=(\S+)/);
         const inRange = (o: ShopifyOrder) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) <= m[2]);
