@@ -31,23 +31,18 @@ export interface InventoryTableRow {
 const fmt = (x: number) => x.toLocaleString("en-US");
 
 /**
- * Red → yellow → green background like the old sheets' colour scale: the lowest value red, the
- * median yellow, the highest green. "No sales" (999) and anything past a year count as the top.
+ * Red → yellow → green background on a fixed scale that follows the monthly ordering cadence:
+ * 30 days or less is red (order this month), 60 is yellow, 70 or more is green, blended in between.
  */
-function heatScale(values: number[]) {
-  const capped = values.map((v) => Math.min(v, 365)).sort((a, b) => a - b); // may be negative (late)
-  const min = capped[0] ?? 0;
-  const max = capped[capped.length - 1] ?? 1;
-  const mid = capped[Math.floor(capped.length / 2)] ?? (min + max) / 2;
-  const RED = [230, 124, 115];
-  const YELLOW = [255, 214, 102];
-  const GREEN = [87, 187, 138];
-  const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(x + (b[i] - x) * Math.max(0, Math.min(1, t))));
-  return (value: number) => {
-    const v = Math.min(value, 365);
-    const c = v <= mid ? mix(RED, YELLOW, mid === min ? 1 : (v - min) / (mid - min)) : mix(YELLOW, GREEN, max === mid ? 1 : (v - mid) / (max - mid));
-    return { background: `rgb(${c.join(",")})` };
-  };
+export const HEAT_STOPS = { red: 30, yellow: 60, green: 70 } as const;
+const RED = [230, 124, 115];
+const YELLOW = [255, 214, 102];
+const GREEN = [87, 187, 138];
+const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(x + (b[i] - x) * Math.max(0, Math.min(1, t))));
+export function heatColor(value: number): { background: string } {
+  const { red, yellow, green } = HEAT_STOPS;
+  const c = value <= yellow ? mix(RED, YELLOW, (value - red) / (yellow - red)) : mix(YELLOW, GREEN, (value - yellow) / (green - yellow));
+  return { background: `rgb(${c.join(",")})` };
 }
 
 /** One warehouse's inventory table, like the old US/NL Snapshot tabs. Pre-books and order multiples are editable. */
@@ -65,7 +60,6 @@ export function InventoryTable({
   params: Record<string, string>;
 }) {
   // Days columns open shortest first (most urgent); other number columns open largest first.
-  const heat = heatScale(rows.map((r) => r.daysUntilOrderValue));
   const th = (label: string, col: InventorySort, num?: boolean, title?: string) => (
     <SortTh label={label} col={col} path="/inventory" params={params} sort={sort} num={num} title={title} firstDir={col.startsWith("days") ? "asc" : undefined} />
   );
@@ -97,7 +91,7 @@ export function InventoryTable({
                 <td>{r.sku}</td>
                 <td className="wrap">{r.name}</td>
                 <td className="wrap small">{r.vendor}</td>
-                <td className="num days-left" style={heat(r.daysUntilOrderValue)}>{r.daysUntilOrder}</td>
+                <td className="num days-left" style={heatColor(r.daysUntilOrderValue)}>{r.daysUntilOrder}</td>
                 <td className="num">{r.lead}</td>
                 <td><span className={`tier tier-${r.tier}`}>{r.tier}</span></td>
                 <td className="num">{r.suggested > 0 ? <strong>{fmt(r.suggested)} <span className="small muted-inline">(ship by {r.shipBy})</span></strong> : "0"}</td>
