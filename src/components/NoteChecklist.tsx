@@ -1,8 +1,9 @@
 import { tickChecklistItem } from "@/app/notes/actions";
+import { ChecklistTick } from "@/components/ChecklistTick";
 import { NoteBody } from "@/components/NoteBody";
 import { bodyParts } from "@/lib/checklist";
 
-/** A note body with its "- [ ]" lines shown as a checklist; each item ticks with one click. */
+/** A note body with its "- [ ]" lines shown as a checklist; each item ticks with one click and shows at once. */
 export function NoteChecklist({
   id,
   body,
@@ -23,17 +24,18 @@ export function NoteChecklist({
         ) : (
           <ul key={i} className="checklist">
             {part.items.map((it) => (
-              <li key={it.line} className={it.done ? "done" : ""} style={{ marginLeft: it.indent * 10 }}>
-                <form action={action}>
-                  <input type="hidden" name="id" value={id} />
-                  <input type="hidden" name="line" value={it.line} />
-                  <input type="hidden" name="text" value={it.text} />
-                  <input type="hidden" name="done" value={it.done ? "0" : "1"} />
-                  <button type="submit" className="tick" aria-pressed={it.done} aria-label={`${it.done ? "Untick" : "Tick"} ${it.text}`}>{it.done ? "✓" : ""}</button>
-                </form>
-                <span className="item-text"><NoteBody text={it.text} /></span>
-                {it.done && <span className="small muted"> {it.by} · {it.at}</span>}
-              </li>
+              <ChecklistTick
+                key={it.line}
+                action={action}
+                id={id}
+                line={it.line}
+                text={it.text}
+                done={it.done}
+                doneNote={[it.by, it.at].filter(Boolean).join(" · ") || undefined}
+                style={{ marginLeft: it.indent * 10 }}
+              >
+                <NoteBody text={it.text} />
+              </ChecklistTick>
             ))}
           </ul>
         ),
