@@ -38,6 +38,36 @@ export const KEYS = {
     hint: "Any long random text (40+ characters), e.g. from a password generator. Changing it signs everyone out of the connector.",
     pattern: /^.{40,}$/,
   },
+  // Stored now, used by roadmap 20 (ShipHero POs). The app swaps the refresh token for a new access token when it expires.
+  shipheroAccess: {
+    secret: "shiphero-access-token",
+    env: "SHIPHERO_ACCESS_TOKEN",
+    label: "ShipHero API access token",
+    hint: "From ShipHero (Brent's API user, admin@). A long token that starts with eyJ. It expires after about 28 days; the app renews it with the refresh token.",
+    pattern: /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/,
+  },
+  shipheroRefresh: {
+    secret: "shiphero-refresh-token",
+    env: "SHIPHERO_REFRESH_TOKEN",
+    label: "ShipHero API refresh token",
+    hint: "From ShipHero, sent with the access token. It doesn't expire on its own; it stops working only if ShipHero revokes it or the API user's password changes.",
+    pattern: /^\S{20,}$/,
+  },
+  // Stored now, used by roadmap 24 (Finance → P&L). After both are saved, a "Connect QuickBooks" button will do the Intuit sign-in.
+  quickbooksClientId: {
+    secret: "quickbooks-client-id",
+    env: "QUICKBOOKS_CLIENT_ID",
+    label: "QuickBooks Online app Client ID",
+    hint: "developer.intuit.com → Dashboard → your app (e.g. \"Avant HQ\") → Keys and credentials → Production → Client ID.",
+    pattern: /^[A-Za-z0-9]{20,}$/,
+  },
+  quickbooksClientSecret: {
+    secret: "quickbooks-client-secret",
+    env: "QUICKBOOKS_CLIENT_SECRET",
+    label: "QuickBooks Online app Client Secret",
+    hint: "Same page as the Client ID → Client Secret.",
+    pattern: /^[A-Za-z0-9]{20,}$/,
+  },
 } as const;
 export type KeyId = keyof typeof KEYS;
 export const isKeyId = (s: string): s is KeyId => s in KEYS;
