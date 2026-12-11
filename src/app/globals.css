@@ -708,3 +708,18 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .col-picker-panel .row-actions { display: flex; gap: 10px; }
 .products-table td, .products-table th { white-space: nowrap; }
 .products-table td.name-cell { white-space: normal; min-width: 220px; }
+
+/* Question bar (top right) and the Ask page. */
+.askbar { margin-left: auto; }
+.askbar input { width: 160px; padding: 7px 12px 7px 32px; border: 1px solid #cfcfca; border-radius: 999px; background: #f7f6f4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23777' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 11px center; font-size: 14px; }
+.askbar input:focus { background-color: #fff; outline: 2px solid var(--red-2); outline-offset: 0; width: 230px; }
+@media (min-width: 761px) and (max-width: 1400px) { .askbar input, .askbar input:focus { width: 124px; } }
+.ask-big { display: flex; gap: 8px; max-width: 760px; }
+.ask-big input { flex: 1; font-size: 16px; padding: 10px 14px; }
+.ask-answer { max-width: 760px; margin-top: 16px; }
+.ask-text { white-space: pre-wrap; line-height: 1.5; }
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; }
+  .askbar { order: 3; flex-basis: 100%; margin-left: 0; }
+  .askbar input, .askbar input:focus { width: 100%; }
+}
