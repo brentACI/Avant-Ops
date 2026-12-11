@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/user";
 import { getSheetsOnlyDb } from "@/lib/sheets";
 import { readSettings } from "@/lib/records";
 import { parseDbTables } from "@/lib/pg-transport";
-import { SwitchTableButton } from "@/components/SwitchTableButton";
+import { MoveAllButton, SwitchTableButton } from "@/components/SwitchTableButton";
 import { DB_TABLES } from "@/schema/db";
 import { MIGRATIONS } from "@/db/migrations";
 import { getPool, pgAvailable, PG_DB, PG_INSTANCE } from "@/lib/pg";
@@ -82,6 +82,12 @@ async function Status() {
         <p><strong>Copy now:</strong> runs any new migrations, copies every Sheet table into the database, and refreshes the Sheet copy of moved tables.</p>
         <RunJobButton job="db-mirror" emails={false} />
       </div>
+      {!error && DB_TABLES.length - 1 - onDb.size > 0 && (
+        <div className="card">
+          <p><strong>Copy and move all:</strong> copies every table still in the Sheet fresh, checks the values match, and moves it. Users goes last. Anything that doesn&apos;t match stays put and is listed.</p>
+          <MoveAllButton count={DB_TABLES.length - 1 - onDb.size} />
+        </div>
+      )}
       <div className="table-wrap">
         <table className="grid">
           <thead>
