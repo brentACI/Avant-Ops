@@ -668,3 +668,7 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .archived-banner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border: 1px solid var(--border, #ddd); background: #f6f6f6; border-radius: 8px; padding: 10px 14px; margin: 8px 0 12px; max-width: 760px; }
 .archived-notes .cards li { opacity: 0.75; }
 .show-archived { margin-top: 24px; }
+
+/* Counts on the PO Lines filter pills */
+.filters .filter-count { display: inline-block; margin-left: 6px; min-width: 19px; height: 19px; padding: 0 6px; border-radius: 999px; background: #e6e3de; color: var(--charcoal); font-size: 11.5px; font-weight: 700; line-height: 19px; text-align: center; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+.filters a.active .filter-count { background: rgba(255,255,255,.25); color: #fff; }
