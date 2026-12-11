@@ -158,9 +158,14 @@ export function checkDeps(): CheckDeps {
     deskMailbox: process.env.CS_MAILBOX || process.env.MAIL_FROM,
     database: pgAvailable()
       ? async () => {
-          const { getPool } = await import("./pg");
-          const r = await (await getPool()).query("select count(*)::int as n from information_schema.tables where table_schema = 'public'");
-          return Number(r.rows[0]?.n ?? 0);
+          const [{ getPool }, { appliedMigrations }, { MIGRATIONS }, { parseDbTables }, { DB_TABLES }] = await Promise.all([import("./pg"), import("./pg-mirror"), import("@/db/migrations"), import("./pg-transport"), import("@/schema/db")]);
+          const pool = await getPool();
+          const version = String((await pool.query<{ v: string }>("select current_setting('server_version') as v")).rows[0]?.v ?? "");
+          const applied = await appliedMigrations(pool);
+          // Read only (no bootstrap): what the app routes to the database right now.
+          const routed = await pool.query<{ value: string }>(`select "value" from "db_routing" where "key" = 'tables'`).catch(() => ({ rows: [] as { value: string }[] }));
+          const onDb = parseDbTables(routed.rows[0]?.value ?? "");
+          return { version, migrationsApplied: applied.filter((id) => MIGRATIONS.some((m) => m.id === id)).length, migrationsTotal: MIGRATIONS.length, tablesOnDb: DB_TABLES.filter((t) => onDb.has(t.name)).length, tablesTotal: DB_TABLES.length };
         }
       : null,
     shiphero: { configured: () => shipheroConfigured(), ping: () => shipheroPing() },
