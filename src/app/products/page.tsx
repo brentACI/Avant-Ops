@@ -71,7 +71,9 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
       </nav>
       <form method="get" action="/labels">
       <div className="bulk-bar">
-        <span className="muted">{shown.length} products · tick some, then:</span>
+        <span className="muted">{shown.length} products · tick some (shift-click for a range), then:</span>
+        <strong className="sel-count" data-selected-count="" />
+        {user.can("products.edit") && <button type="submit" formAction="/products/bulk-edit">Edit selected products…</button>}
         {user.can("labels.edit") && (
           <>
             <button type="submit" name="type" value="case" className="secondary">Case labels</button>
@@ -80,7 +82,6 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
             <button type="submit" formAction="/products/otw-upload" className="secondary">OTW upload file</button>
           </>
         )}
-        {user.can("products.edit") && <button type="submit" formAction="/products/bulk-edit" className="secondary">Bulk edit…</button>}
       </div>
       <div className="table-wrap">
         <table className="grid">

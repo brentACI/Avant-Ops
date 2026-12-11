@@ -284,3 +284,5 @@ fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .multi-pick .chip.on { background: var(--charcoal, #3d3e42); border-color: var(--charcoal, #3d3e42); color: #fff; }
 .multi-pick .chip:disabled { cursor: default; opacity: .7; }
 .jobs-card .muted { font-size: 14px; }
+.sel-count:empty { display: none; }
+.sel-count { color: var(--red, #c3091f); }
