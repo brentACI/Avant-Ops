@@ -4,6 +4,7 @@ import { productIssues } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getAppUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
+import { countShopifyGaps } from "@/lib/gap-count";
 
 const TABS = [
   { href: "/products", label: "Products", perm: "products.view" },
@@ -36,6 +37,11 @@ async function Tabs({ active }: { active: (typeof TABS)[number]["href"] }) {
               <AsapBadge />
             </Suspense>
           )}
+          {t.href === "/products/shopify-costs" && (
+            <Suspense fallback={null}>
+              <GapBadge />
+            </Suspense>
+          )}
         </Link>
       ))}
     </nav>
@@ -50,6 +56,18 @@ async function AsapBadge() {
     .catch(() => 0);
   if (!n) return null;
   const label = `${n} open Fix ASAP issue${n === 1 ? "" : "s"}`;
+  return (
+    <span className="nav-badge" title={label} aria-label={label}>
+      {n > 99 ? "99+" : n}
+    </span>
+  );
+}
+
+/** Every gap between the app and Shopify (COGS + all sections). Left off if Shopify can't be read. */
+async function GapBadge() {
+  const n = await countShopifyGaps().catch(() => 0);
+  if (!n) return null;
+  const label = `${n} gap${n === 1 ? "" : "s"} between the app and Shopify`;
   return (
     <span className="nav-badge" title={label} aria-label={label}>
       {n > 99 ? "99+" : n}

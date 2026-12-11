@@ -5,6 +5,7 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { INVALID, parseInput } from "@/lib/forms";
 import { saveRecordEdits } from "@/lib/records";
+import { clearGapCount } from "@/lib/gap-count";
 import { syncLeadTimes } from "@/lib/po-sync";
 import { hasLookups, lookupProblems, readLookupLists } from "@/lib/lookups";
 import { getColumn, sameValue, validateValue } from "@/lib/schema";
@@ -69,6 +70,7 @@ export async function bulkEditProductsAction(_prev: BulkResult | null, form: For
     const { changed, warning } = await saveRecordEdits(db, user.email, products, edits);
     const leadSkus = edits.filter((e) => "leadTimeDays" in e.changes).map((e) => String(e.record.values.sku));
     if (leadSkus.length) await syncLeadTimes(db, user.email, { skus: leadSkus }).catch(() => 0); // open PO lines follow the product
+    clearGapCount();
     refresh();
     const parts = [`Saved ${cellCount} change${cellCount === 1 ? "" : "s"} on ${changed} product${changed === 1 ? "" : "s"}. Each is in that product's History.`];
     if (conflicts.length) parts.push(`Skipped because someone changed them since you opened this page: ${conflicts.join(", ")}. Reload to see the new values.`);
