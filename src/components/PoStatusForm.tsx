@@ -8,17 +8,17 @@ import { PO_STATUSES } from "@/schema/db";
 export function PoStatusForm({ poNumber, current }: { poNumber: string; current: string }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(setPoStatus, null);
   return (
-    <form action={action} className="po-status">
+    <form action={action} className="po-status" key={current}>
       <input type="hidden" name="poNumber" value={poNumber} />
       <label>
-        Set every line to
+        PO status
         <select name="status" defaultValue={current}>
           {PO_STATUSES.map((s) => (
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
       </label>
-      <button type="submit" disabled={pending}>{pending ? "Updating…" : "Apply to whole PO"}</button>
+      <button type="submit" disabled={pending}>{pending ? "Updating…" : "Set status"}</button>
       {state && <span className={state.ok ? "ok" : "fail"} role="status">{state.message}</span>}
     </form>
   );

@@ -125,6 +125,8 @@ export function buildPoLines(opts: {
   existingLineIds: Set<string>;
   today: string;
   email: string;
+  /** The PO's shipping method, when adding lines to a PO that has one. */
+  shippingMethod?: string | null;
 }): Record<string, CellValue>[] {
   const bySku = new Map(opts.products.map((p) => [String(p.sku), p]));
   return opts.items
@@ -153,7 +155,7 @@ export function buildPoLines(opts: {
         unitCost: p.unitCost ?? null,
         shippingCost: shipEach === null ? null : cents(shipEach * qty),
         leadTimeDays: p.leadTimeDays ?? null,
-        shippingMethod: null,
+        shippingMethod: opts.shippingMethod ?? null,
         dateCreated: opts.today,
         lastUpdated: opts.today,
         updatedBy: opts.email,
@@ -193,4 +195,41 @@ export function supplierLines(v: Values): { name: string; lines: string[] } {
     lines.push(line);
   }
   return { name, lines };
+}
+
+const OPEN = new Set(["Draft", "Quote Requested", "Ordered"]);
+
+/**
+ * Open PO lines whose lead time no longer matches their product's Lead Time (days). A PO line's
+ * lead time always comes from the product (Brent, 2026-12-11); closed and canceled lines keep theirs.
+ */
+export function leadTimeFixes<L extends { values: Record<string, CellValue> }>(lines: L[], products: Record<string, CellValue>[]): { line: L; lead: number | null }[] {
+  const lead = new Map(products.map((p) => [String(p.sku), typeof p.leadTimeDays === "number" ? p.leadTimeDays : null]));
+  const out: { line: L; lead: number | null }[] = [];
+  for (const line of lines) {
+    const sku = String(line.values.sku ?? "");
+    if (!OPEN.has(String(line.values.status ?? "")) || !lead.has(sku)) continue;
+    const want = lead.get(sku) ?? null;
+    const have = typeof line.values.leadTimeDays === "number" ? line.values.leadTimeDays : null;
+    if (want !== have) out.push({ line, lead: want });
+  }
+  return out;
+}
+
+/** A PO-level field (shipping method, expected arrival override): the value its lines share, or `mixed` when they disagree (old data). */
+export function poShared(lines: Record<string, CellValue>[], key: string): { value: string; mixed: boolean } {
+  const set = [...new Set(lines.map((l) => String(l[key] ?? "").trim()))];
+  const named = set.filter(Boolean);
+  return { value: named.length === 1 ? named[0] : "", mixed: set.length > 1 };
+}
+
+/** Changes that mark every ordered unit of a line as received. */
+export function receiveAllChanges(v: Record<string, CellValue>): Record<string, CellValue> {
+  const n = (x: CellValue | undefined) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+  const out: Record<string, CellValue> = {};
+  for (const [rcv, qty] of [["usReceived", "usQty"], ["nlReceived", "nlQty"], ["officeReceived", "officeQty"]] as const) {
+    const want = n(v[qty]) > 0 ? Math.max(n(v[qty]), n(v[rcv])) : v[rcv] == null || v[rcv] === "" ? null : n(v[rcv]);
+    if ((v[rcv] ?? null) !== want && !(want === null && v[rcv] === "")) out[rcv] = want;
+  }
+  return out;
 }

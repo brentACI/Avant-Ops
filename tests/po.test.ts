@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, expectedLabel, lineTotals, outstanding, receiveState, sumTotals, supplierLines } from "@/lib/po";
+import { addDays, leadTimeFixes, poShared, receiveAllChanges, expectedLabel, lineTotals, outstanding, receiveState, sumTotals, supplierLines } from "@/lib/po";
 import { changeLogRows } from "@/lib/changelog";
 import { poLines } from "@/schema/db";
 
@@ -71,5 +71,29 @@ describe("supplierLines", () => {
       "No. 17-19 Guantai Rd, Nancheng District",
       "Dongguan City, Guangdong Province 523011, China",
     ]);
+  });
+});
+
+describe("PO-level fields", () => {
+  it("open lines follow their product's lead time; closed lines keep theirs", () => {
+    const lines = [
+      { values: { sku: "1001", status: "Ordered", leadTimeDays: 45 } },
+      { values: { sku: "1001", status: "Closed", leadTimeDays: 45 } },
+      { values: { sku: "1004", status: "Draft", leadTimeDays: 120 } },
+      { values: { sku: "9999", status: "Draft", leadTimeDays: 5 } },
+    ];
+    const fixes = leadTimeFixes(lines, [{ sku: "1001", leadTimeDays: 60 }, { sku: "1004", leadTimeDays: 120 }]);
+    expect(fixes).toEqual([{ line: lines[0], lead: 60 }]);
+  });
+
+  it("finds the value a PO's lines share, and flags old mixed data", () => {
+    expect(poShared([{ shippingMethod: "Sea" }, { shippingMethod: "Sea" }], "shippingMethod")).toEqual({ value: "Sea", mixed: false });
+    expect(poShared([{ shippingMethod: "Sea" }, { shippingMethod: null }], "shippingMethod")).toEqual({ value: "Sea", mixed: true });
+    expect(poShared([{ shippingMethod: "Sea" }, { shippingMethod: "Air" }], "shippingMethod")).toEqual({ value: "", mixed: true });
+  });
+
+  it("receive all fills every ordered count", () => {
+    expect(receiveAllChanges({ usQty: 400, nlQty: 200, usReceived: 150 })).toEqual({ usReceived: 400, nlReceived: 200 });
+    expect(receiveAllChanges({ usQty: 400, usReceived: 400 })).toEqual({});
   });
 });

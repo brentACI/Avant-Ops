@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { poLines } from "@/schema/db";
-import { fmtMoney, outstanding, receivedQty, sumTotals } from "@/lib/po";
+import { poLines, products } from "@/schema/db";
+import { fmtMoney, outstanding, lineTotals, poShared, receivedQty, sumTotals } from "@/lib/po";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import { LineEditor } from "@/components/LineEditor";
 import { PoStatusForm } from "@/components/PoStatusForm";
+import { PoDetailsForm } from "@/components/PoDetailsForm";
+import { PoReceiveAllButton } from "@/components/PoReceiveAllButton";
 import { PoCloseForm, PoReceiveForm } from "@/components/PoReceiveForm";
 import type { SheetRecord } from "@/schema/types";
 
@@ -40,6 +42,16 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
   }
 
   const shippingMethods = [...new Set(all.map((r) => String(r.values.shippingMethod ?? "")).filter(Boolean))].sort();
+  const ship = poShared(lines.map((l) => l.values), "shippingMethod");
+  const over = poShared(lines.map((l) => l.values), "expectedOverride");
+  const calculated = lines.map((l) => lineTotals(l.values).calculatedArrival ?? "").filter(Boolean).sort().pop() ?? null;
+  let leadBySku = new Map<string, number | null>();
+  try {
+    leadBySku = new Map((await getDb().readTable(products)).map((p) => [String(p.values.sku), typeof p.values.leadTimeDays === "number" ? p.values.leadTimeDays : null]));
+  } catch {
+    /* fall back to the line's stored lead time */
+  }
+  const openLines = lines.filter((l) => l.values.status !== "Closed" && l.values.status !== "Canceled");
   const vendors = [...new Set(lines.map((r) => String(r.values.vendor ?? "")))].join(", ");
   const statuses = [...new Set(lines.map((r) => String(r.values.status ?? "")))];
   const totals = sumTotals(lines.map((r) => r.values));
@@ -59,6 +71,17 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         {fmtMoney(totals.landed)} landed · Status: {statuses.join(" / ")}
       </p>
       <PoStatusForm poNumber={poNumber} current={statuses.length === 1 ? statuses[0] : ""} />
+      <PoDetailsForm
+        poNumber={poNumber}
+        method={ship.value}
+        override={over.value}
+        mixed={[ship.mixed ? "shipping method" : "", over.mixed ? "expected arrival" : ""].filter(Boolean)}
+        calculated={calculated}
+        choices={shippingMethods}
+      />
+      {openLines.some((l) => l.values.status === "Ordered" || receivedQty(l.values) > 0) && (
+        <PoReceiveAllButton poNumber={poNumber} units={openLines.reduce((s, l) => s + outstanding(l.values).total, 0)} />
+      )}
       {/* Receiving starts once a PO is ordered; Close is there until every line is closed. */}
       {lines.some((l) => l.values.status === "Ordered" || (l.values.status === "Received" && outstanding(l.values).total > 0) || receivedQty(l.values) > 0) && (
         <PoReceiveForm poNumber={poNumber} lines={lines.map((l) => l.values)} />
@@ -69,11 +92,11 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         <p className="card muted">This PO is closed: it no longer counts in any inventory math. Any units that never arrived are noted on their line.</p>
       )}
       <p className="muted small">
-        Order qty, subtotal, landed cost and expected arrival are calculated from the fields below. Set an expected arrival override to change one line&apos;s date without changing its lead time; the calculated lead time shows in parentheses. Every save stamps
+        Order qty, subtotal, landed cost and expected arrival are calculated from the fields below. Status, shipping method and expected arrival are set for the whole PO above; lead time comes from each product. Every save stamps
         Last Updated and Updated By and is recorded in the Change Log.
       </p>
       {lines.map((line) => (
-        <LineEditor key={line.rowNumber} rowNumber={line.rowNumber} values={line.values} shippingMethods={shippingMethods} />
+        <LineEditor key={line.rowNumber} rowNumber={line.rowNumber} values={line.values} productLead={leadBySku.has(String(line.values.sku)) ? leadBySku.get(String(line.values.sku))! : null} />
       ))}
     </>
   );

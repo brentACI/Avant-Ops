@@ -2,7 +2,8 @@
 
 import { refresh } from "next/cache";
 import { poLines, products, PO_STATUSES, PO_EDITABLE_FIELDS } from "@/schema/db";
-import { buildPoLines, nextPoNumber, outstanding, type NewLineInput } from "@/lib/po";
+import { buildPoLines, nextPoNumber, outstanding, poShared, receiveAllChanges, type NewLineInput } from "@/lib/po";
+import { syncLeadTimes } from "@/lib/po-sync";
 import { createRecords } from "@/lib/records";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -65,6 +66,8 @@ export async function updatePoLine(_prev: ActionResult | null, form: FormData): 
   let warning: string | null;
   try {
     warning = await saveLine(user.email, record, diff.changes, diff.expected);
+    const poNumber = String(form.get("poNumber") ?? "");
+    if (poNumber) await syncLeadTimes(getDb(), user.email, { poNumber }).catch(() => 0);
   } catch (e) {
     return { ok: false, message: errorMessage(e) };
   }
@@ -292,7 +295,8 @@ export async function createPoLinesAction(_prev: CreateResult | null, form: Form
     for (const [vendor, groupItems] of groups) {
       const poNumber = targetPo || nextPoNumber(poNumbers);
       poNumbers.push(poNumber);
-      const built = buildPoLines({ poNumber, vendor, items: groupItems, products: productValues, existingLineIds: existingIds, today, email: user.email });
+      const shippingMethod = targetPo ? poShared(lines.filter((r) => r.values.poNumber === targetPo).map((r) => r.values), "shippingMethod").value || null : null;
+      const built = buildPoLines({ poNumber, vendor, items: groupItems, products: productValues, existingLineIds: existingIds, today, email: user.email, shippingMethod });
       rows.push(...built);
       created.push({ po: poNumber, vendor, lines: built.length });
     }
@@ -306,4 +310,85 @@ export async function createPoLinesAction(_prev: CreateResult | null, form: Form
     message: created.map((c) => `PO ${c.po} (${c.vendor}): ${c.lines} line${c.lines === 1 ? "" : "s"}`).join(" · "),
     pos: created.map((c) => c.po),
   };
+}
+
+/**
+ * "Receive all and close" (Brent, 2026-12-11): every ordered unit on the PO is marked received
+ * today and every open line is closed. Needs the confirm box. Logged per line.
+ */
+export async function receiveAllAndClose(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  if (form.get("confirm") !== "yes") return { ok: false, message: "Confirm first." };
+  let lines: SheetRecord[];
+  try {
+    lines = (await getDb().readTable(poLines)).filter((r) => r.values.poNumber === poNumber && r.values.status !== "Closed" && r.values.status !== "Canceled");
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+  if (!lines.length) return { ok: true, message: `PO ${poNumber} is already closed.` };
+  const today = todayIso();
+  const problems: string[] = [];
+  for (const line of lines) {
+    const rcv = receiveAllChanges(line.values);
+    const changes: Record<string, CellValue> = { ...rcv, status: "Closed", ...(Object.keys(rcv).length ? { receivedDate: today } : {}) };
+    const expected: Record<string, CellValue> = { status: line.values.status };
+    for (const k of Object.keys(rcv)) expected[k] = line.values[k] ?? null;
+    try {
+      const warning = await saveLine(user.email, line, changes, expected);
+      if (warning) problems.push(`${line.values.sku}: ${warning}`);
+    } catch (e) {
+      problems.push(`${line.values.sku}: ${errorMessage(e)}`);
+    }
+  }
+  refresh();
+  if (problems.length) return { ok: false, message: `Problems on PO ${poNumber}: ${problems.join(" ")}` };
+  return { ok: true, message: `PO ${poNumber}: everything received and closed (${lines.length} line${lines.length === 1 ? "" : "s"}).` };
+}
+
+/**
+ * PO-level fields (Brent, 2026-12-11): shipping method and expected arrival override are shared by the
+ * whole PO, so they're set here for every line at once. Logged per line.
+ */
+export async function setPoDetails(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  const method = String(form.get("shippingMethod") ?? "").trim() || null;
+  const override = String(form.get("expectedOverride") ?? "").trim() || null;
+  if (override && !/^\d{4}-\d{2}-\d{2}$/.test(override)) return { ok: false, message: "Expected arrival must be a date." };
+  let lines: SheetRecord[];
+  try {
+    lines = (await getDb().readTable(poLines)).filter((r) => r.values.poNumber === poNumber);
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+  const norm = (v: CellValue | undefined) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim());
+  const problems: string[] = [];
+  let changed = 0;
+  for (const line of lines) {
+    const changes: Record<string, CellValue> = {};
+    const expected: Record<string, CellValue> = {};
+    if (norm(line.values.shippingMethod) !== method) {
+      changes.shippingMethod = method;
+      expected.shippingMethod = line.values.shippingMethod ?? null;
+    }
+    if (norm(line.values.expectedOverride) !== override) {
+      changes.expectedOverride = override;
+      expected.expectedOverride = line.values.expectedOverride ?? null;
+    }
+    if (!Object.keys(changes).length) continue;
+    try {
+      const warning = await saveLine(user.email, line, changes, expected);
+      if (warning) problems.push(`${line.values.sku}: ${warning}`);
+      changed++;
+    } catch (e) {
+      problems.push(`${line.values.sku}: ${errorMessage(e)}`);
+    }
+  }
+  await syncLeadTimes(getDb(), user.email, { poNumber }).catch(() => 0);
+  refresh();
+  if (problems.length) return { ok: false, message: `Problems: ${problems.join(" ")}` };
+  return { ok: true, message: changed ? `Saved for the whole PO (${changed} line${changed === 1 ? "" : "s"}).` : "No changes to save." };
 }

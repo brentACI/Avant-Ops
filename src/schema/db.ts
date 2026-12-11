@@ -115,15 +115,13 @@ export const poLines: TableSchema = {
 
 /** PO line fields people can edit in the app. */
 export const PO_EDITABLE_FIELDS = [
-  "status",
   "usQty",
   "nlQty",
   "officeQty",
   "unitCost",
   "shippingCost",
-  "leadTimeDays",
-  "expectedOverride",
-  "shippingMethod",
+  // Lead time comes from the product; status, shipping method and expected arrival override are set once
+  // for the whole PO (Brent, 2026-12-11).
   "notes",
 ] as const;
 

@@ -13,6 +13,7 @@ import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
 import { nextIssueId } from "@/lib/issues";
 import { getColumn } from "@/lib/schema";
 import { products, SETTING_DEFS } from "@/schema/db";
+import { syncLeadTimes } from "@/lib/po-sync";
 import { checklistFromSteps, setItem } from "@/lib/checklist";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 
@@ -63,6 +64,8 @@ export async function saveRecordAction(_prev: ActionResult | null, form: FormDat
     // Issues: closing stamps the date; reopening clears it.
     const closing: Record<string, CellValue> = key === "issues" && "status" in diff.changes ? { closedAt: diff.changes.status === "Done" ? todayIso() : null } : {};
     warning = await saveRecord(db, user.email, table, record, { ...diff.changes, ...closing, ...stamps(table, user.email) }, diff.expected);
+    // Open PO lines take their lead time from the product.
+    if (key === "products" && "leadTimeDays" in diff.changes) await syncLeadTimes(db, user.email, { skus: [String(record.values[idKey])] }).catch(() => 0);
   } catch (e) {
     return { ok: false, message: msg(e) };
   }
