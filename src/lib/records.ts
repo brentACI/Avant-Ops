@@ -5,7 +5,7 @@
 import { changeLog, cogsHistory, products, settings, SETTING_DEFS, SETTING_GROUPS } from "@/schema/db";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 import { changeLogRows, logChanges } from "./changelog";
-import { validateValue } from "./schema";
+import { sameValue, validateValue } from "./schema";
 import type { SheetsDb } from "./sheets";
 
 type Values = Record<string, CellValue>;
@@ -49,6 +49,54 @@ export async function saveRecord(
     }
   }
   return warnings.length ? warnings.join(" ") : null;
+}
+
+/**
+ * Sets the same fields on many records in one write, then logs every change in one append.
+ * Rows where nothing would change are skipped. Returns how many rows changed and any warning.
+ */
+export async function saveRecords(
+  db: SheetsDb,
+  email: string,
+  table: TableSchema,
+  records: SheetRecord[],
+  changes: Values,
+): Promise<{ changed: number; warning: string | null }> {
+  const keys = Object.keys(changes);
+  const edits = records
+    .filter((r) => keys.some((k) => !sameValue(r.values[k] ?? null, changes[k])))
+    .map((record) => ({ record, changes }));
+  const befores = await db.updateRows(table, edits);
+  const warnings: string[] = [];
+  const now = new Date();
+  try {
+    const log = edits.flatMap((e, i) => {
+      const changedKeys = keys.filter((k) => !sameValue(befores[i][k] ?? null, changes[k]));
+      return changeLogRows(email, table, recordId(table, e.record.values), befores[i], Object.fromEntries(changedKeys.map((k) => [k, changes[k]])), now);
+    });
+    if (log.length) await db.appendRows(changeLog, log);
+  } catch (e) {
+    warnings.push(`Saved, but the Change Log entry failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (table === products && "cogs" in changes && edits.length) {
+    try {
+      await db.appendRows(
+        cogsHistory,
+        edits.map((e, i) => ({
+          timestamp: now.toISOString(),
+          sku: String(e.record.values.sku),
+          productName: (e.record.values.name as string | null) ?? null,
+          previousCogs: befores[i].cogs ?? null,
+          newCogs: changes.cogs,
+          notes: "Bulk edit",
+          changedBy: email,
+        })),
+      );
+    } catch (e) {
+      warnings.push(`Saved, but COGS History failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return { changed: edits.length, warning: warnings.length ? warnings.join(" ") : null };
 }
 
 /** Checks a new record: required fields, valid values, and that its identity isn't taken. */

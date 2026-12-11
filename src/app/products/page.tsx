@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/user";
 import { fmtMoney, fmtNum } from "@/lib/po";
 import { SheetError } from "@/components/SheetError";
 import { SortTh } from "@/components/SortTh";
+import { SelectAll } from "@/components/SelectAll";
 import { parseSort, sortBy } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Products" };
@@ -74,12 +75,13 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
         <button type="submit" name="type" value="unit" className="secondary">Unit barcodes</button>
         <button type="submit" name="type" value="unit-origin" className="secondary">Unit barcodes with origin</button>
         <button type="submit" formAction="/products/otw-upload" className="secondary">OTW upload file</button>
+        <button type="submit" formAction="/products/bulk-edit" className="secondary">Bulk edit…</button>
       </div>
       <div className="table-wrap">
         <table className="grid">
           <thead>
             <tr>
-              <th></th>{th("SKU", "sku")}{th("Name", "name")}{th("Vendor", "vendor")}{th("Case qty", "caseQty", true)}
+              <th><SelectAll name="sku" label="Select all shown products" /></th>{th("SKU", "sku")}{th("Name", "name")}{th("Vendor", "vendor")}{th("Case qty", "caseQty", true)}
               {th("Unit cost", "unitCost", true)}{th("COGS", "cogs", true)}{th("Retail", "retail", true)}
               {th("Margin", "margin", true)}{th("Lead time", "leadTime", true)}{th("Gaps", "gaps")}
             </tr>

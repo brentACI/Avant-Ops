@@ -115,7 +115,22 @@ describe("home KPIs", () => {
       rows,
       [{ sku: "1016", status: "Active" }, { sku: "1001", status: "Active", unitCost: 1, unitBarcode: "1", primaryVendor: "x", caseQty: 50 }],
       "2026-12-11",
+      { stockoutRiskDays: null },
     );
     expect(k).toMatchObject({ openPos: 2, openPoValue: 30, openPoUnits: 15, overduePos: ["83"], skusToOrder: 1, stockoutRisk: ["1016"], inventoryValue: 930, inventoryUnits: 910, sales90: 99, productGaps: 1 });
+    // 1016 has 10 days of stock and a 120-day lead: flagged by lead time, and under a 45-day threshold, not under 7.
+    expect(computeKpis([], rows, [], "2026-12-11", { stockoutRiskDays: 45 }).stockoutRisk).toEqual(["1016"]);
+    expect(computeKpis([], rows, [], "2026-12-11", { stockoutRiskDays: 7 }).stockoutRisk).toEqual([]);
+    // Units in transit count: an Ordered PO for 200 units (200 more days) clears 1016; a Draft PO doesn't.
+    const withPo = (status: string) =>
+      planInventory(
+        [{ sku: "1016", usAvailable: 10, usSales90: 90, status: "Active" }],
+        [{ sku: "1016", leadTimeDays: 120, status: "Active" }],
+        [{ sku: "1016", poNumber: "90", status, usQty: 200 }],
+        [],
+        S,
+      );
+    expect(computeKpis([], withPo("Ordered"), [], "2026-12-11", { stockoutRiskDays: null }).stockoutRisk).toEqual([]);
+    expect(computeKpis([], withPo("Draft"), [], "2026-12-11", { stockoutRiskDays: null }).stockoutRisk).toEqual(["1016"]);
   });
 });

@@ -174,13 +174,13 @@ a.kpi:hover { border-color: var(--red-2); }
 .label { background: #fff; color: #000; border: 1px solid var(--line); overflow: hidden; position: relative; font-family: Arial, Helvetica, sans-serif; }
 .label p { margin: 0; }
 .label-case { width: 4in; height: 6in; padding: 0.25in 0.3in; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.label-case .label-logo { width: 2in; margin-bottom: 0.2in; }
-.label-case .label-barcode { width: 3.3in; height: 1in; display: flex; justify-content: center; }
+.label-case .label-logo { width: 2.1in; margin-bottom: 0.22in; }
+.label-case .label-barcode { width: 3.4in; height: 1.05in; display: flex; justify-content: center; }
 .label-case .label-barcode svg { width: 100%; height: 100%; }
-.label-case .label-code { font-size: 13pt; margin: 0.08in 0 0.22in; }
-.label-case .label-fields { font-size: 13pt; font-weight: 700; line-height: 1.35; }
-.label-case .label-fields.long { font-size: 11.4pt; }
-.label-case .label-origin { margin-top: auto; font-size: 9pt; }
+.label-case .label-code { font-size: 15pt; margin: 0.08in 0 0.1in; }
+.label-case .label-fields { font-size: 17pt; font-weight: 700; line-height: 1.3; margin: auto 0; }
+.label-case .label-fields.long { font-size: 15pt; }
+.label-case .label-origin { font-size: 9pt; }
 .label-unit { width: 60mm; height: 25mm; padding: 1mm 2mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .label-unit .unit-name { font-weight: 700; line-height: 1.1; white-space: nowrap; }
 .label-unit .unit-barcode { width: 50mm; flex: 1; min-height: 0; display: flex; justify-content: center; margin: 0.5mm 0; }
@@ -198,3 +198,22 @@ a.kpi:hover { border-color: var(--red-2); }
 .grid th.sortable a:hover { color: var(--red-2); }
 .grid th .sort-arrow { color: #b5b3b0; font-size: 10px; }
 .grid th.sorted .sort-arrow { color: var(--red); }
+
+.settings-banner { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 28px 0 8px; padding: 16px 20px; background: #fff; border: 1px solid var(--line, #e5e3df); border-left: 4px solid var(--charcoal, #3d3e42); border-radius: 8px; color: inherit; text-decoration: none; }
+.settings-banner:hover { border-left-color: var(--red, #c3091f); }
+.settings-banner > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.settings-banner > span:last-child { font-size: 20px; color: var(--red, #c3091f); }
+
+/* Tables fit the page: text cells wrap (up to a readable width) instead of forcing a sideways
+   scroll; numbers, SKUs, dates and pills stay on one line. */
+.grid td { white-space: normal; max-width: 26em; overflow-wrap: break-word; }
+.grid td.num, .grid td:first-child, .grid td:has(> .pill), .grid td:has(> input) { white-space: nowrap; }
+.grid td a.po-link { white-space: nowrap; }
+@media (min-width: 1500px) { .content { max-width: 1680px; } }
+.head-link { margin-right: auto; margin-left: 16px; font-size: 15px; }
+/* Labels print in pure black and white (thermal printers): the logo is turned solid black. */
+.label .label-logo, .label .unit-logo { filter: grayscale(1) brightness(0); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.bulk-edit { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: #fff; border: 1px solid var(--line); padding: 16px; border-radius: 8px; margin: 12px 0 20px; }
+.bulk-edit label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.bulk-edit p { flex-basis: 100%; margin: 0; }
+.bulk-edit label.inline { flex-direction: row; align-items: center; gap: 6px; align-self: center; }

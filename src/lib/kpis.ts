@@ -2,7 +2,7 @@
 import type { CellValue } from "@/schema/types";
 import { OPEN_PO_STATUSES } from "@/schema/db";
 import { cents, lineTotals } from "./po";
-import type { InventoryRow } from "./inventory";
+import { atStockoutRisk, stockoutRule, type InventoryRow, type InventorySettings } from "./inventory";
 
 type Values = Record<string, CellValue>;
 
@@ -14,13 +14,21 @@ export interface Kpis {
   skusToOrder: number;
   aSkusToOrder: number;
   stockoutRisk: string[];
+  /** How the risk is judged, in words (from Settings). */
+  stockoutRule: string;
   inventoryValue: number;
   inventoryUnits: number;
   sales90: number;
   productGaps: number;
 }
 
-export function computeKpis(poLines: Values[], rows: InventoryRow[], products: Values[], today: string): Kpis {
+export function computeKpis(
+  poLines: Values[],
+  rows: InventoryRow[],
+  products: Values[],
+  today: string,
+  settings: Pick<InventorySettings, "stockoutRiskDays">,
+): Kpis {
   const open = poLines.filter((l) => OPEN_PO_STATUSES.includes(String(l.status)));
   const totals = open.map(lineTotals);
   const overdue = new Set(
@@ -33,11 +41,7 @@ export function computeKpis(poLines: Values[], rows: InventoryRow[], products: V
       .map((l) => String(l.poNumber)),
   );
   const toOrder = rows.filter((r) => r.us.suggested + r.nl.suggested > 0);
-  const risk = rows.filter(
-    (r) =>
-      (r.us.sales90 > 0 && r.us.daysToStockout < r.leadTimeDays) ||
-      (r.nl.sales90 > 0 && r.nl.daysToStockout < r.leadTimeDays),
-  );
+  const risk = rows.filter((r) => atStockoutRisk(r.us, r.leadTimeDays, settings) || atStockoutRisk(r.nl, r.leadTimeDays, settings));
   const missing = (v: CellValue | undefined) => v === null || v === undefined || v === "";
   return {
     openPos: new Set(open.map((l) => String(l.poNumber))).size,
@@ -47,6 +51,7 @@ export function computeKpis(poLines: Values[], rows: InventoryRow[], products: V
     skusToOrder: toOrder.length,
     aSkusToOrder: toOrder.filter((r) => (r.us.suggested > 0 && r.us.tier === "A") || (r.nl.suggested > 0 && r.nl.tier === "A")).length,
     stockoutRisk: risk.map((r) => r.sku),
+    stockoutRule: stockoutRule(settings),
     inventoryValue: cents(rows.reduce((s, r) => s + (r.us.current + r.nl.current) * (r.cogs ?? 0), 0)),
     inventoryUnits: rows.reduce((s, r) => s + r.us.current + r.nl.current, 0),
     sales90: rows.reduce((s, r) => s + r.us.sales90 + r.nl.sales90, 0),

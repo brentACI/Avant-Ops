@@ -56,7 +56,7 @@ async function HomeKpis() {
   try {
     const data = await loadInventory(getDb());
     syncedAt = data.syncedAt;
-    k = computeKpis(data.poLines.map((r) => r.values), data.rows, data.products.map((r) => r.values), todayIso());
+    k = computeKpis(data.poLines.map((r) => r.values), data.rows, data.products.map((r) => r.values), todayIso(), data.settings);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -72,7 +72,7 @@ async function HomeKpis() {
         <Link href="/inventory" className={`kpi ${k.stockoutRisk.length ? "alert" : "good"}`}>
           <span className="kpi-label">Stockout risk</span>
           <strong className="kpi-value">{k.stockoutRisk.length}</strong>
-          <span className="kpi-note">{k.stockoutRisk.length ? list(k.stockoutRisk) : "Every SKU outlasts its lead time"}</span>
+          <span className="kpi-note">{k.stockoutRisk.length ? list(k.stockoutRisk) : `None: no SKU ${k.stockoutRule}`}</span>
         </Link>
         <Link href="/po" className="kpi">
           <span className="kpi-label">Open POs</span>
@@ -118,7 +118,7 @@ function LowCoverList({ title, items, threshold }: { title: string; items: LowCo
           <tbody>
             {items.map((i) => (
               <tr key={i.sku}>
-                <td>{i.sku}</td>
+                <td><SkuLink sku={i.sku} /></td>
                 <td className="wrap">{i.name}</td>
                 <td className={`num ${i.days < 30 ? "fail" : ""}`}>~{i.days.toFixed(0)}</td>
                 <td className="num">{i.available}</td>
@@ -195,7 +195,7 @@ async function DailyReportView() {
                       <tr key={`${p.sku}|${p.name}`}>
                         <td>{i + 1}</td>
                         <td className="wrap">{p.name}</td>
-                        <td>{p.sku}</td>
+                        <td>{p.sku && !p.sku.startsWith("(") ? <SkuLink sku={p.sku} /> : p.sku}</td>
                         <td className="num">{usd(p.sales)}</td>
                         <td className="num">{p.qty}</td>
                       </tr>
@@ -219,4 +219,9 @@ async function DailyReportView() {
         </div>
       </>
   );
+}
+
+/** A SKU that opens its product page. */
+function SkuLink({ sku }: { sku: string }) {
+  return <Link className="po-link" href={`/products/${encodeURIComponent(sku)}`}>{sku}</Link>;
 }

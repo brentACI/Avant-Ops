@@ -232,10 +232,38 @@ export class SheetsDb {
   async readTable(table: TableSchema): Promise<SheetRecord[]> {
     const id = spreadsheetId(table.spreadsheet);
     const range = `${quoteTab(table.tab)}!A${table.headerRow}:ZZ`;
-    const rows = await this.cached(id, range, () => this.transport.getValues(id, range));
+    let rows = await this.cached(id, range, () => this.transport.getValues(id, range));
+    if (rows.length && (await this.addMissingColumns(table, rows[0])).length) {
+      rows = await this.transport.getValues(id, range); // the write cleared the cache
+    }
     const [header = [], ...data] = rows;
     const columns = resolveColumns(table, header);
     return rowsToRecords(table, columns, data);
+  }
+
+  /**
+   * Appends the headers of `addedLater` columns that an Avant Ops DB tab doesn't have yet, after the
+   * last used header cell. Only when every other header already matches; otherwise does nothing and
+   * the normal SchemaMismatchError explains the problem. Returns the headers it added.
+   */
+  async addMissingColumns(table: TableSchema, header: CellValue[]): Promise<string[]> {
+    if (table.spreadsheet !== "db") return [];
+    const present = new Set(header.map((c) => String(c ?? "").trim()).filter(Boolean));
+    const missing = table.columns.filter((c) => !present.has(c.header.trim()));
+    if (!missing.length || missing.some((c) => !c.addedLater)) return [];
+    let last = -1;
+    header.forEach((c, i) => {
+      if (String(c ?? "").trim()) last = i;
+    });
+    const id = spreadsheetId(table.spreadsheet);
+    const tab = quoteTab(table.tab);
+    // Re-read just before writing so a header someone typed meanwhile isn't overwritten.
+    const [fresh = []] = await this.transport.getValues(id, `${tab}!A${table.headerRow}:ZZ${table.headerRow}`);
+    if (fresh.length !== header.length || fresh.some((c, i) => c !== header[i])) return [];
+    await this.transport.batchUpdateValues(id, [
+      { range: `${tab}!${columnLetter(last + 2)}${table.headerRow}`, values: [missing.map((c) => c.header)] },
+    ]);
+    return missing.map((c) => c.header);
   }
 
   /** Like readTable, but returns [] if the tab doesn't exist yet (a table added after the import). */
@@ -270,7 +298,9 @@ export class SheetsDb {
           ]);
           done.push(`Wrote headers for "${t.tab}"`);
         } else {
-          resolveColumns(t, header); // an existing tab must match the schema
+          const added = await this.addMissingColumns(t, header);
+          if (added.length) done.push(`Added ${added.map((h) => `"${h}"`).join(", ")} to "${t.tab}"`);
+          else resolveColumns(t, header); // an existing tab must match the schema
         }
       }
     }
@@ -379,6 +409,45 @@ export class SheetsDb {
    *    user saw, so two people editing at once can't silently overwrite each other.
    * Returns the values that were there before, for the change log.
    */
+  /**
+   * Bulk version of updateFields: one fresh read of the whole tab (headers re-checked), every row's
+   * identity re-checked, then all cells written in a single request. If any row moved, nothing is written.
+   * Returns each row's values before the change, in the same order as `edits`.
+   */
+  async updateRows(
+    table: TableSchema,
+    edits: { record: SheetRecord; changes: Record<string, CellValue> }[],
+  ): Promise<Record<string, CellValue>[]> {
+    for (const { changes } of edits) {
+      for (const key of Object.keys(changes)) {
+        const col = getColumn(table, key);
+        if (col.readOnly) throw new Error(`${col.header} is calculated in the sheet and can't be changed here.`);
+        const invalid = validateValue(col, changes[key]);
+        if (invalid) throw new Error(invalid);
+      }
+    }
+    if (!edits.length) return [];
+    const id = spreadsheetId(table.spreadsheet);
+    const tab = quoteTab(table.tab);
+    const rows = await this.transport.getValues(id, `${tab}!A${table.headerRow}:ZZ`);
+    const [header = []] = rows;
+    const columns = resolveColumns(table, header);
+    const befores = edits.map(({ record, changes }) => {
+      const row = rows[record.rowNumber - table.headerRow] ?? [];
+      const identity = Object.fromEntries(table.identity.map((k) => [k, record.values[k]]));
+      if (!identityMatches(table, columns, row, identity)) throw new RowMovedError(table, record.rowNumber, identity);
+      return Object.fromEntries(Object.keys(changes).map((key) => [key, parseCell(getColumn(table, key), row[columns.get(key)!])]));
+    });
+    const data = edits.flatMap(({ record, changes }) =>
+      Object.keys(changes).map((key) => ({
+        range: `${tab}!${columnLetter(columns.get(key)! + 1)}${record.rowNumber}`,
+        values: [[changes[key]]],
+      })),
+    );
+    if (data.length) await this.transport.batchUpdateValues(id, data);
+    return befores;
+  }
+
   async updateFields(
     table: TableSchema,
     record: SheetRecord,

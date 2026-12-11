@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/user";
 import { fieldDefs } from "@/lib/fields";
 import { RecordForm } from "@/components/RecordForm";
 import { SheetError } from "@/components/SheetError";
+import { ExternalLink, webUrl } from "@/components/ExternalLink";
 
 export default function VendorPage({ params }: PageProps<"/vendors/[name]">) {
   return (
@@ -36,6 +37,9 @@ async function Vendor({ params }: { params: PageProps<"/vendors/[name]">["params
     <>
       <div className="page-head">
         <h1>{name}</h1>
+        {webUrl(vendor.values.website) && (
+          <span className="head-link"><ExternalLink url={vendor.values.website} label="Open website / store" /></span>
+        )}
         <Link className="button" href={`/po/new?vendor=${encodeURIComponent(name)}`}>New PO for this vendor</Link>
       </div>
       <RecordForm mode="edit" table="vendors" id={name} rowNumber={vendor.rowNumber} values={vendor.values} fields={fieldDefs(vendors, VENDOR_EDITABLE_FIELDS)} />

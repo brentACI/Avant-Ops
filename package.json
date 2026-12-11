@@ -14,8 +14,10 @@
   },
   "dependencies": {
     "bwip-js": "^4.11.4",
+    "fflate": "^0.8.4",
     "google-auth-library": "^11.4.0",
     "next": "16.5.1",
+    "pdf-lib": "^1.17.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

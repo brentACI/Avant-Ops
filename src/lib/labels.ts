@@ -20,10 +20,15 @@ export type LabelType = keyof typeof LABEL_TYPES;
 export const isLabelType = (s: unknown): s is LabelType => typeof s === "string" && s in LABEL_TYPES;
 
 const COUNTRY_MAP: Record<string, string> = { CN: "Made in China", US: "Made in USA", TW: "Made in Taiwan", VN: "Made in Vietnam" };
+const COUNTRY_NAMES: Record<string, string> = { CHINA: "CN", USA: "US", "UNITED STATES": "US", TAIWAN: "TW", VIETNAM: "VN", "VIET NAM": "VN" };
 
+/** Country code or name → label text. Unknown names keep their own capitalization ("Made in Portugal"). */
 export function originText(code: CellValue | undefined): string {
-  const c = String(code ?? "").trim().toUpperCase() || "CN";
-  return COUNTRY_MAP[c] ?? `Made in ${c}`;
+  const raw = String(code ?? "").trim();
+  const c = raw.toUpperCase() || "CN";
+  const known = COUNTRY_MAP[c] ?? COUNTRY_MAP[COUNTRY_NAMES[c] ?? ""];
+  if (known) return known;
+  return `Made in ${raw.length > 2 ? raw.charAt(0).toUpperCase() + raw.slice(1) : c}`;
 }
 
 /** GS1 mod-10 check digit, as in the old script. */
@@ -54,7 +59,7 @@ export function classifyUnitBarcode(raw: string): BarcodeSpec {
 
 /** SVG markup for a barcode. GTINs carry their own human-readable digits, like the old labels. */
 export function barcodeSvg(spec: Pick<BarcodeSpec, "code" | "bcid" | "isGtin">): string {
-  return bwipjs.toSVG({
+  const svg = bwipjs.toSVG({
     bcid: spec.bcid,
     text: spec.code,
     scale: 2,
@@ -63,6 +68,10 @@ export function barcodeSvg(spec: Pick<BarcodeSpec, "code" | "bcid" | "isGtin">):
     paddingwidth: spec.isGtin ? 2 : 6,
     paddingheight: 1,
   });
+  // Barcodes without printed digits (Code 128) fill their box: bars stretch to the full height instead of
+  // keeping bwip's aspect ratio, which left a short barcode with gaps above and below. Stretching keeps
+  // every bar's relative width, so it still scans. GTINs keep their ratio so their digits aren't distorted.
+  return spec.isGtin ? svg : svg.replace("<svg ", '<svg preserveAspectRatio="none" ');
 }
 
 const str = (v: CellValue | undefined) => String(v ?? "").trim().replace(/^"+|"+$/g, "");
@@ -79,6 +88,8 @@ export interface Label {
   origin?: string;
   /** Show the code as text under the barcode (Code 128 unit labels). */
   showCodeText: boolean;
+  bcid: BarcodeSpec["bcid"];
+  isGtin: boolean;
 }
 
 /**
@@ -98,7 +109,7 @@ export function buildLabels(type: LabelType, products: Values[]): { labels: Labe
         continue;
       }
       const spec = { code, bcid: "code128" as const, isGtin: false };
-      labels.push({ sku, name, code, symbology: "Code 128", svg: barcodeSvg(spec), caseQty: str(p.caseQty), origin: originText(p.countryOfOrigin), showCodeText: true });
+      labels.push({ sku, name, code, symbology: "Code 128", svg: barcodeSvg(spec), caseQty: str(p.caseQty), origin: originText(p.countryOfOrigin), showCodeText: true, bcid: spec.bcid, isGtin: false });
     } else {
       const raw = str(p.unitBarcode);
       if (blank(raw)) {
@@ -115,6 +126,8 @@ export function buildLabels(type: LabelType, products: Values[]): { labels: Labe
           svg: barcodeSvg(spec),
           origin: type === "unit-origin" ? originText(p.countryOfOrigin) : undefined,
           showCodeText: !spec.isGtin,
+          bcid: spec.bcid,
+          isGtin: spec.isGtin,
         });
       } catch (e) {
         skipped.push(`${sku}: barcode "${raw}" can't be drawn (${e instanceof Error ? e.message : String(e)})`);
