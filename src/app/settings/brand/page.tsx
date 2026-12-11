@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/user";
@@ -15,7 +14,6 @@ export default function BrandPage() {
     <section>
       <div className="page-head">
         <h1>Brand assets</h1>
-        <Link href="/notes" className="button secondary">← App Notes</Link>
       </div>
       <p className="muted">
         Logos for anyone who asks: donations, sponsorships, events, shops. <strong>Web</strong> is for screens and email (PNG, SVG). <strong>Print</strong> is
@@ -30,7 +28,7 @@ export default function BrandPage() {
 }
 
 async function Assets() {
-  const user = await getCurrentUser("notes.view");
+  const user = await getCurrentUser("settings.edit");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   await connection();
   const store = getFiles();
@@ -43,14 +41,13 @@ async function Assets() {
   } catch (e) {
     return <p className="error">Couldn&apos;t list files: {e instanceof Error ? e.message : String(e)}</p>;
   }
-  const canEdit = user.can("notes.edit");
   return (
     <>
       {BRAND_KINDS.map((kind) => (
         <div className="card" key={kind}>
           <h2>{BRAND_LABELS[kind]}</h2>
-          <BrandFiles files={assets[kind]} canEdit={canEdit} />
-          {canEdit && <BrandUpload kind={kind} />}
+          <BrandFiles files={assets[kind]} canEdit />
+          <BrandUpload kind={kind} />
         </div>
       ))}
     </>

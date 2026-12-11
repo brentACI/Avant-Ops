@@ -54,6 +54,7 @@ async function Settings() {
         pages={[
           ...(user.can("jobs.view") ? [{ href: "/admin/jobs", title: "Scheduled jobs" }] : []),
           ...(user.can("users") ? [{ href: "/admin/users", title: "Users & access" }] : []),
+          { href: "/settings/brand", title: "Brand assets" },
         ]}
       />
     </>
