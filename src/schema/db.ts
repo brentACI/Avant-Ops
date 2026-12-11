@@ -654,6 +654,34 @@ export const userPrefs: TableSchema = {
   ],
 };
 
+/** The steps of a PO's life with its vendor (roadmap 23), in order. "Note" is a free comment. */
+export const PO_EVENT_STEPS = ["Sent", "Confirmed", "Deposit paid", "Ready", "Balance paid", "Shipped", "Received", "Note"] as const;
+
+/**
+ * PO timeline (roadmap 23/24): one row per step reached on a PO, with payments (amount, fees) and
+ * tracking. "Deposit paid" and "Balance paid" rows are what the PO has been paid.
+ */
+export const poEvents: TableSchema = {
+  name: "PO Events",
+  spreadsheet: "db",
+  tab: "PO Events",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Event ID", type: "string", required: true },
+    { key: "poNumber", header: "PO #", type: "string", required: true },
+    { key: "step", header: "Step", type: "enum", options: PO_EVENT_STEPS, required: true },
+    { key: "date", header: "Date", type: "date", required: true },
+    { key: "amount", header: "Amount", type: "number" },
+    { key: "currency", header: "Currency", type: "string" },
+    { key: "fees", header: "Fees (USD)", type: "number" },
+    { key: "tracking", header: "Tracking", type: "string" },
+    { key: "note", header: "Note", type: "string" },
+    { key: "by", header: "By", type: "string" },
+    { key: "createdAt", header: "Created At", type: "string" },
+  ],
+};
+
 export const DB_TABLES = [
   users,
   userPrefs,
@@ -662,6 +690,7 @@ export const DB_TABLES = [
   products,
   vendors,
   poLines,
+  poEvents,
   inventoryInputs,
   shopifyInventory,
   reports,

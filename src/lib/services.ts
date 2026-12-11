@@ -115,7 +115,7 @@ export function getBackupStore(): BackupStore {
 }
 
 export function jobDeps(sendEmail = true): JobDeps {
-  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore };
+  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore, shiphero: demo() ? getShipheroGql() : undefined };
 }
 
 const GMAIL_SCOPE = { send: "https://www.googleapis.com/auth/gmail.send", modify: "https://www.googleapis.com/auth/gmail.modify" };
@@ -174,6 +174,7 @@ export function getShipheroGql(): <T>(query: string, variables?: Record<string, 
   return async <T,>(query: string, variables?: Record<string, unknown>) => {
     if (query.includes("Warehouses")) return { account: { data: { warehouses: [{ id: "V2FyZWhvdXNlOjE=", identifier: "OTW Warehouse" }] } } } as T;
     if (query.includes("Vendors")) return { vendors: { data: { edges: [] } } } as T;
+    if (query.includes("query PurchaseOrder")) return { purchase_order: { data: { id: String(variables?.id ?? ""), po_number: "", fulfillment_status: "pending", tracking_number: "1ZDEMO0001", line_items: { edges: [] } } } } as T;
     const data = (variables?.data ?? {}) as { po_number?: string };
     return { purchase_order_create: { purchase_order: { id: `UHVyY2hhc2VPcmRlcjo${Date.now() % 100000}`, po_number: data.po_number ?? "" } } } as T;
   };

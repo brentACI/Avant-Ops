@@ -98,13 +98,18 @@ export const JOBS = {
     schedule: "Every morning (in the morning run)",
     text: "Copies every table that still lives in the Google Sheet into the Cloud SQL database (replacing yesterday's copy). Tables already moved to the database are copied the other way, so the Sheet stays a faithful, readable copy.",
   },
+  "shiphero-po-sync": {
+    title: "ShipHero PO sync",
+    schedule: "Every morning (in the morning run)",
+    text: "Reads each open PO sent to ShipHero and records US units received, Received lines, and the tracking number on the PO timeline. Read only in ShipHero.",
+  },
   backup: {
     title: "Off-site backup",
     schedule: "Every other Monday-ish: the morning run starts one when the last is 14 days old",
     text: "Copies every app table into a dated Google Sheet, and Shopify products, customers, orders and inventory into CSV files, in the Shared drive \"Avant HQ backups\". Keeps the newest 12 copies. Read only everywhere else.",
   },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, VAT, database copy, backup when due)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, VAT, database copy, backup when due)",
     schedule: "Used by the scheduler",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -129,6 +134,8 @@ export interface JobDeps {
   checks?: () => CheckDeps;
   /** Where off-site backups go (the Shared drive). */
   backupStore?: () => BackupStore;
+  /** ShipHero GraphQL (reads, and PO creation from the PO page only). */
+  shiphero?: <T>(query: string, variables?: Record<string, unknown>) => Promise<T>;
 }
 
 /** When the last backup was saved, from the Job Runs log (it can run alone or inside the morning run). */
@@ -170,6 +177,11 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       }
       return runBackup({ db: deps.db, shopify, store: deps.backupStore(), date: todayIso(reportTimeZone()) });
     }
+    case "shiphero-po-sync": {
+      const [{ syncShipheroPos }, { todayIso }, { reportTimeZone }] = await Promise.all([import("./shiphero-sync"), import("../forms"), import("../reports")]);
+      const gql = deps.shiphero ?? (await import("../shiphero")).shipheroGraphql;
+      return syncShipheroPos(deps.db, gql, { by: "Scheduled job", today: todayIso(reportTimeZone()) });
+    }
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
@@ -187,6 +199,9 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
     if (name === "morning") {
       const parts: string[] = [];
       const steps: Exclude<JobName, "morning">[] = ["sync-inventory", "daily-report", "sync-wholesale", "sales-samples"];
+      // Only when ShipHero tokens are pasted (a POs-only, read-only check there).
+      const { shipheroConfigured } = await import("../shiphero");
+      if (deps.shiphero || (await shipheroConfigured().catch(() => false))) steps.push("shiphero-po-sync");
       if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
       // Last, so the copy has this morning's sync and sample updates.
       const { pgAvailable } = await import("../pg");

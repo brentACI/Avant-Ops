@@ -1,6 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { poLines, products } from "@/schema/db";
+import { poLines, products, vendors } from "@/schema/db";
+import { PoTimeline } from "@/components/PoTimeline";
+import { eventsFor, lateSteps, milestoneDates, paidOn, readPoEvents } from "@/lib/po-timeline";
+import { vendorEmails } from "@/lib/po-email";
+import { todayIso } from "@/lib/forms";
+import { io } from "next/cache";
 import { fmtMoney, outstanding, lineTotals, poShared, receivedQty, sumTotals } from "@/lib/po";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -88,6 +93,9 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
           <ShipheroSend poNumber={poNumber} lines={lines.map((l) => l.values)} />
         </Suspense>
       )}
+      <Suspense fallback={null}>
+        <Timeline poNumber={poNumber} vendor={String(lines[0].values.vendor ?? "")} total={totals.landed} canEdit={user.can("po.edit")} inShiphero={lines.some((l) => !!l.values.shipheroPo)} />
+      </Suspense>
       {openLines.some((l) => l.values.status === "Ordered" || receivedQty(l.values) > 0) && (
         <PoReceiveAllButton poNumber={poNumber} units={openLines.reduce((s, l) => s + outstanding(l.values).total, 0)} />
       )}
@@ -123,6 +131,30 @@ async function ShipheroSend({ poNumber, lines }: { poNumber: string; lines: Shee
       units={us.reduce((s, l) => s + (Number(l.usQty) || 0), 0)}
       sentId={sentId}
       configured={configured}
+    />
+  );
+}
+
+/** The PO timeline: steps, payments, late steps, and the email / ShipHero buttons. */
+async function Timeline({ poNumber, vendor, total, canEdit, inShiphero }: { poNumber: string; vendor: string; total: number; canEdit: boolean; inShiphero: boolean }) {
+  await io(); // today's date
+  const db = getDb();
+  const [all, vendorRows] = await Promise.all([readPoEvents(db).catch(() => []), db.readTable(vendors).catch(() => [])]);
+  const events = eventsFor(all, poNumber);
+  const today = todayIso();
+  const v = vendorRows.find((r) => r.values.name === vendor)?.values ?? {};
+  return (
+    <PoTimeline
+      poNumber={poNumber}
+      events={events}
+      reached={milestoneDates(events)}
+      late={lateSteps(events, today)}
+      paid={paidOn(events)}
+      total={total}
+      canEdit={canEdit}
+      vendorEmail={vendorEmails(v).join(", ")}
+      inShiphero={inShiphero}
+      today={today}
     />
   );
 }

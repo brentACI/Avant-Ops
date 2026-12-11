@@ -12,6 +12,12 @@ import { logChanges } from "@/lib/changelog";
 import { readSettings } from "@/lib/records";
 import { getShipheroGql } from "@/lib/services";
 import { sendPoToShiphero, usLines } from "@/lib/shiphero-po";
+import { addPoEvent, type PoStep } from "@/lib/po-timeline";
+import { poEmailHtml, poEmailSubject, vendorEmails } from "@/lib/po-email";
+import { signerFor } from "@/lib/cs/signature";
+import { getMailer } from "@/lib/services";
+import { syncShipheroPos } from "@/lib/jobs/shiphero-sync";
+import { vendors, PO_EVENT_STEPS } from "@/schema/db";
 import type { CellValue, SheetRecord } from "@/schema/types";
 
 export interface ActionResult {
@@ -458,3 +464,94 @@ export async function sendToShiphero(_prev: ActionResult | null, form: FormData)
   const vendorNote = made.vendorMatched ? "" : " No ShipHero vendor matched the PO's vendor, so it was left blank there.";
   return { ok: !warning, message: `PO ${made.poNumber} is in ShipHero (${made.warehouse}): ${made.lines} SKU${made.lines === 1 ? "" : "s"}, ${made.units.toLocaleString("en-US")} units.${vendorNote}${warning ? ` ${warning}` : ""}` };
 }
+
+/** Adds a step to the PO timeline: sent, confirmed, deposit/balance paid (amount, fees), ready, shipped (tracking), received, or a note. */
+export async function addPoEventAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  const step = String(form.get("step") ?? "") as PoStep;
+  if (!PO_EVENT_STEPS.includes(step)) return { ok: false, message: "Pick a step." };
+  const date = String(form.get("date") ?? "").trim() || todayIso();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "The date should look like 2026-12-11." };
+  const numOrNull = (k: string) => {
+    const raw = String(form.get(k) ?? "").replace(/[$,\s]/g, "");
+    if (!raw) return null;
+    const v = Number(raw);
+    return Number.isFinite(v) && v >= 0 ? v : NaN;
+  };
+  const amount = numOrNull("amount");
+  const fees = numOrNull("fees");
+  if (Number.isNaN(amount) || Number.isNaN(fees)) return { ok: false, message: "Amount and fees must be numbers." };
+  const paid = step === "Deposit paid" || step === "Balance paid";
+  if (paid && amount == null) return { ok: false, message: "Enter the amount paid." };
+  const note = String(form.get("note") ?? "").trim().slice(0, 2000);
+  if (step === "Note" && !note) return { ok: false, message: "Write the note." };
+  try {
+    await addPoEvent(getDb(), {
+      poNumber,
+      step,
+      date,
+      amount: paid ? amount : null,
+      currency: paid ? String(form.get("currency") ?? "USD").trim().toUpperCase().slice(0, 3) || "USD" : "",
+      fees: paid ? fees : null,
+      tracking: String(form.get("tracking") ?? "").trim().slice(0, 200),
+      note,
+      by: user.name ?? user.email,
+    });
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+  refresh();
+  return { ok: true, message: `${step} added to PO ${poNumber}.` };
+}
+
+/**
+ * Emails the PO to the vendor from the app's mailbox, signed by the person sending, with the reply-back
+ * checklist (roadmap 23). Needs the confirm box. Adds "Sent" to the timeline.
+ */
+export async function emailPoAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  if (form.get("confirm") !== "yes") return { ok: false, message: "Confirm first." };
+  const db = getDb();
+  try {
+    const [all, vendorRows, { values: settings }, signer] = await Promise.all([db.readTable(poLines), db.readTable(vendors), readSettings(db), signerFor(db, user.email)]);
+    const lines = all.filter((l) => l.values.poNumber === poNumber && l.values.status !== "Canceled").map((l) => l.values);
+    if (!lines.length) return { ok: false, message: `No lines on PO ${poNumber}.` };
+    const vendorName = String(lines[0].vendor ?? "");
+    const vendor = vendorRows.find((v) => v.values.name === vendorName)?.values ?? {};
+    const to = vendorEmails(vendor);
+    if (!to.length) return { ok: false, message: `${vendorName || "This vendor"} has no email address. Add one on the vendor's page first.` };
+    const cc = settings["company.email"] && !to.includes(settings["company.email"]) ? [settings["company.email"]] : [];
+    const senderName = signer.name ?? user.name ?? user.email;
+    await getMailer().send({
+      to,
+      cc,
+      subject: poEmailSubject(poNumber, settings["company.name"]),
+      html: poEmailHtml({ poNumber, lines, vendor, settings, senderName, senderTitle: signer.title ?? undefined }),
+      fromName: senderName,
+    });
+    await addPoEvent(db, { poNumber, step: "Sent", date: todayIso(), amount: null, currency: "", fees: null, tracking: "", note: `Emailed to ${to.join(", ")}.`, by: user.name ?? user.email });
+    refresh();
+    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}. Replies come to the app's mailbox.` };
+  } catch (e) {
+    return { ok: false, message: `Couldn't email PO ${poNumber}: ${errorMessage(e)}` };
+  }
+}
+
+/** "Check ShipHero now": reads this PO back from ShipHero (read only) and records units received and tracking. */
+export async function syncShipheroAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  try {
+    const summary = await syncShipheroPos(getDb(), getShipheroGql(), { by: user.email, today: todayIso(), poNumber });
+    refresh();
+    return { ok: true, message: summary };
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+}
+

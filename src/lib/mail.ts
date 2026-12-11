@@ -22,6 +22,8 @@ export interface Mail {
   html: string;
   /** Files sent with the email (e.g. the monthly VAT CSV). */
   attachments?: { filename: string; mimeType: string; content: string | Buffer }[];
+  /** Sender name shown to the recipient (default "Avant Automations"), e.g. the person sending a PO. */
+  fromName?: string;
 }
 
 export interface Mailer {
@@ -118,7 +120,7 @@ export class GmailMailer implements Mailer {
     const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/${encodeURIComponent(this.from)}/messages/send`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ raw: rawMessage(this.from, this.fromName, mail) }),
+      body: JSON.stringify({ raw: rawMessage(this.from, mail.fromName || this.fromName, mail) }),
     });
     if (!res.ok) throw new Error(`Gmail send failed: HTTP ${res.status} ${await res.text()}`);
   }
