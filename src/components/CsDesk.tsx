@@ -178,6 +178,12 @@ export function CsDesk({ initial }: { initial: DeskData }) {
     setSyncing(true);
     setSyncMsg(null);
     const r = await syncDesk().catch((e: unknown) => ({ ok: false, message: e instanceof Error ? e.message : String(e) }));
+    if (!r.ok && /Server Action .* was not found/i.test(r.message)) {
+      // The app was updated since this page loaded: reload to pick up the new version.
+      setSyncMsg({ ok: true, message: "The app was just updated. Reloading…" });
+      window.location.reload();
+      return;
+    }
     setSyncMsg(r);
     setSyncing(false);
     await reload();
