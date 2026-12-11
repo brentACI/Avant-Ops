@@ -9,6 +9,7 @@ import { SheetError } from "@/components/SheetError";
 import { SortTh } from "@/components/SortTh";
 import { SelectAll } from "@/components/SelectAll";
 import { parseSort, sortBy } from "@/lib/sort";
+import { cogsMismatch } from "@/lib/cogs-check";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -99,10 +100,10 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
                   <td><input type="checkbox" name="sku" value={String(v.sku)} aria-label={`Select ${v.sku}`} /></td>
                   <td><Link className="po-link" href={`/products/${encodeURIComponent(String(v.sku))}`}>{v.sku}</Link></td>
                   <td>{v.name}</td>
-                  <td>{v.primaryVendor}</td>
+                  <td>{v.primaryVendor && user.can("vendors.view") ? <Link className="plain-link" href={`/vendors/${encodeURIComponent(String(v.primaryVendor))}`}>{v.primaryVendor}</Link> : v.primaryVendor}</td>
                   <td className="num">{fmtNum(v.caseQty)}</td>
                   <td className="num">{fmtMoney(v.unitCost)}</td>
-                  <td className="num">{fmtMoney(v.cogs)}</td>
+                  <td className={`num${cogsMismatch(v) ? " cell-warn" : ""}`} title={cogsMismatch(v) ?? undefined}>{fmtMoney(v.cogs)}</td>
                   <td className="num">{fmtMoney(v.retailPrice)}</td>
                   <td className="num">{fmtPct(margin(v))}</td>
                   <td className="num">{fmtNum(v.leadTimeDays)}</td>

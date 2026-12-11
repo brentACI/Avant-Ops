@@ -111,3 +111,13 @@ describe("bulk edit", () => {
     await expect(db.updateRows(products, [{ record: { rowNumber: 2, values: { sku: "9999" } }, changes: { leadTimeDays: 1 } }])).rejects.toThrow();
   });
 });
+
+describe("COGS check", () => {
+  it("warns when COGS isn't unit cost + shipping estimate", async () => {
+    const { cogsMismatch } = await import("@/lib/cogs-check");
+    expect(cogsMismatch({ cogs: 1.27, unitCost: 1.15, shippingCostEstimate: 0.12 })).toBeNull();
+    expect(cogsMismatch({ cogs: 1.15, unitCost: 1.15 })).toBeNull();
+    expect(cogsMismatch({ cogs: 10, unitCost: 9.4, shippingCostEstimate: 0.5 })).toContain("$9.90");
+    expect(cogsMismatch({ cogs: null, unitCost: 1 })).toBeNull();
+  });
+});
