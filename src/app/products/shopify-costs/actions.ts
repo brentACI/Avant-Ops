@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/user";
 import { getShopify } from "@/lib/services";
 import { fetchVariantCosts, setUnitCost } from "@/lib/shopify";
 import { compareCosts } from "@/lib/cogs-sync";
+import { clearGapCount } from "@/lib/gap-count";
 import { fetchVariantInfo, findGaps, GAP_SECTIONS, gapKey, pushPlan, pushVariantPatches, type GapSection } from "@/lib/shopify-gaps";
 
 export interface PushResult {
@@ -63,6 +64,7 @@ export async function pushCostsAction(_prev: PushResult | null, form: FormData):
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e), details };
   }
+  clearGapCount();
   refresh();
   return {
     ok: details.length === 0,
@@ -112,6 +114,7 @@ export async function pushGapsAction(_prev: PushResult | null, form: FormData): 
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e), details };
   }
+  clearGapCount();
   refresh();
   return {
     ok: details.length === 0,
