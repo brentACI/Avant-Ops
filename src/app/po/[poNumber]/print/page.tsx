@@ -86,7 +86,7 @@ async function Doc({
         <table className="po-box">
           <thead>
             <tr>
-              <th className="po-supplier">Supplier</th>
+              <th className="po-supplier">Vendor</th>
               {shipTo.map((s) => <th key={s.label}>Ship to: {s.label}</th>)}
               {!rfq && <th>Bill to</th>}
             </tr>
@@ -149,7 +149,7 @@ async function Doc({
 
         <div className="po-bottom">
           <div className="po-notes">
-            <div className="po-label">Notes to supplier:</div>
+            <div className="po-label">Notes to vendor:</div>
             {rfq ? "Please quote unit price, tooling or mold fees, production lead time and shipping options for the quantities above.\n" : ""}
             {settings["po.terms"]}
           </div>

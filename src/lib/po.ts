@@ -165,7 +165,7 @@ export function buildPoLines(opts: {
 }
 
 /**
- * The supplier block on a printed PO: name, "Attn:", one "email | phone" line,
+ * The vendor block on a printed PO: name, "Attn:", one "email | phone" line,
  * then the address. Vendor addresses were often pasted with the company name,
  * contact, email and phone already in them, so lines that only repeat what's
  * shown above are dropped.
