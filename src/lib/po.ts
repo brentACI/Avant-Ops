@@ -171,27 +171,37 @@ export function buildPoLines(opts: {
  * shown above are dropped.
  */
 export function supplierLines(v: Values): { name: string; lines: string[] } {
+  // Kept short (Brent, 2026-12-11): name, Attn, email, street address. No phone, nothing in parentheses.
   const name = String(v.name ?? "").trim();
   const contact = String(v.contactName ?? "").trim();
   const email = String(v.email ?? "").trim();
-  const phone = String(v.phone ?? "").trim();
-  const digits = (s: string) => s.replace(/\D/g, "");
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const lines: string[] = [];
   if (contact) lines.push(`Attn: ${contact}`);
-  const reach = [email, phone].filter(Boolean).join(" | ");
-  if (reach) lines.push(reach);
-  const phoneDigits = digits(phone).slice(-8);
-  for (const raw of String(v.addressEnglish ?? "").split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (name && norm(line) === norm(name)) continue; // repeats the company name
-    // A line made only of the email and/or phone we already show.
-    const rest = line
-      .replace(email ? new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig") : /$^/, "")
-      .replace(/[+\d][\d\s().-]{6,}\d/g, (m) => (phoneDigits && digits(m).endsWith(phoneDigits) ? "" : m))
-      .replace(/[|,;\s]/g, "");
-    if (!rest && (email || phoneDigits)) continue;
+  if (email) lines.push(email);
+  let address = String(v.addressEnglish ?? "");
+  // Parenthetical notes, even across lines ("(Alibaba Reg: …)").
+  for (let prev = ""; prev !== address; ) {
+    prev = address;
+    address = address.replace(/\([^()]*\)/g, "");
+  }
+  address = address.replace(/[()]/g, "");
+  for (const raw of address.split(/\r?\n/)) {
+    let line = raw
+      .replace(email ? new RegExp(esc(email), "ig") : /$^/, "")
+      .replace(/(?:tel|phone|mob(?:ile)?)\s*[:.]?\s*/gi, "")
+      .replace(/\+?\d[\d\s().-]{7,}\d/g, (m) => (m.replace(/\D/g, "").length >= 9 ? "" : m))
+      .trim();
+    // "ATTN: Jason Lai, Room 501…" repeats the contact: keep only the address part.
+    const attn = line.match(/^attn\s*:?\s*(.*)$/i);
+    if (attn) {
+      const rest = attn[1];
+      const who = contact.split(/\s+-\s+/)[0];
+      line = who && norm(rest).startsWith(norm(who)) ? rest.slice(rest.toLowerCase().indexOf(who.toLowerCase()) + who.length).replace(/^[\s,;:-]+/, "") : rest;
+    }
+    line = line.replace(/^[\s,;|]+|[\s,;|]+$/g, "");
+    if (!line || (name && norm(line) === norm(name))) continue;
     lines.push(line);
   }
   return { name, lines };

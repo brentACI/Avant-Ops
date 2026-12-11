@@ -476,7 +476,8 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
   @page { size: letter; margin: 12mm; }
   .po-doc { padding: 0; margin: 0; }
   /* One printed page per sheet, footer pinned to its bottom. Letter (279mm) minus margins, a little under so it never spills. */
-  .po-sheet { min-height: 250mm; }
+  .po-sheet { min-height: 238mm; }
+  .po-footer { break-inside: avoid; }
   .po-sheet .doc-page2 { break-before: auto; }
   .po-sheet + .po-sheet { break-before: page; page-break-before: always; }
   .po-box th, .po-lines th, .po-totals .grand th, .po-totals .grand td, .po-footer { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
