@@ -96,6 +96,15 @@ export interface SampleTracking {
   /** "Ordered", "In transit", "Out for delivery", "Delivered", … from Shopify's fulfillment status. */
   status: string;
   deliveredAt: string | null;
+  /** The carrier's tracking page, or "USPS 9400…" when Shopify has a number but no link. */
+  tracking: string | null;
+}
+
+interface TrackingInfo { number: string | null; url: string | null; company: string | null }
+export function trackingText(infos: TrackingInfo[]): string | null {
+  const t = infos.find((i) => i.url) ?? infos.find((i) => i.number);
+  if (!t) return null;
+  return t.url ?? [t.company && t.company !== "Other" ? t.company : null, t.number].filter(Boolean).join(" ");
 }
 
 const READABLE: Record<string, string> = {
@@ -109,8 +118,8 @@ export async function sampleTracking(shop: ShopifyClient, orderIds: string[]): P
   const out = new Map<string, SampleTracking>();
   for (let i = 0; i < orderIds.length; i += 50) {
     const ids = orderIds.slice(i, i + 50);
-    const d = await shop.graphql<{ nodes: ({ id: string; displayFulfillmentStatus: string; cancelledAt: string | null; fulfillments: { displayStatus: string | null; deliveredAt: string | null }[] } | null)[] }>(
-      `query SalesSampleOrders($ids: [ID!]!) { nodes(ids: $ids) { ... on Order { id displayFulfillmentStatus cancelledAt fulfillments(first: 5) { displayStatus deliveredAt } } } }`,
+    const d = await shop.graphql<{ nodes: ({ id: string; displayFulfillmentStatus: string; cancelledAt: string | null; fulfillments: { displayStatus: string | null; deliveredAt: string | null; trackingInfo: TrackingInfo[] }[] } | null)[] }>(
+      `query SalesSampleOrders($ids: [ID!]!) { nodes(ids: $ids) { ... on Order { id displayFulfillmentStatus cancelledAt fulfillments(first: 5) { displayStatus deliveredAt trackingInfo(first: 3) { number url company } } } } }`,
       { ids },
     );
     for (const o of d.nodes) {
@@ -118,8 +127,36 @@ export async function sampleTracking(shop: ShopifyClient, orderIds: string[]): P
       const delivered = o.fulfillments.find((f) => f.deliveredAt || f.displayStatus === "DELIVERED");
       const latest = o.fulfillments.at(-1)?.displayStatus ?? null;
       const status = o.cancelledAt ? "Canceled" : delivered ? "Delivered" : latest ? READABLE[latest] ?? latest : o.displayFulfillmentStatus === "UNFULFILLED" ? "Ordered" : READABLE[o.displayFulfillmentStatus] ?? o.displayFulfillmentStatus;
-      out.set(o.id, { status, deliveredAt: delivered ? delivered.deliveredAt ?? new Date().toISOString() : null });
+      const tracking = trackingText(o.fulfillments.flatMap((f) => f.trackingInfo ?? []));
+      out.set(o.id, { status, deliveredAt: delivered ? delivered.deliveredAt ?? new Date().toISOString() : null, tracking });
     }
   }
   return out;
+}
+
+export interface PastSample { id: string; name: string; createdAt: string; shipTo: string }
+
+const squash = (x: unknown) => String(x ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * Sample boxes sent before the app made them: $0 orders with "Sample" in the discount, matched to a
+ * shop by its name in the ship-to name or company (e.g. "Gear Heads", Attn: Climbing Buyer).
+ * Only a single clear match counts. Newest order wins when a shop got more than one.
+ */
+export function matchPastSamples(orders: PastSample[], shopsList: { id: string; name: string }[]): Map<string, PastSample> {
+  const out = new Map<string, PastSample>();
+  for (const o of [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+    const to = squash(o.shipTo);
+    const hits = shopsList.filter((s) => squash(s.name).length >= 4 && to.includes(squash(s.name)));
+    if (hits.length === 1 && !out.has(hits[0].id)) out.set(hits[0].id, o);
+  }
+  return out;
+}
+
+export async function pastSampleOrders(shop: ShopifyClient): Promise<PastSample[]> {
+  const d = await shop.graphql<{ orders: { nodes: { id: string; name: string; createdAt: string; shippingAddress: { name: string | null; company: string | null } | null }[] } }>(
+    `query PastSamples { orders(first: 100, sortKey: CREATED_AT, reverse: true, query: "discount_code:*Sample*") { nodes { id name createdAt shippingAddress { name company } } } }`,
+    {},
+  );
+  return d.orders.nodes.map((o) => ({ id: o.id, name: o.name, createdAt: o.createdAt, shipTo: `${o.shippingAddress?.name ?? ""} ${o.shippingAddress?.company ?? ""}` }));
 }

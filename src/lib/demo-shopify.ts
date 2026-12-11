@@ -117,7 +117,9 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
         data = { customers: { nodes: emails.includes("granite@example.org") ? [{ id: "gid://shopify/Customer/demo-granite", email: "granite@example.org", displayName: "Granite Sports", phone: null, numberOfOrders: "0", amountSpent: { amount: "0.00" }, defaultAddress: null }] : [] } };
       } else if (q.includes("SalesSampleOrders")) {
         // Demo sample boxes arrive the day after they're ordered.
-        data = { nodes: ((variables.ids as string[]) ?? []).map((id) => ({ id, displayFulfillmentStatus: "FULFILLED", cancelledAt: null, fulfillments: [{ displayStatus: "DELIVERED", deliveredAt: new Date(Date.now() - 86_400_000).toISOString() }] })) };
+        data = { nodes: ((variables.ids as string[]) ?? []).map((id) => ({ id, displayFulfillmentStatus: "FULFILLED", cancelledAt: null, fulfillments: [{ displayStatus: "DELIVERED", deliveredAt: new Date(Date.now() - 86_400_000).toISOString(), trackingInfo: [{ number: "9400100000000000000000", url: "https://tools.usps.com/go/TrackConfirmAction_input?strOrigTrackNum=9400100000000000000000", company: "USPS" }] }] })) };
+      } else if (q.includes("PastSamples")) {
+        data = { orders: { nodes: [{ id: "gid://shopify/Order/20315", name: "#20315", createdAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), shippingAddress: { name: "Attn: Buyer", company: "Granite Sports" } }] } };
       } else if (q.includes("VatOrders")) {
         const ev = (n: string, at: string) => ({ nodes: [{ message: `VAT invoice <a href="#">${n}</a> was generated for this order.`, createdAt: at }] });
         const o = (name: string, at: string, cur: string, gross: string, tax: string, rate: number, cc: string, inv: string | null) => ({

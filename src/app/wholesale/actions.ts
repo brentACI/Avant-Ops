@@ -9,6 +9,7 @@ import { todayIso } from "@/lib/forms";
 import { reportTimeZone } from "@/lib/reports";
 import { addDays, addNote, followUpDays } from "@/lib/sales";
 import { syncWholesale } from "@/lib/jobs/wholesale-sync";
+import { trackSamples } from "@/lib/jobs/sales-samples";
 import { customerByEmail, sendSampleBox } from "@/lib/sales-shopify";
 import { isAmbiguous } from "@/lib/cs/shopify-ops";
 import { SHOP_STATUSES, shops } from "@/schema/db";
@@ -131,7 +132,7 @@ export async function refreshShopifyAction(_prev: SalesResult | null, form: Form
     const only = String(form.get("id") ?? "");
     // The whole list: the same sync as the morning job (links, totals, new wholesale customers).
     if (!only) {
-      const message = await syncWholesale(db, getShopify(), user.email);
+      const message = `${await syncWholesale(db, getShopify(), user.email)} ${await trackSamples(db, getShopify())}`;
       refresh();
       return { ok: !/couldn't|failed/i.test(message), message };
     }
