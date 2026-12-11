@@ -99,6 +99,19 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
         const email = String(variables.q ?? "").match(/email:"([^"]+)"/)?.[1] ?? "";
         const known: Record<string, [number, string]> = { "orders@summitgear.example": [12, "8450.00"], "owner@example.com": [3, "0.00"] };
         data = { customers: { nodes: known[email] ? [{ id: `gid://shopify/Customer/demo-${email.split("@")[0]}`, email, numberOfOrders: String(known[email][0]), amountSpent: { amount: known[email][1] } }] : [] } };
+      } else if (q.includes("WholesaleCustomers")) {
+        // One wholesale customer already on the Wholesale tab, one that isn't yet.
+        const c = (id: string, email: string, name: string, company: string, orders: number, spent: string, city: string, cc: string, country: string) => ({
+          id, email, displayName: name, phone: null, numberOfOrders: String(orders), amountSpent: { amount: spent },
+          defaultAddress: { company, address1: "1 Main St", address2: null, city, provinceCode: null, zip: "00000", country, countryCodeV2: cc, phone: null },
+        });
+        data = { customers: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [
+          c("gid://shopify/Customer/demo-summit", "orders@summitgear.example", "Dana Ruiz", "Summit Gear Co.", 13, "9120.00", "Las Vegas", "US", "United States"),
+          c("gid://shopify/Customer/demo-alpin", "einkauf@alpinhaus.example", "Mia Berger", "Alpinhaus Innsbruck", 2, "1480.00", "Innsbruck", "AT", "Austria"),
+        ] } };
+      } else if (q.includes("ShopEmailLookup")) {
+        const emails = [...String(variables.q ?? "").matchAll(/email:"([^"]+)"/g)].map((m) => m[1]);
+        data = { customers: { nodes: emails.includes("granite@example.org") ? [{ id: "gid://shopify/Customer/demo-granite", email: "granite@example.org", displayName: "Granite Sports", phone: null, numberOfOrders: "0", amountSpent: { amount: "0.00" }, defaultAddress: null }] : [] } };
       } else if (q.includes("SalesSampleOrders")) {
         // Demo sample boxes arrive the day after they're ordered.
         data = { nodes: ((variables.ids as string[]) ?? []).map((id) => ({ id, displayFulfillmentStatus: "FULFILLED", cancelledAt: null, fulfillments: [{ displayStatus: "DELIVERED", deliveredAt: new Date(Date.now() - 86_400_000).toISOString() }] })) };

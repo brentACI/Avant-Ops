@@ -8,6 +8,7 @@ import { readSettings, saveRecord, saveRecordEdits } from "@/lib/records";
 import { todayIso } from "@/lib/forms";
 import { reportTimeZone } from "@/lib/reports";
 import { addDays, addNote, followUpDays } from "@/lib/sales";
+import { syncWholesale } from "@/lib/jobs/wholesale-sync";
 import { customerByEmail, sendSampleBox } from "@/lib/sales-shopify";
 import { isAmbiguous } from "@/lib/cs/shopify-ops";
 import { SHOP_STATUSES, shops } from "@/schema/db";
@@ -30,7 +31,7 @@ async function findShop(id: string): Promise<SheetRecord | null> {
 
 /**
  * Logs a touch (email, call, visit): sets Last Touch to today, the status and next step, the
- * follow-up date (default: today + Settings → Sales days), and puts a dated line on the notes.
+ * follow-up date (default: today + Settings → Wholesale days), and puts a dated line on the notes.
  */
 export async function logTouchAction(_prev: SalesResult | null, form: FormData): Promise<SalesResult> {
   const user = await getCurrentUser("outreach.edit");
@@ -128,6 +129,12 @@ export async function refreshShopifyAction(_prev: SalesResult | null, form: Form
   try {
     const db = getDb();
     const only = String(form.get("id") ?? "");
+    // The whole list: the same sync as the morning job (links, totals, new wholesale customers).
+    if (!only) {
+      const message = await syncWholesale(db, getShopify(), user.email);
+      refresh();
+      return { ok: !/couldn't|failed/i.test(message), message };
+    }
     const rows = (await db.readTableIfExists(shops)).filter((r) => !only || r.values.id === only);
     const shop = getShopify();
     const now = new Date().toISOString();

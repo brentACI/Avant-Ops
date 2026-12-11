@@ -23,6 +23,7 @@
  */
 import type { CellValue } from "@/schema/types";
 import { OPEN_PO_STATUSES } from "@/schema/db";
+import { outstanding } from "./po";
 
 type Values = Record<string, CellValue>;
 export type Region = "us" | "nl";
@@ -101,8 +102,10 @@ export function openPoBySku(poLines: Values[], statuses: readonly string[] = OPE
     if (!statuses.includes(String(l.status))) continue;
     const sku = String(l.sku);
     const cur = map.get(sku) ?? { us: 0, nl: 0 };
-    cur.us += n(l.usQty);
-    cur.nl += n(l.nlQty);
+    // Only units still to come: a partly received line counts its remaining units.
+    const left = outstanding(l);
+    cur.us += left.us;
+    cur.nl += left.nl;
     map.set(sku, cur);
   }
   return map;

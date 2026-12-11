@@ -7,7 +7,7 @@ export const EDITABLE_TABLES = {
   vendors: { table: vendors, fields: VENDOR_EDITABLE_FIELDS, path: "/vendors" },
   notes: { table: notes, fields: NOTE_EDITABLE_FIELDS, path: "/notes" },
   issues: { table: productIssues, fields: ISSUE_EDITABLE_FIELDS, path: "/products/issues" },
-  shops: { table: shops, fields: SHOP_EDITABLE_FIELDS, path: "/sales" },
+  shops: { table: shops, fields: SHOP_EDITABLE_FIELDS, path: "/wholesale" },
 } as const satisfies Record<string, { table: TableSchema; fields: readonly string[]; path: string }>;
 
 export type EditableTableKey = keyof typeof EDITABLE_TABLES;

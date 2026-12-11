@@ -27,6 +27,7 @@ import {
   weekMonth,
 } from "@/lib/marketing";
 import { SheetError } from "@/components/SheetError";
+import { PendingButton } from "@/components/PendingButton";
 import { reopenWeek, saveWeek } from "./actions";
 
 export const metadata: Metadata = { title: "Marketing" };
@@ -88,7 +89,7 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
         <WeekForm key={w} weekStart={w} row={rows.find((r) => r.weekStart === w)} settings={settings} overdue={isOverdue(w, now, tz)} mdNow={mdNow} />
       ))}
 
-      {months[0] && <MonthSummary m={months[0]} />}
+      {months[0] && <MonthSummary m={months[0]} roas={monthRoas(rows, months[0].month)} />}
 
       {links.length > 0 && (
         <div className="mk-links">
@@ -159,7 +160,7 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
 }
 
 /** The current month at a glance: bonus so far, and the two targets that drive it. */
-function MonthSummary({ m }: { m: MonthTotal }) {
+function MonthSummary({ m, roas }: { m: MonthTotal; roas: number | null }) {
   const pct = m.sales ? m.cost / m.sales : null;
   return (
     <div className="mk-summary card">
@@ -176,11 +177,24 @@ function MonthSummary({ m }: { m: MonthTotal }) {
         <strong>{usd(m.cost)}</strong>
       </div>
       <div>
+        <span>Ad ROAS (target {TARGET_ROAS}+)</span>
+        <strong className={`mk-roas-big ${roas === null ? "" : roas >= TARGET_ROAS ? "mk-hit-text" : "mk-miss-text"}`}>{roas === null ? "–" : roas.toFixed(1)}</strong>
+      </div>
+      <div>
         <span>% of sales (target &lt; {TARGET_PCT * 100}%)</span>
         <strong className={pct !== null && pct >= TARGET_PCT ? "mk-miss-text" : "mk-hit-text"}>{pct === null ? "–" : `${(pct * 100).toFixed(1)}%`}</strong>
       </div>
     </div>
   );
+}
+
+/** The month's ad ROAS: each week's ROAS weighted by its ad spend (a plain average when there's no spend). */
+function monthRoas(rows: Values[], month: string): number | null {
+  const weeks = rows.filter((r) => weekMonth(String(r.weekStart)) === month && num(r.roas) !== null);
+  if (!weeks.length) return null;
+  const spend = weeks.reduce((s, r) => s + (num(r.adSpend) ?? 0), 0);
+  if (spend > 0) return weeks.reduce((s, r) => s + num(r.roas)! * (num(r.adSpend) ?? 0), 0) / spend;
+  return weeks.reduce((s, r) => s + num(r.roas)!, 0) / weeks.length;
 }
 
 function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: boolean }) {
@@ -203,7 +217,7 @@ function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: 
       <td className="num muted">{count(r.fbReach)}</td>
       <td className="num muted">{count(r.igReach)}</td>
       <td className="num muted">{money(num(r.adSpend))}</td>
-      <td className={`num ${roas !== null && roas < TARGET_ROAS ? "mk-miss" : "muted"}`}>{roas === null ? "–" : roas.toFixed(1)}</td>
+      <td className={`num mk-roas ${roas === null ? "muted" : roas >= TARGET_ROAS ? "mk-hit" : "mk-miss"}`}>{roas === null ? "–" : roas.toFixed(1)}</td>
       <td className="num muted">{money(d.mdCost)}</td>
       <td className="num muted">{money(num(r.hardware))}</td>
       <td className="num muted">{money(num(r.talent))}</td>
@@ -214,7 +228,7 @@ function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: 
             {isAdmin && (
               <form action={reopenWeek}>
                 <input type="hidden" name="weekStart" value={start} />
-                <button type="submit">Reopen</button>
+                <PendingButton pendingText="Reopening…">Reopen</PendingButton>
               </form>
             )}
           </span>
@@ -238,7 +252,7 @@ async function WeekForm({ weekStart, row, settings, overdue, mdNow }: { weekStar
   const d = derive({ ...shown, mdCost: null }, mdNow);
   const { week } = isoWeek(weekStart);
   return (
-    <form action={saveWeek} className={`card mk-week ${overdue ? "overdue" : ""}`}>
+    <form action={saveWeek} id={`week-${weekStart}`} className={`card mk-week ${overdue ? "overdue" : ""}`}>
       <input type="hidden" name="weekStart" value={weekStart} />
       <h3>
         Week {week}: {weekLabel(weekStart)}

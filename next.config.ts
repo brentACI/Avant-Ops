@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
       { source: "/reorder", destination: "/inventory?view=order", permanent: false },
       // Brand assets moved out of App Notes to its own menu item.
       { source: "/notes/brand", destination: "/settings/brand", permanent: false },
+      // The Sales tab is now Wholesale.
+      { source: "/sales", destination: "/wholesale", permanent: false },
+      { source: "/sales/:path*", destination: "/wholesale/:path*", permanent: false },
     ];
   },
 };

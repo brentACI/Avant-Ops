@@ -105,5 +105,6 @@ export async function reopenWeek(form: FormData): Promise<void> {
     return back(`Couldn't reopen: ${msg(e)}`, "error");
   }
   refresh();
-  back(`Reopened ${weekLabel(weekStart)}.`);
+  // Straight to the reopened week's form at the top of the page (the Reopen button is far below it).
+  redirect(`/marketing?ok=${encodeURIComponent(`Reopened ${weekLabel(weekStart)}. Edit it below, then submit again.`)}#week-${weekStart}`);
 }

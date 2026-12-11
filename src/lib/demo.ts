@@ -97,7 +97,7 @@ export function demoSheet(): MemorySheet {
       submittedAt: "2026-12-01T19:00:00.000Z", submittedBy: "marketing@avantclimbing.com",
     })),
   );
-  // Wholesale shops for the Sales tab: one follow-up due, one ready for a sample box, a live account.
+  // Wholesale shops for the Wholesale tab: one follow-up due, one ready for a sample box, a live account.
   const today = todayIso();
   tabs[shops.tab] = tab(shops, [
     { id: "summit-gear", name: "Summit Gear Co.", region: "US", destination: "Red Rock / Las Vegas", focus: "Trad and big-wall shop", tier: "1", status: "Active Account", lastTouch: shiftDate(today, -20), nextAction: "Check reorder", email: "orders@summitgear.example", totalOrders: 12, totalSpent: 8450, street: "1 Canyon Rd", city: "Las Vegas", state: "NV", postalCode: "89161", country: "United States" },

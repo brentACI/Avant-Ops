@@ -1,5 +1,5 @@
 /**
- * Shopify for the Sales tab: the sample box ($0 order, same method as the desk's replacements)
+ * Shopify for the Wholesale tab: the sample box ($0 order, same method as the desk's replacements)
  * and each shop's order totals. Operations are named Sales… so the demo store can answer them.
  */
 import type { ShopifyClient } from "./shopify";
@@ -13,7 +13,7 @@ type Values = Record<string, CellValue>;
 export async function kitLines(shop: ShopifyClient, kitText: string): Promise<{ variantId: string; quantity: number; sku: string; title: string }[]> {
   const { items, problems } = parseSampleKit(kitText);
   if (problems.length) throw new DeskError(problems.join(" "));
-  if (!items.length) throw new DeskError("The sample kit is empty. Set it in Settings → Sales.");
+  if (!items.length) throw new DeskError("The sample kit is empty. Set it in Settings → Wholesale.");
   const q = items.map((i) => `sku:${JSON.stringify(i.sku)}`).join(" OR ");
   const d = await shop.graphql<{ productVariants: { nodes: { id: string; sku: string | null; title: string; product: { title: string } }[] } }>(
     `query SalesKitVariants($q: String!) { productVariants(first: 50, query: $q) { nodes { id sku title product { title } } } }`,
@@ -21,7 +21,7 @@ export async function kitLines(shop: ShopifyClient, kitText: string): Promise<{ 
   );
   const bySku = new Map(d.productVariants.nodes.filter((v) => v.sku).map((v) => [v.sku!.trim(), v]));
   const missing = items.filter((i) => !bySku.has(i.sku)).map((i) => i.sku);
-  if (missing.length) throw new DeskError(`No Shopify product has SKU ${missing.join(", ")}. Fix the sample kit in Settings → Sales.`);
+  if (missing.length) throw new DeskError(`No Shopify product has SKU ${missing.join(", ")}. Fix the sample kit in Settings → Wholesale.`);
   return items.map((i) => {
     const v = bySku.get(i.sku)!;
     return { variantId: v.id, quantity: i.qty, sku: i.sku, title: v.title && v.title !== "Default Title" ? `${v.product.title}, ${v.title}` : v.product.title };
@@ -71,9 +71,12 @@ export async function sendSampleBox(
     const { address, missing } = sampleAddress(s);
     if (!address) throw new DeskError(`Add the shop's ${missing.join(", ")} first.`);
     const lines = await kitLines(shop, settings["sales.sampleKit"] ?? "");
+    // Always under the one sample customer (Brent's own email): Shopify's order and shipping emails go
+    // to that address, so a shop never gets a notification for a box it didn't order.
     const customerEmail = (settings["sales.sampleCustomer"] ?? "").trim();
-    const customer = customerEmail ? await customerByEmail(shop, customerEmail) : null;
-    if (customerEmail && !customer) throw new DeskError(`No Shopify customer has the email in Settings → Sales (${customerEmail}).`);
+    if (!customerEmail) throw new DeskError("Set the sample customer email in Settings → Wholesale first, so Shopify's order emails go to you, not the shop.");
+    const customer = await customerByEmail(shop, customerEmail);
+    if (!customer) throw new DeskError(`No Shopify customer has the email in Settings → Wholesale (${customerEmail}).`);
     params = {
       lineItems: lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
       discountTitle: `Wholesale Sample - ${String(s.name ?? "").slice(0, 200)}`,
@@ -81,7 +84,8 @@ export async function sendSampleBox(
       note: `Wholesale sample box for ${s.name}, sent from Avant HQ (Sales).`,
       shippingAddress: address,
       shippingTitle: (eu ? settings["sales.sampleShippingEu"] : settings["sales.sampleShippingUs"])?.trim() || undefined,
-      customerId: customer?.id,
+      customerId: customer.id,
+      email: customerEmail,
     };
   }
   const r = await zeroDollarOrder(shop, params, existingDraft, async (id) => onDraft(id));

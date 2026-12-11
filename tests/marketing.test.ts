@@ -122,12 +122,12 @@ describe("import", () => {
 
 describe("summary email", () => {
   it("flags misses and escapes notes", () => {
-    const row = { weekStart: "2026-11-30", retailSales: 10000, firstTimeCustomers: 50, roas: 4, adSpend: 1000, notes: "<b>hi</b>" };
+    const row = { weekStart: "2026-11-30", retailSales: 10000, firstTimeCustomers: 50, roas: 3.5, adSpend: 1000, notes: "<b>hi</b>" };
     const d = derive(row, 948.75);
     const html = summaryEmailHtml(row, d, undefined, "Mara", "https://hq.example");
     expect(html).toContain("Week 49: Nov 30 – Dec 6");
     expect(html).toContain("&lt;b&gt;hi&lt;/b&gt;");
     expect(html).toContain("https://hq.example/marketing");
-    expect(html.match(/color:#c3091f/g)?.length).toBe(3); // ROAS 4 < 6, 19.5% ≥ 15%, CAC $38.98 ≥ $15
+    expect(html.match(/color:#c3091f/g)?.length).toBe(3); // ROAS 3.5 < 4, 19.5% ≥ 15%, CAC $38.98 ≥ $15
   });
 });

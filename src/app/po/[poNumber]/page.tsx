@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { poLines } from "@/schema/db";
-import { fmtMoney, sumTotals } from "@/lib/po";
+import { fmtMoney, outstanding, receivedQty, sumTotals } from "@/lib/po";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import { LineEditor } from "@/components/LineEditor";
 import { PoStatusForm } from "@/components/PoStatusForm";
+import { PoCloseForm, PoReceiveForm } from "@/components/PoReceiveForm";
 import type { SheetRecord } from "@/schema/types";
 
 export default function PoDetailPage({ params }: PageProps<"/po/[poNumber]">) {
@@ -58,8 +59,17 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         {fmtMoney(totals.landed)} landed · Status: {statuses.join(" / ")}
       </p>
       <PoStatusForm poNumber={poNumber} current={statuses.length === 1 ? statuses[0] : ""} />
+      {/* Receiving starts once a PO is ordered; Close is there until every line is closed. */}
+      {lines.some((l) => l.values.status === "Ordered" || (l.values.status === "Received" && outstanding(l.values).total > 0) || receivedQty(l.values) > 0) && (
+        <PoReceiveForm poNumber={poNumber} lines={lines.map((l) => l.values)} />
+      )}
+      {lines.some((l) => l.values.status !== "Closed" && l.values.status !== "Canceled") ? (
+        <PoCloseForm poNumber={poNumber} missing={lines.filter((l) => l.values.status === "Ordered").reduce((s, l) => s + outstanding(l.values).total, 0)} />
+      ) : (
+        <p className="card muted">This PO is closed: it no longer counts in any inventory math. Any units that never arrived are noted on their line.</p>
+      )}
       <p className="muted small">
-        Order qty, subtotal, landed cost and expected arrival are calculated from the fields below. Every save stamps
+        Order qty, subtotal, landed cost and expected arrival are calculated from the fields below. Set an expected arrival override to change one line&apos;s date without changing its lead time; the calculated lead time shows in parentheses. Every save stamps
         Last Updated and Updated By and is recorded in the Change Log.
       </p>
       {lines.map((line) => (

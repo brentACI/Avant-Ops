@@ -11,6 +11,7 @@ import type { ShopifyClient } from "../shopify";
 import { syncInventory } from "./sync-inventory";
 import { dailyReportJob, weeklyReportJob } from "./report";
 import { trackSamples } from "./sales-samples";
+import { syncWholesale } from "./wholesale-sync";
 import { vatDone, vatExportJob } from "./vat-export";
 import type { CsMail } from "../cs/gmail";
 import type { AskJson } from "../cs/claude";
@@ -76,10 +77,15 @@ export const JOBS = {
     schedule: "Every hour",
     text: "Tests every connection (Sheets, Shopify, Claude, Gmail, jobs) and emails the alert address once when one stops working.",
   },
+  "sync-wholesale": {
+    title: "Wholesale ↔ Shopify customers",
+    schedule: "Every morning (in the morning run)",
+    text: "Links each shop on the Wholesale tab to its Shopify customer (orders, spend), marks wholesale customers with orders Active Account, and adds wholesale-tagged Shopify customers that aren't on the list.",
+  },
   "sales-samples": {
     title: "Sample box tracking",
     schedule: "Every morning (in the morning run)",
-    text: "Checks each wholesale sample order in Shopify; when one is delivered, the shop's follow-up email comes due on the Sales tab.",
+    text: "Checks each wholesale sample order in Shopify; when one is delivered, the shop's follow-up email comes due on the Wholesale tab.",
   },
   "vat-export": {
     title: "Monthly VAT export",
@@ -87,9 +93,9 @@ export const JOBS = {
     text: "Last month's NL-fulfilled orders with their VAT invoice numbers, as a CSV, emailed to Settings → Monthly VAT export. Run now sends it again.",
   },
   morning: {
-    title: "Morning run (sync, daily report, sample tracking, VAT)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, VAT)",
     schedule: "Used by the scheduler",
-    text: "Runs the sync first so the report's stock numbers are fresh, then checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
+    text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
 } as const;
 export type JobName = keyof typeof JOBS;
@@ -122,6 +128,8 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       return weeklyReportJob(deps.db, deps.shopify(), deps.mailer);
     case "connection-check":
       return connectionCheck(deps);
+    case "sync-wholesale":
+      return syncWholesale(deps.db, deps.shopify());
     case "sales-samples":
       return trackSamples(deps.db, deps.shopify());
     case "vat-export":
@@ -142,7 +150,7 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
   try {
     if (name === "morning") {
       const parts: string[] = [];
-      const steps: Exclude<JobName, "morning">[] = ["sync-inventory", "daily-report", "sales-samples"];
+      const steps: Exclude<JobName, "morning">[] = ["sync-inventory", "daily-report", "sync-wholesale", "sales-samples"];
       if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
       for (const step of steps) {
         try {

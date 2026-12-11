@@ -16,6 +16,7 @@
  *
  * Everything here is pure so it's unit tested; src/lib/jobs/report.ts fetches the data.
  */
+import { outstanding } from "./po";
 import type { CellValue } from "@/schema/types";
 import type { ShopifyOrder } from "./shopify";
 import type { Kpis } from "./kpis";
@@ -150,8 +151,9 @@ export function orderedIncoming(poLines: Values[]): Map<string, { us: number; nl
     const sku = String(l.sku ?? "").trim();
     if (!sku) continue;
     const cur = out.get(sku) ?? { us: 0, nl: 0 };
-    cur.us += num(l.usQty);
-    cur.nl += num(l.nlQty);
+    const left = outstanding(l);
+    cur.us += left.us;
+    cur.nl += left.nl;
     out.set(sku, cur);
   }
   return out;

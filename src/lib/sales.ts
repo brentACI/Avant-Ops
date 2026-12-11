@@ -1,5 +1,5 @@
 /**
- * Wholesale shop outreach (the Sales tab): follow-ups, the sample box, and the old sheet's import.
+ * Wholesale shop outreach (the Wholesale tab): follow-ups, the sample box, and the old sheet's import.
  * Pure helpers; Shopify calls live in sales-shopify.ts.
  */
 import { SHOP_REGIONS, SHOP_STATUSES, SHOP_TIERS } from "@/schema/db";

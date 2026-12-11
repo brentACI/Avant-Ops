@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { logTouchAction, refreshShopifyAction, sendSampleAction, type SalesResult } from "@/app/sales/actions";
+import { logTouchAction, refreshShopifyAction, sendSampleAction, type SalesResult } from "@/app/wholesale/actions";
 
 function Result({ state }: { state: SalesResult | null }) {
   if (!state) return null;
@@ -63,7 +63,7 @@ export function SampleBoxForm({ id, shopName, kit, shipTo, sentBefore, pendingDr
     <form action={action} className="card sales-sample">
       <h2>Sample box</h2>
       <input type="hidden" name="id" value={id} />
-      <p className="muted small">A $0 Shopify order (discount &ldquo;Wholesale Sample - {shopName}&rdquo;). EU shops ship from NL. Contents and customer are in Settings → Sales.</p>
+      <p className="muted small">A $0 Shopify order (discount &ldquo;Wholesale Sample - {shopName}&rdquo;). EU shops ship from NL. Contents and customer are in Settings → Wholesale.</p>
       <ul className="small">
         {kit.map((k) => (
           <li key={k}>{k}</li>
