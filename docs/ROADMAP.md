@@ -185,7 +185,9 @@ code and guardrails as the desk screen and is logged under the signed-in person.
 - Later: the same connector for other areas (POs, inventory questions, marketing week entry).
 - Until then Claude can read the CS Tickets tab.
 
-### 16. Phone-friendly (added 2026-12-11)
+### 16. Phone-friendly (added and shipped 2026-12-11)
+
+- Shipped: Menu button on phones (closes after each tap), sticky top bar, no sideways page scroll on any screen, tables scroll inside their box with the first column pinned, sub-tabs and filter chips scroll sideways, 16px inputs (no iPhone zoom), bigger tap targets, two-column layouts stack, desk shows the queue or one ticket with "All tickets" back, Add to Home Screen (manifest, icons, full-screen on iPhone).
 
 1. Mobile layout: every page usable on an iPhone. Menu collapses to a button, tables turn into cards or
    scroll sideways with the first column pinned, the desk shows the queue and a ticket one at a time.

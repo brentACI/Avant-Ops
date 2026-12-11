@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
@@ -11,12 +11,18 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Avant HQ", template: "%s · Avant HQ" },
   description: "Avant Climbing Innovations internal team app",
+  // "Add to Home Screen" opens the app full screen, like an installed app.
+  appleWebApp: { capable: true, title: "Avant HQ", statusBarStyle: "default" },
 };
+
+export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
       <body>
+        {/* The app sits behind Google sign-in (IAP), so the manifest must be fetched with the sign-in cookie. */}
+        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
         <header className="topbar">
           <Link href="/" className="brand" aria-label="Avant HQ home">
             {/* eslint-disable-next-line @next/next/no-img-element */}

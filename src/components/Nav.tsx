@@ -12,6 +12,7 @@ import { marketingWeekly, shops } from "@/schema/db";
 import { isFollowUpDue } from "@/lib/sales";
 import { pendingWeeks } from "@/lib/marketing";
 import { reportTimeZone } from "@/lib/reports";
+import { NavMenu } from "@/components/NavMenu";
 
 type Badge = "tickets" | "toOrder" | "marketingDue" | "followUps";
 
@@ -68,9 +69,12 @@ export async function Nav() {
   const user = await getAppUser().catch(() => null);
   if (!user) return <nav />;
   const n = await counts(user.can);
+  const items = ITEMS.filter((i) => user.can(i.perm) || (i.orPerm && user.can(i.orPerm)));
+  const total = items.reduce((sum, i) => sum + ((i.badge && n[i.badge]) || 0), 0);
   return (
-    <nav>
-      {ITEMS.filter((i) => user.can(i.perm) || (i.orPerm && user.can(i.orPerm))).map((i) => {
+    <NavMenu total={total}>
+    <nav id="main-nav">
+      {items.map((i) => {
         const c = i.badge ? n[i.badge] : undefined;
         const href = user.can(i.perm) ? i.href : (i.orHref ?? i.href);
         return (
@@ -85,5 +89,6 @@ export async function Nav() {
         );
       })}
     </nav>
+    </NavMenu>
   );
 }
