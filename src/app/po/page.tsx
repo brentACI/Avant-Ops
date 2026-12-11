@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { OPEN_PO_STATUSES, PO_STATUSES, poLines } from "@/schema/db";
 import { expectedLabel, fmtMoney, fmtNum, lineTotals, receiveState } from "@/lib/po";
+import type { CellValue } from "@/schema/types";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
@@ -46,26 +47,36 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
   await io(); // today's date
   const today = todayIso();
   const overdueCount = records.filter((r) => isOverdueLine(r.values, today)).length;
-  const shown = records.filter((r) => {
-    const s = String(r.values.status ?? "");
-    if (status === "overdue") return isOverdueLine(r.values, today);
-    if (status === "open") return OPEN_PO_STATUSES.includes(s);
-    if (status === "all") return true;
-    return s === status;
-  });
+  // Brent 2026-12-11: counts on Open, Draft and Quote Requested; no separate Ordered tab (Open covers it);
+  // "Partially received" instead of Received. Fully received lines waiting to be closed get a tab only when there are some.
+  const matches = (f: string, v: Record<string, CellValue>) => {
+    const s = String(v.status ?? "");
+    if (f === "overdue") return isOverdueLine(v, today);
+    if (f === "open") return OPEN_PO_STATUSES.includes(s);
+    if (f === "partial") return OPEN_PO_STATUSES.includes(s) && receiveState(v) === "partial";
+    if (f === "all") return true;
+    return s === f;
+  };
+  const countOf = (f: string) => records.filter((r) => matches(f, r.values)).length;
+  const shown = records.filter((r) => matches(status, r.values));
 
   const sort = parseSort(params, PO_SORTS, null);
   const ordered = sort.key === null ? shown : sortBy(shown, (r) => poSortValue(r, sort.key as PoSort), sort.dir);
   const th = (label: string, col: PoSort, num?: boolean) => (
     <SortTh label={label} col={col} path="/po" params={params} sort={sort} num={num} />
   );
-  const filters = ["open", "overdue", ...PO_STATUSES, "all"];
+  const receivedWaiting = countOf("Received");
+  const filters = ["open", "overdue", "Draft", "Quote Requested", "partial", ...(receivedWaiting || status === "Received" ? ["Received"] : []), "Closed", "Canceled", "all"];
+  const COUNTED = new Set(["open", "Draft", "Quote Requested", "partial", "Received"]);
+  const LABEL: Record<string, string> = { open: "Open", overdue: "Overdue", partial: "Partially received", Received: "Received, not closed", all: "All" };
   return (
     <>
       <nav className="filters" aria-label="Filter by status">
         {filters.map((f) => (
           <Link key={f} href={`/po?status=${encodeURIComponent(f)}${sort.key ? `&sort=${sort.key}&dir=${sort.dir}` : ""}`} className={f === status ? "active" : ""}>
-            {f === "open" ? "Open" : f === "all" ? "All" : f === "overdue" ? <>Overdue{overdueCount > 0 && <span className="nav-badge">{overdueCount}</span>}</> : f}
+            {LABEL[f] ?? f}
+            {f === "overdue" && overdueCount > 0 && <span className="nav-badge">{overdueCount}</span>}
+            {COUNTED.has(f) && <span className="filter-count">{countOf(f)}</span>}
           </Link>
         ))}
       </nav>
