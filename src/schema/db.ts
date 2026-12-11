@@ -350,6 +350,31 @@ export const issueComments: TableSchema = {
   ],
 };
 
+/** Topics a product developer note can carry (Trello-style labels). */
+export const PRODUCT_NOTE_TOPICS = ["Note", "Quote", "Timeline", "Testing", "Sourcing", "Decision"] as const;
+
+/**
+ * Product developer notes: a running, signed history per product family (the SKU's number, so
+ * 1026-BLK and 1026-RED share one feed). Each row is one note; edits keep the row and set Edited.
+ */
+export const productNotes: TableSchema = {
+  name: "Product Notes",
+  spreadsheet: "db",
+  tab: "Product Notes",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Note ID", type: "string", required: true },
+    { key: "family", header: "Product", type: "string", required: true },
+    { key: "topic", header: "Topic", type: "enum", options: PRODUCT_NOTE_TOPICS },
+    { key: "at", header: "When", type: "string", required: true },
+    { key: "by", header: "Who", type: "string" },
+    { key: "byEmail", header: "Who (email)", type: "string" },
+    { key: "text", header: "Note", type: "string", required: true },
+    { key: "editedAt", header: "Edited", type: "string" },
+  ],
+};
+
 /**
  * Stock and 90-day sales per SKU from Shopify. Replaced in full by the nightly
  * sync (src/lib/jobs/sync-inventory.ts); never edited by hand or by a screen.
@@ -455,6 +480,7 @@ export const DB_TABLES = [
   notes,
   productIssues,
   issueComments,
+  productNotes,
   cogsHistory,
   settings,
   changeLog,

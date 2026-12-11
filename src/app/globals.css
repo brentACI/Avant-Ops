@@ -415,3 +415,24 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .csdesk .sync-msg { font-size: 13px; text-transform: none; letter-spacing: 0; border: none; padding: 0; }
 .csdesk .sync-msg.good { color: #1d6b3a; }
 .csdesk .sync-msg.bad { color: var(--red); }
+/* Product developer notes: a signed feed per product family, Trello-card style. */
+.dev-notes h3 { margin-top: 0; }
+.dev-note-form .row, .dev-edit .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 6px; }
+.dev-notes .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
+.dev-notes .chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; color: inherit; font-size: 13px; }
+.dev-notes .chip.active { background: var(--charcoal); border-color: var(--charcoal); color: #fff; }
+.dev-notes .chip.active .muted { color: #ddd; }
+.dev-feed { list-style: none; padding: 0; margin: 8px 0 0; }
+.dev-feed li { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.dev-feed .avatar { flex: 0 0 32px; height: 32px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.dev-note { flex: 1; min-width: 0; }
+.dev-note .who { font-size: 13px; color: var(--muted); }
+.dev-note .who strong { color: var(--charcoal); }
+.dev-note .topic { margin-left: 8px; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 4px; background: #eee; color: var(--charcoal); }
+.dev-note .topic-quote { background: #fde8c8; }
+.dev-note .topic-timeline { background: #dbe9f6; }
+.dev-note .topic-testing { background: #e2f2e2; }
+.dev-note .topic-sourcing { background: #ece2f6; }
+.dev-note .topic-decision { background: #f8d7da; }
+.dev-edit summary { cursor: pointer; margin-top: 4px; list-style: none; }
+.dev-list td .small { display: block; }

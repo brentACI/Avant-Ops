@@ -2,7 +2,7 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, csTickets, notes, poLines, productIssues, products, settings, vendors } from "@/schema/db";
+import { DB_TABLES, csTickets, notes, poLines, productIssues, productNotes, products, settings, vendors } from "@/schema/db";
 import { inventorySync } from "@/schema/legacy";
 import { MemorySheet } from "./memory-sheet";
 import type { TableSchema } from "@/schema/types";
@@ -21,6 +21,8 @@ export function demoSheet(): MemorySheet {
     { sku: "1004", name: "LRS Chest Harness", status: "Active", caseQty: 25, primaryVendor: "Harbor Buckle Ltd.", leadTimeDays: 120, unitCost: 9.4, shippingCostEstimate: 0.6, cogs: 10, retailPrice: 59.95, unitBarcode: "198168000042", caseIdBarcode: "10198168000049", countryOfOrigin: "Vietnam" },
     { sku: "1016", name: "Rip Strip Rope Protector", status: "Active", caseQty: 50, primaryVendor: "Summit Sports Products", leadTimeDays: 120, unitCost: 3.1, shippingCostEstimate: 0.25, cogs: 3.35, retailPrice: 24.95 },
     { sku: "1025", name: "Rip-Strip HD Rope Protector", status: "Active", primaryVendor: "Summit Sports Products", leadTimeDays: 120, unitCost: 4.2, retailPrice: 29.95 },
+    { sku: "1026-BLK", name: "Clip Brush - Black", status: "Draft", primaryVendor: "Harbor Buckle Ltd.", unitCost: 4.75, retailPrice: 24.95 },
+    { sku: "1026-RED", name: "Clip Brush - Red", status: "Draft", primaryVendor: "Harbor Buckle Ltd.", unitCost: 4.75, retailPrice: 24.95 },
   ];
   const v = [
     { name: "Northwind Webbing Co.", contactName: "Lily Chen", email: "sales@example.com", paymentTerms: "30% deposit, 70% before shipping", website: "northwind.en.alibaba.com", notes: "Long-time webbing supplier; good on short runs." },
@@ -72,6 +74,12 @@ export function demoSheet(): MemorySheet {
   tabs[settings.tab] = tab(settings, s);
   tabs[notes.tab] = tab(notes, n);
   tabs[productIssues.tab] = tab(productIssues, iss);
+  tabs[productNotes.tab] = tab(productNotes, [
+    { id: "PN-1", family: "1026", topic: "Quote", at: "2026-07-27", by: "Brent", text: "Jason: custom hex drive screws, 20,000 pcs at $0.035, $200 mold fee." },
+    { id: "PN-2", family: "1026", topic: "Quote", at: "2026-10-12", by: "Brent", text: "Two mold options:\n\n- $265 mold (MOQ 500): $2.65/unit\n- $960 stamping mold (MOQ 1000–3000): $2.00/unit" },
+    { id: "PN-3", family: "1026", topic: "Timeline", at: "2026-12-01T17:20:00Z", by: "Brent", byEmail: "demo@avantclimbing.com", text: "Goal: launched by March 2027. CNY runs Feb 5–20, so the brush ships in January." },
+    { id: "PN-4", family: "1026", topic: "Testing", at: "2026-12-10T22:05:00Z", by: "Mantas", byEmail: "mantas@avantclimbing.com", text: "Samples in. Bristles hold shape after 50 cam cleanings; wiregate spring a bit stiff." },
+  ]);
   tabs[inventorySync.tab] = tab(inventorySync, inv);
   tabs[csTickets.tab] = tab(csTickets, demoTickets().map(rowFromTicket));
   return new MemorySheet(tabs);

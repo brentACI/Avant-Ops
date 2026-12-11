@@ -40,6 +40,9 @@ export default function ImportPage() {
       <h2>App Notes and checklists</h2>
       <p className="muted">Adds notes from a .json list (title, category, body, assigned role, repeats). Notes already there are skipped.</p>
       <TicketImportForm kind="notes" />
+      <h2>Product developer notes</h2>
+      <p className="muted">Adds notes to product pages from a .json list (sku, topic, at, by, text). Notes already there are skipped.</p>
+      <TicketImportForm kind="productNotes" />
       <Suspense fallback={<p className="muted">Reading the old sheets…</p>}>
         <Preview />
       </Suspense>

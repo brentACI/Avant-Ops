@@ -10,32 +10,38 @@ import { fmtMoney } from "@/lib/po";
 import { RecordForm } from "@/components/RecordForm";
 import { SheetError } from "@/components/SheetError";
 import { cogsMismatch } from "@/lib/cogs-check";
+import { readProductNotes, skuFamily } from "@/lib/product-notes";
+import { ProductNotes } from "@/components/ProductNotes";
 
-export default function ProductPage({ params }: PageProps<"/products/[sku]">) {
+export default function ProductPage({ params, searchParams }: PageProps<"/products/[sku]">) {
   return (
     <section>
       <p><Link href="/products" className="back">← All products</Link></p>
       <Suspense fallback={<p className="muted">Loading product…</p>}>
-        <Product params={params} />
+        <Product params={params} searchParams={searchParams} />
       </Suspense>
     </section>
   );
 }
 
-async function Product({ params }: { params: PageProps<"/products/[sku]">["params"] }) {
+async function Product({ params, searchParams }: { params: PageProps<"/products/[sku]">["params"]; searchParams: PageProps<"/products/[sku]">["searchParams"] }) {
   const user = await getCurrentUser("products.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const sku = decodeURIComponent((await params).sku);
+  const topicParam = (await searchParams).topic;
+  const topic = typeof topicParam === "string" ? topicParam : undefined;
+  const family = skuFamily(sku);
 
-  let all, vendorRows, history, log, issueRows;
+  let all, vendorRows, history, log, issueRows, noteRows;
   try {
     const db = getDb();
-    [all, vendorRows, history, log, issueRows] = await Promise.all([
+    [all, vendorRows, history, log, issueRows, noteRows] = await Promise.all([
       db.readTable(products),
       db.readTable(vendors),
       db.readTable(cogsHistory),
       db.readTable(changeLog),
       db.readTableIfExists(productIssues),
+      readProductNotes(db, family),
     ]);
   } catch (e) {
     return <SheetError error={e} />;
@@ -65,6 +71,13 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
       <VendorLinks primary={product.values.primaryVendor} subs={product.values.subvendors} known={vendorNames} canView={user.can("vendors.view")} />
       {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
       <OpenIssues sku={sku} rows={issueRows.filter((r) => r.values.sku === sku)} canEdit={user.can("products.edit")} />
+      <ProductNotes
+        family={family}
+        rows={noteRows}
+        topic={topic}
+        basePath={`/products/${encodeURIComponent(sku)}`}
+        user={{ email: user.email, isAdmin: user.roles.includes("Admin") || user.setupMode, canEdit: user.can("products.edit") }}
+      />
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
         mode="edit"

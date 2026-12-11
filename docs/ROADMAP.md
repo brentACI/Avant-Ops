@@ -104,9 +104,9 @@ Notes.** Steps the app can check itself (a product is Active in Shopify, a PO ex
 | Shipping revamp, bank changeover | One-off Notes checklists; shipping archived (done), bank changeover open (Backblaze, Allstate left). |
 
 Phases:
-1. Checklists in App Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Every note and checklist gets an **Assigned role** dropdown (All, Admin, Purchasing, Product developer, Customer service): your role's items come first, and a due checklist shows on Home for that role. Then archive the Google Doc with a link to App Notes. **In review (#21).** Until phase 2, monthly inventory ordering is a Notes checklist too (Purchasing, monthly).
+1. Checklists in App Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Every note and checklist gets an **Assigned role** dropdown (All, Admin, Purchasing, Product developer, Customer service): your role's items come first, and a due checklist shows on Home for that role. Then archive the Google Doc with a link to App Notes. **Shipped (#21).** Until phase 2, monthly inventory ordering is a Notes checklist too (Purchasing, monthly).
 2. PO placing/receiving checklist on the PO page.
-3. Product development data (stage, quotes, timeline, notes); move the 1026–1031 notes in.
+3. Product development data. **First pass in review:** Product Developer Notes, a signed Trello-style feed on each product page (shared by a product's colors and spare parts), with topics (Note, Quote, Timeline, Testing, Sourcing, Decision), edit-your-own, a Product Developer Notes tab, and an import for the doc's 1026–1031 notes. Still to come: a stage field and a structured quotes table.
 4. Self-checking launch checklist (may need the publications read scope).
 5. Automation: Shopify transfer from a PO (transfer scopes already granted), pre-filled finance numbers (payouts read scope), VIES check.
 
