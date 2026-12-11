@@ -120,8 +120,15 @@ stays in Air for now; the tab links out to them and replaces the "Avant Weekly M
 (Google Sheet `1ZVVll3q…`, filled by the Marketing Director every Wednesday by 4 pm for the week before,
 then screenshotted to Brent).
 
-**Quick links** (top of the tab): Air (app.air.inc), Google Ads overview, Meta Ads Manager, the content
-Trello board (URL to add), Shopify Analytics. Editable in Settings.
+**Quick links** (top of the tab): Air (app.air.inc), Google Ads overview, Meta Ads Manager, the
+"Content creation flow" Trello board (trello.com/b/67c9ac35caee498f9cdcf2d2). Editable in Settings.
+No Shopify link: see access below.
+
+**Access (decided 2026-12-11):** Marketing sees sales numbers **only** in its weekly report, nowhere
+else in the app (no Home sales block, no Products/COGS, no Inventory, POs or desk). The Marketing area
+is None for every other role except Admin. Outside the app, Brent removes Marketing's "View" access in
+Shopify (Settings → Users → staff permissions: Orders, Analytics/Reports, Customers) so the app's
+weekly report is their only view of sales.
 
 **Weekly dashboard**, one row per week (Mon–Sun), same columns as the sheet:
 
@@ -142,7 +149,8 @@ Trello board (URL to add), Shopify Analytics. Editable in Settings.
 
 **Weekly task:** each Monday the app opens last week's row with the Shopify numbers filled in. Until
 Marketing submits it, the Marketing menu item shows a badge and Home shows "Weekly metrics due Wed
-4 pm". On submit the row locks (admins can reopen) and Brent gets an email summary, which replaces the
+4 pm". On submit the row locks (admins can reopen) and a summary email goes to the recipients in
+**Settings → Marketing → Weekly summary recipients** (a list, Brent by default). This replaces the
 screenshot text. Targets show green or red.
 
 **Storage:** a "Marketing Weekly" tab in the DB (week start is the identity) holding only the entered
@@ -156,8 +164,8 @@ Phases:
 4. Later: pull ad spend/ROAS from Google Ads and Meta, reach and post counts from Meta, so the weekly
    entry shrinks to costs only.
 
-Open: the Trello board URL; whether Marketing should see sales numbers outside this tab (today Home's
-sales block needs "Sales" access); who besides Brent gets the weekly summary.
+Settled 2026-12-11: Trello board above; Marketing sees sales only in its weekly report; summary
+recipients are a Setting.
 
 ### Later
 
