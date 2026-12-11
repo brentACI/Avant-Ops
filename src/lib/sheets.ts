@@ -43,6 +43,8 @@ export interface SheetsTransport {
   addEditWarnings(spreadsheetId: string, sheetIds: number[], description: string): Promise<void>;
   /** Deletes one whole row (1-based sheet row) of a tab; the rows below move up. */
   deleteRow(spreadsheetId: string, tabTitle: string, rowNumber: number): Promise<void>;
+  /** Widens a tab's grid to at least `count` columns (a write past the grid's last column fails). */
+  ensureColumns?(spreadsheetId: string, tabTitle: string, count: number): Promise<void>;
 }
 
 export interface TabProtection {
@@ -150,6 +152,21 @@ export class GoogleSheetsTransport implements SheetsTransport {
     });
   }
 
+  async ensureColumns(id: string, tabTitle: string, count: number): Promise<void> {
+    const data = await this.request<{ sheets?: { properties: { sheetId: number; title: string; gridProperties?: { columnCount?: number } } }[] }>({
+      url: `${API}/${id}?fields=sheets.properties(sheetId,title,gridProperties.columnCount)`,
+    });
+    const tab = (data.sheets ?? []).find((t) => t.properties.title === tabTitle);
+    if (!tab) throw new Error(`No tab "${tabTitle}"`);
+    const have = tab.properties.gridProperties?.columnCount ?? 0;
+    if (have >= count) return;
+    await this.request({
+      url: `${API}/${id}:batchUpdate`,
+      method: "POST",
+      data: { requests: [{ appendDimension: { sheetId: tab.properties.sheetId, dimension: "COLUMNS", length: count - have } }] },
+    });
+  }
+
   async addSheets(id: string, titles: string[]): Promise<void> {
     if (!titles.length) return;
     await this.request({
@@ -221,6 +238,7 @@ export class SheetsDb {
       addSheets: wrap(inner.addSheets),
       addEditWarnings: wrap(inner.addEditWarnings),
       deleteRow: wrap(inner.deleteRow),
+      ensureColumns: inner.ensureColumns ? wrap(inner.ensureColumns) : undefined,
     };
   }
 
@@ -273,6 +291,8 @@ export class SheetsDb {
     // Re-read just before writing so a header someone typed meanwhile isn't overwritten.
     const [fresh = []] = await this.transport.getValues(id, `${tab}!A${table.headerRow}:ZZ${table.headerRow}`);
     if (fresh.length !== header.length || fresh.some((c, i) => c !== header[i])) return [];
+    // The tab's grid may end at its last header (Shops did), so widen it first.
+    await this.transport.ensureColumns?.(id, table.tab, last + 1 + missing.length);
     await this.transport.batchUpdateValues(id, [
       { range: `${tab}!${columnLetter(last + 2)}${table.headerRow}`, values: [missing.map((c) => c.header)] },
     ]);

@@ -342,6 +342,17 @@ on POs, Inventory, Products, Vendors, Sales report and Team Notes (no desk, mark
 - Later: monthly close helpers from the checklist (Shopify payout and fees entry, accrued EU
   fulfillment, inventory value vs books).
 
+### 25. Off-site backup every 2 weeks (added 2026-12-11)
+
+Besides Cloud SQL's own backups (daily, 7-day point-in-time recovery), a scheduled job every other
+Monday writes a plain copy anyone can open without the app, into a Google Drive folder Brent owns:
+- **App data:** a new dated Google Sheet ("Avant HQ backup 2026-12-14"), one tab per table.
+- **Shopify:** products and variants (with cost), customers, orders with line items, inventory by
+  location, discounts, as CSV files in the same dated folder (orders get too big for a Sheet over time).
+  Uses Shopify bulk operations, read only.
+- Keeps the last 12 copies (about 6 months) and deletes older ones; the Jobs page shows the last run,
+  and a failure emails the alert address.
+
 ### Later
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags

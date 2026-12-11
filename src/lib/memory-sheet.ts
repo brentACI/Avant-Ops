@@ -29,6 +29,10 @@ export class MemorySheet implements SheetsTransport {
       const { tab, col, start } = this.parse(d.range);
       const rows = this.rows(tab);
       const c = [...col].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+      const max = this.columnCounts[tab];
+      if (max !== undefined && c + Math.max(0, ...d.values.map((v) => v.length)) > max) {
+        throw new Error(`Range (${tab}!${col}${start}) exceeds grid limits. Max columns: ${max}`);
+      }
       d.values.forEach((vals, i) => {
         const r = (rows[start - 1 + i] ??= []);
         vals.forEach((v, j) => (r[c + j] = v));
@@ -53,6 +57,11 @@ export class MemorySheet implements SheetsTransport {
   async deleteRow(_id: string, tab: string, rowNumber: number) {
     this.rows(tab).splice(rowNumber - 1, 1);
     this.deleted.push({ tab, row: rowNumber });
+  }
+  /** Optional grid widths per tab, like a real sheet's column count (writes past it fail). */
+  columnCounts: Record<string, number> = {};
+  async ensureColumns(_id: string, tab: string, count: number) {
+    if (this.columnCounts[tab] !== undefined && this.columnCounts[tab] < count) this.columnCounts[tab] = count;
   }
   async getSheetTitles() {
     return Object.keys(this.tabs);
