@@ -62,33 +62,45 @@ export async function saveRecords(
   records: SheetRecord[],
   changes: Values,
 ): Promise<{ changed: number; warning: string | null }> {
-  const keys = Object.keys(changes);
-  const edits = records
-    .filter((r) => keys.some((k) => !sameValue(r.values[k] ?? null, changes[k])))
-    .map((record) => ({ record, changes }));
+  return saveRecordEdits(db, email, table, records.map((record) => ({ record, changes })), "Bulk edit");
+}
+
+/**
+ * Like saveRecords, but each record gets its own changes (e.g. an import that fills different
+ * blanks per product). One fresh read and one write for all rows, then one Change Log append.
+ */
+export async function saveRecordEdits(
+  db: SheetsDb,
+  email: string,
+  table: TableSchema,
+  wanted: { record: SheetRecord; changes: Values }[],
+  cogsNote = "Bulk edit",
+): Promise<{ changed: number; warning: string | null }> {
+  const edits = wanted.filter(({ record, changes }) => Object.keys(changes).some((k) => !sameValue(record.values[k] ?? null, changes[k])));
   const befores = await db.updateRows(table, edits);
   const warnings: string[] = [];
   const now = new Date();
   try {
     const log = edits.flatMap((e, i) => {
-      const changedKeys = keys.filter((k) => !sameValue(befores[i][k] ?? null, changes[k]));
-      return changeLogRows(email, table, recordId(table, e.record.values), befores[i], Object.fromEntries(changedKeys.map((k) => [k, changes[k]])), now);
+      const changedKeys = Object.keys(e.changes).filter((k) => !sameValue(befores[i][k] ?? null, e.changes[k]));
+      return changeLogRows(email, table, recordId(table, e.record.values), befores[i], Object.fromEntries(changedKeys.map((k) => [k, e.changes[k]])), now);
     });
     if (log.length) await db.appendRows(changeLog, log);
   } catch (e) {
     warnings.push(`Saved, but the Change Log entry failed: ${e instanceof Error ? e.message : String(e)}`);
   }
-  if (table === products && "cogs" in changes && edits.length) {
+  const cogsEdits = edits.map((e, i) => ({ e, before: befores[i] })).filter(({ e }) => "cogs" in e.changes);
+  if (table === products && cogsEdits.length) {
     try {
       await db.appendRows(
         cogsHistory,
-        edits.map((e, i) => ({
+        cogsEdits.map(({ e, before }) => ({
           timestamp: now.toISOString(),
           sku: String(e.record.values.sku),
           productName: (e.record.values.name as string | null) ?? null,
-          previousCogs: befores[i].cogs ?? null,
-          newCogs: changes.cogs,
-          notes: "Bulk edit",
+          previousCogs: before.cogs ?? null,
+          newCogs: e.changes.cogs,
+          notes: cogsNote,
           changedBy: email,
         })),
       );
