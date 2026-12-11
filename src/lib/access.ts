@@ -24,7 +24,7 @@ export const AREAS = [
   { id: "vendors", title: "Vendors", levels: ["None", "View", "Edit"], help: "Vendor list and pages" },
   { id: "notes", title: "Team Notes", levels: ["None", "View", "Edit"], help: "Brand standards, how-tos" },
   { id: "jobs", title: "Scheduled jobs", levels: ["None", "View", "Edit"], help: "Job history; Edit runs jobs now" },
-  { id: "outreach", title: "Sales (shop outreach)", levels: ["None", "View", "Edit"], help: "Sales tab: wholesale shops, follow-ups and their Shopify order totals; Edit changes shops and sends sample boxes ($0 orders)" },
+  { id: "outreach", title: "Wholesale (shops)", levels: ["None", "View", "Edit"], help: "Wholesale tab: shops, follow-ups and their Shopify order totals; Edit changes shops and sends sample boxes ($0 orders)" },
   { id: "marketing", title: "Marketing", levels: ["None", "View", "Edit"], help: "Marketing tab: quick links and the weekly metrics (its own retail sales numbers); Edit enters and submits weeks" },
 ] as const satisfies readonly { id: string; title: string; levels: readonly AccessLevel[]; help: string }[];
 export type Area = (typeof AREAS)[number]["id"];
@@ -38,7 +38,7 @@ export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLe
   "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "None", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None", marketing: "None", outreach: "None" },
   // Marketing sees sales numbers only in its own weekly report (Brent, 2026-12-11).
   Marketing: { cs: "None", sales: "None", po: "None", inventory: "None", products: "None", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "Edit", outreach: "None" },
-  // Wholesale shop outreach: the Sales tab (shops, follow-ups, sample boxes). No sales report or costs.
+  // Wholesale shop outreach: the Wholesale tab (shops, follow-ups, sample boxes). No sales report or costs.
   Sales: { cs: "None", sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "None", outreach: "Edit" },
 };
 

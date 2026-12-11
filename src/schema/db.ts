@@ -101,6 +101,15 @@ export const poLines: TableSchema = {
     { key: "lastUpdated", header: "Last Updated", type: "date" },
     { key: "updatedBy", header: "Updated By", type: "string" },
     { key: "notes", header: "Notes", type: "string" },
+    // Brent, 2026-12-11: a manual expected arrival for one PO line, without touching the lead time.
+    { key: "expectedOverride", header: "Expected Arrival (override)", type: "date", addedLater: true },
+    // Receiving (Brent, 2026-12-11): units actually received so far, per warehouse. A partly received
+    // line stays open and only its remaining units count as incoming; Received and Closed lines count
+    // for nothing, even with units missing.
+    { key: "usReceived", header: "US Received Qty", type: "number", addedLater: true },
+    { key: "nlReceived", header: "NL Received Qty", type: "number", addedLater: true },
+    { key: "officeReceived", header: "Design Office Received Qty", type: "number", addedLater: true },
+    { key: "receivedDate", header: "Last Received Date", type: "date", addedLater: true },
   ],
 };
 
@@ -113,6 +122,7 @@ export const PO_EDITABLE_FIELDS = [
   "unitCost",
   "shippingCost",
   "leadTimeDays",
+  "expectedOverride",
   "shippingMethod",
   "notes",
 ] as const;
@@ -167,7 +177,7 @@ export const SETTING_GROUPS = [
   { id: "shopify", title: "Shopify", text: "How the nightly sync and the reports read Shopify." },
   { id: "cs", title: "Customer service desk", text: "Order-change guardrails (also on the desk's Settings button) and how replies are signed." },
   { id: "products", title: "Products", text: "The launch checklist shown on every Draft product." },
-  { id: "sales", title: "Sales (shop outreach)", text: "The Sales tab: follow-up timing and the sample box sent to new shops." },
+  { id: "sales", title: "Wholesale", text: "The Wholesale tab: follow-up timing and the sample box sent to new shops." },
   { id: "vat", title: "Monthly VAT export", text: "The CSV of last month's EU (NL-fulfilled) orders with their VAT invoice numbers, emailed on the 1st. Same columns as the old VAT Orders Monthly Report sheet." },
   { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, and the Marketing Director cost per week." },
 ] as const;
@@ -213,7 +223,7 @@ export const SETTING_DEFS = [
   { key: "sales.followUpDays", group: "sales", label: "Follow up this many days after a touch or a sample box", default: "14" },
   { key: "sales.deliveredFollowUpDays", group: "sales", label: "When Shopify shows a sample box delivered, the follow-up email is due this many days later", default: "2" },
   { key: "sales.sampleKit", group: "sales", label: "Sample box contents, one per line: SKU × quantity", default: "1013 × 2\n1028-RED × 2\n1016 × 2\n1010-G2 × 2\n1012-G2 × 2\nINSERT-WHSL-INVT-1 × 1" },
-  { key: "sales.sampleCustomer", group: "sales", label: "Put sample orders under this Shopify customer (their email; blank = no customer on the order)", default: "" },
+  { key: "sales.sampleCustomer", group: "sales", label: "Sample orders go under this one Shopify customer (your own email), so Shopify's order and shipping emails come to you, never to the shop. Required to send a sample box.", default: "" },
   { key: "sales.sampleShippingUs", group: "sales", label: "Shipping method for US and non-EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
   { key: "sales.sampleShippingEu", group: "sales", label: "Shipping method for EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
   { key: "vat.to", group: "vat", label: "Send the monthly VAT CSV to (comma-separated emails)", default: "" },
@@ -542,7 +552,7 @@ export const SHOP_STATUSES = ["Not Contacted", "Cold Email Sent", "Follow-Up Sen
 export const SHOP_REGIONS = ["US", "EU", "Intl (Non-EU)"] as const;
 export const SHOP_TIERS = ["1", "2", "3"] as const;
 
-/** Wholesale shops: the Sales tab's outreach list (was the "Winter 2026 Shop Outreach List" sheet). */
+/** Wholesale shops: the Wholesale tab's list (was the "Winter 2026 Shop Outreach List" sheet). */
 export const shops: TableSchema = {
   name: "Shops",
   spreadsheet: "db",

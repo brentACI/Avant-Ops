@@ -1,7 +1,7 @@
 /** Home screen KPIs. Pure: the home page passes in what it read. */
 import type { CellValue } from "@/schema/types";
 import { OPEN_PO_STATUSES } from "@/schema/db";
-import { cents, lineTotals } from "./po";
+import { cents, lineTotals, outstanding } from "./po";
 import { atStockoutRisk, stockoutRule, type InventoryRow, type InventorySettings } from "./inventory";
 
 type Values = Record<string, CellValue>;
@@ -27,7 +27,7 @@ export interface Kpis {
 
 /** An Ordered PO line whose expected arrival date has passed. Same rule as the Home "Overdue POs" tile. */
 export function isOverdueLine(l: Values, today: string): boolean {
-  if (l.status !== "Ordered") return false;
+  if (l.status !== "Ordered" || outstanding(l).total === 0) return false;
   const a = lineTotals(l).expectedArrival;
   return a !== null && a < today;
 }
@@ -52,7 +52,7 @@ export function computeKpis(
   return {
     openPos: new Set(open.map((l) => String(l.poNumber))).size,
     openPoValue: cents(totals.reduce((s, t) => s + t.landed, 0)),
-    openPoUnits: totals.reduce((s, t) => s + t.orderQty, 0),
+    openPoUnits: open.reduce((s, l) => s + outstanding(l).total, 0),
     overduePos: [...overdue].sort((a, b) => Number(a) - Number(b)),
     skusToOrder: toOrder.length,
     usToOrder: rows.filter((r) => r.us.suggested > 0).length,

@@ -1,12 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { addDays, lineTotals, sumTotals, supplierLines } from "@/lib/po";
+import { addDays, expectedLabel, lineTotals, outstanding, receiveState, sumTotals, supplierLines } from "@/lib/po";
 import { changeLogRows } from "@/lib/changelog";
 import { poLines } from "@/schema/db";
 
 describe("PO math", () => {
+  it("counts only units still to come, and nothing once Received or Closed", async () => {
+    const { openPoBySku } = await import("@/lib/inventory");
+    const { orderedIncoming } = await import("@/lib/reports");
+    const line = { sku: "1004", status: "Ordered", usQty: 400, nlQty: 200, usReceived: 150, nlReceived: 200 };
+    expect(outstanding(line)).toEqual({ us: 250, nl: 0, office: 0, total: 250 });
+    expect(receiveState(line)).toBe("partial");
+    expect(receiveState({ ...line, usReceived: 400 })).toBe("full");
+    expect(receiveState({ usQty: 10 })).toBe("none");
+    // Over-delivery never makes incoming negative.
+    expect(outstanding({ usQty: 10, usReceived: 12 }).total).toBe(0);
+    const lines = [line, { ...line, status: "Closed" }, { ...line, status: "Received" }];
+    expect(openPoBySku(lines).get("1004")).toEqual({ us: 250, nl: 0 });
+    expect(orderedIncoming(lines).get("1004")).toEqual({ us: 250, nl: 0 });
+  });
+
+  it("uses a manual expected arrival without touching the lead time", () => {
+    const t = lineTotals({ dateCreated: "2026-11-01", leadTimeDays: 45, expectedOverride: "2026-12-23" });
+    expect(t).toMatchObject({ expectedArrival: "2026-12-23", calculatedArrival: "2026-12-16", overridden: true, effectiveLeadDays: 52 });
+    expect(expectedLabel(t)).toBe("2026-12-23 (override, 52-day lead time)");
+    expect(expectedLabel(lineTotals({ dateCreated: "2026-11-01", leadTimeDays: 45 }))).toBe("2026-12-16 (45-day lead time)");
+  });
+
   it("computes qty, subtotal, landed and arrival from inputs", () => {
     const t = lineTotals({ usQty: 100, nlQty: 50, officeQty: null, unitCost: 1.15, shippingCost: 20.5, dateCreated: "2026-11-25", leadTimeDays: 10 });
-    expect(t).toEqual({ orderQty: 150, subtotal: 172.5, landed: 193, expectedArrival: "2026-12-05" });
+    expect(t).toMatchObject({ orderQty: 150, subtotal: 172.5, landed: 193, expectedArrival: "2026-12-05" });
   });
 
   it("leaves arrival empty without a lead time", () => {

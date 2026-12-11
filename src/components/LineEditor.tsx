@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { updatePoLine, type ActionResult } from "@/app/po/actions";
 import { PO_STATUSES } from "@/schema/db";
-import { fmtMoney, lineTotals } from "@/lib/po";
+import { expectedLabel, fmtMoney, lineTotals, outstanding, receivedQty } from "@/lib/po";
 import type { CellValue } from "@/schema/types";
 
 type Values = Record<string, CellValue>;
@@ -47,7 +47,9 @@ export function LineEditor({
         </div>
         <div className="muted">
           Order qty {totals.orderQty} · Subtotal {fmtMoney(totals.subtotal)} · Landed {fmtMoney(totals.landed)} ·
-          Expected {totals.expectedArrival ?? "—"}
+          Expected {expectedLabel(totals)}
+          {totals.overridden && totals.calculatedArrival && <> · calculated {totals.calculatedArrival}</>}
+          {receivedQty(values) > 0 && <> · Received {receivedQty(values)} of {totals.orderQty}{outstanding(values).total > 0 ? `, ${outstanding(values).total} to come` : ""}</>}
         </div>
       </div>
 
@@ -74,6 +76,11 @@ export function LineEditor({
             <input type="hidden" name={`o_${f.key}`} value={str(values[f.key])} />
           </label>
         ))}
+        <label>
+          Expected arrival (override)
+          <input name="f_expectedOverride" type="date" defaultValue={str(values.expectedOverride)} title="Leave blank to use Date Created + lead time. Changes are logged." />
+          <input type="hidden" name="o_expectedOverride" value={str(values.expectedOverride)} />
+        </label>
         <label>
           Shipping method
           <input name="f_shippingMethod" list="shipping-methods" defaultValue={str(values.shippingMethod)} />

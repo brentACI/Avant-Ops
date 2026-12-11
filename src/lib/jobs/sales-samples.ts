@@ -1,7 +1,7 @@
 /**
  * Sample box tracking (Brent, 2026-12-11): watch each sample order's fulfillment in Shopify, and
- * when it's delivered, make the follow-up email due (Settings → Sales: days after delivery).
- * Runs in the morning job; also "Check deliveries now" on the Sales tab.
+ * when it's delivered, make the follow-up email due (Settings → Wholesale: days after delivery).
+ * Runs in the morning job; also "Check deliveries now" on the Wholesale tab.
  */
 import { shops } from "@/schema/db";
 import type { CellValue, SheetRecord } from "@/schema/types";

@@ -76,6 +76,14 @@ describe("sample box", () => {
     expect(input.tags).toEqual(["Wholesale Sample", "NL Fulfillment"]);
     expect(input.lineItems).toEqual([{ variantId: "gid://shopify/ProductVariant/demo-1013", quantity: 2 }, { variantId: "gid://shopify/ProductVariant/demo-INSERT-WHSL-INVT-1", quantity: 1 }]);
     expect(input.purchasingEntity).toEqual({ customerId: "gid://shopify/Customer/demo-owner" });
+    expect(input.email).toBe("owner@example.com");
+  });
+
+  it("never sends a sample box without the one sample customer, so shops get no Shopify emails", async () => {
+    const store = demoShopify();
+    await expect(sendSampleBox(store, shop, { ...settings, "sales.sampleCustomer": "" }, async () => {})).rejects.toThrow(/sample customer email/);
+    await expect(sendSampleBox(store, shop, { ...settings, "sales.sampleCustomer": "nobody@example.org" }, async () => {})).rejects.toThrow(/No Shopify customer/);
+    expect(store.desk.created).toHaveLength(0);
   });
 
   it("refuses without an address, and finishes a saved draft without making a new one", async () => {
@@ -144,6 +152,31 @@ describe("jobs", () => {
     expect(a.sampleDelivered).toBeTruthy();
     expect(a.followUp).toBeTruthy();
     expect(await trackSamples(db, demoShopify())).toBe("No sample boxes on the way.");
+  });
+
+  it("syncs the Wholesale tab with Shopify customers", async () => {
+    const { SheetsDb } = await import("@/lib/sheets");
+    const { FakeSheet } = await import("./fake-sheet");
+    const { DB_TABLES, shops } = await import("@/schema/db");
+    const { createRecords } = await import("@/lib/records");
+    const { syncWholesale } = await import("@/lib/jobs/wholesale-sync");
+    const db = new SheetsDb(new FakeSheet({}));
+    await db.ensureTables(DB_TABLES);
+    await createRecords(db, "a@x.com", shops, [
+      { id: "summit", name: "Summit Gear Co.", status: "Interested - Warm", email: "Orders@SummitGear.example" },
+      { id: "granite", name: "Granite Sports", status: "Sample Box Sent", email: "granite@example.org" },
+      { id: "crag", name: "Crag Supply", status: "Cold Email Sent" },
+    ]);
+    const summary = await syncWholesale(db, demoShopify());
+    expect(summary).toMatch(/2 wholesale customers in Shopify, 2 of 3 shops linked, .*1 marked Active Account, 1 added from Shopify \(Alpinhaus Innsbruck\)/);
+    const rows = new Map((await db.readTable(shops)).map((r) => [r.values.id, r.values]));
+    expect(rows.get("summit")).toMatchObject({ status: "Active Account", shopifyCustomerId: "gid://shopify/Customer/demo-summit", totalOrders: 13, totalSpent: 9120 });
+    // Found by email but not tagged wholesale: totals only, status unchanged.
+    expect(rows.get("granite")).toMatchObject({ status: "Sample Box Sent", shopifyCustomerId: "gid://shopify/Customer/demo-granite", totalOrders: 0 });
+    expect(rows.get("alpinhaus-innsbruck")).toMatchObject({ name: "Alpinhaus Innsbruck", region: "EU", status: "Active Account", buyer: "Mia Berger", email: "einkauf@alpinhaus.example", country: "Austria" });
+    // Running again adds nothing new.
+    expect(await syncWholesale(db, demoShopify())).not.toMatch(/added/);
+    expect((await db.readTable(shops)).length).toBe(4);
   });
 
   it("emails the VAT CSV once, with CC", async () => {

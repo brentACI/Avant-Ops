@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { poLines, products, PO_STATUSES, PO_EDITABLE_FIELDS } from "@/schema/db";
-import { buildPoLines, nextPoNumber, type NewLineInput } from "@/lib/po";
+import { buildPoLines, nextPoNumber, outstanding, type NewLineInput } from "@/lib/po";
 import { createRecords } from "@/lib/records";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -108,6 +108,131 @@ export async function setPoStatus(_prev: ActionResult | null, form: FormData): P
     return { ok: false, message: `PO ${poNumber}: ${toChange.length} lines processed. Problems: ${failed.join(" ")}` };
   }
   return { ok: true, message: `PO ${poNumber}: ${toChange.length} line${toChange.length === 1 ? "" : "s"} set to ${status}.` };
+}
+
+const RECEIVE_FIELDS = [
+  ["usReceived", "usQty", "us"],
+  ["nlReceived", "nlQty", "nl"],
+  ["officeReceived", "officeQty", "of"],
+] as const;
+
+/**
+ * Receiving a PO (Brent, 2026-12-11). The form sends, per line and warehouse, the units received
+ * so far (`rcv_<lineId>_us|nl|of`). Lines whose units all arrived become Received; a partly
+ * received line stays Ordered and only its remaining units count as incoming. Logged per line.
+ */
+export async function receivePo(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  let lines: SheetRecord[];
+  try {
+    lines = (await getDb().readTable(poLines)).filter((r) => r.values.poNumber === poNumber);
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+  const today = todayIso();
+  const problems: string[] = [];
+  let saved = 0;
+  let full = 0;
+  let partial = 0;
+  for (const line of lines) {
+    const id = String(line.values.lineId);
+    if (!form.has(`rcv_${id}_us`) && !form.has(`rcv_${id}_nl`) && !form.has(`rcv_${id}_of`)) continue;
+    const changes: Record<string, CellValue> = {};
+    const expected: Record<string, CellValue> = {};
+    let bad = false;
+    for (const [key, , suffix] of RECEIVE_FIELDS) {
+      const raw = String(form.get(`rcv_${id}_${suffix}`) ?? "").trim();
+      const next = raw === "" ? null : Number(raw);
+      if (next !== null && (!Number.isFinite(next) || next < 0 || !Number.isInteger(next))) {
+        problems.push(`${line.values.sku}: received counts must be whole numbers, 0 or more.`);
+        bad = true;
+        break;
+      }
+      const before = line.values[key] ?? null;
+      if ((before === "" ? null : before) !== next) {
+        changes[key] = next;
+        expected[key] = before;
+      }
+    }
+    if (bad || !Object.keys(changes).length) continue;
+    const after = { ...line.values, ...changes };
+    const left = outstanding(after).total;
+    const got = ["usReceived", "nlReceived", "officeReceived"].some((k) => Number(after[k] ?? 0) > 0);
+    if (got) changes.receivedDate = today;
+    const status = String(line.values.status ?? "");
+    if (got && left === 0 && status !== "Received" && status !== "Closed") {
+      changes.status = "Received";
+      expected.status = line.values.status;
+      full++;
+    } else if (left > 0 && (status === "Received" || status === "Draft" || status === "Quote Requested") && got) {
+      // Partly received: open (Ordered), so its remaining units still count as incoming.
+      changes.status = "Ordered";
+      expected.status = line.values.status;
+    }
+    if (left > 0 && got) partial++;
+    try {
+      const warning = await saveLine(user.email, line, changes, expected);
+      if (warning) problems.push(`${line.values.sku}: ${warning}`);
+      saved++;
+    } catch (e) {
+      problems.push(`${line.values.sku}: ${errorMessage(e)}`);
+    }
+  }
+  refresh();
+  if (problems.length) return { ok: false, message: `${saved} line${saved === 1 ? "" : "s"} saved. Problems: ${problems.join(" ")}` };
+  if (!saved) return { ok: true, message: "No changes to save." };
+  const bits = [`Saved received counts on ${saved} line${saved === 1 ? "" : "s"}`];
+  if (full) bits.push(`${full} fully received`);
+  if (partial) bits.push(`${partial} partly received (still open; only the remaining units count as incoming)`);
+  return { ok: true, message: bits.join(", ") + "." };
+}
+
+/**
+ * Closes a PO: every line becomes Closed and drops out of all inventory math, even with units
+ * missing. A line closed short gets a dated note with what never arrived. Logged per line.
+ */
+export async function closePo(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  if (form.get("confirm") !== "yes") return { ok: false, message: "Tick the box to confirm closing this PO." };
+  let lines: SheetRecord[];
+  try {
+    lines = (await getDb().readTable(poLines)).filter((r) => r.values.poNumber === poNumber && r.values.status !== "Closed" && r.values.status !== "Canceled");
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+  if (!lines.length) return { ok: true, message: `PO ${poNumber} is already closed.` };
+  const today = todayIso();
+  const problems: string[] = [];
+  let short = 0;
+  for (const line of lines) {
+    const changes: Record<string, CellValue> = { status: "Closed" };
+    const expected: Record<string, CellValue> = { status: line.values.status };
+    const left = outstanding(line.values);
+    // Only lines that were ordered (not a Draft that never went out) are "short".
+    if (left.total > 0 && line.values.status === "Ordered") {
+      const parts = [left.us ? `${left.us} US` : "", left.nl ? `${left.nl} NL` : "", left.office ? `${left.office} office` : ""].filter(Boolean).join(", ");
+      const prev = String(line.values.notes ?? "").trim();
+      changes.notes = `${prev ? `${prev}\n` : ""}${today}: closed with ${left.total} unit${left.total === 1 ? "" : "s"} not received (${parts}).`;
+      expected.notes = line.values.notes ?? null;
+      short++;
+    }
+    try {
+      const warning = await saveLine(user.email, line, changes, expected);
+      if (warning) problems.push(`${line.values.sku}: ${warning}`);
+    } catch (e) {
+      problems.push(`${line.values.sku}: ${errorMessage(e)}`);
+    }
+  }
+  refresh();
+  if (problems.length) return { ok: false, message: `Problems closing PO ${poNumber}: ${problems.join(" ")}` };
+  return {
+    ok: true,
+    message: `PO ${poNumber} closed (${lines.length} line${lines.length === 1 ? "" : "s"}).${short ? ` ${short} closed short; the missing units are noted on the line and no longer count as incoming.` : ""}`,
+  };
 }
 
 /**

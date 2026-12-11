@@ -11,7 +11,14 @@ export interface PoLineTotals {
   orderQty: number;
   subtotal: number;
   landed: number;
+  /** The override when one is set, else Date Created + lead time. */
   expectedArrival: string | null;
+  /** Date Created + lead time, whatever the override says. */
+  calculatedArrival: string | null;
+  /** True when a manual override sets the expected arrival. */
+  overridden: boolean;
+  /** Days from Date Created to the expected arrival (the lead time this PO is really on). */
+  effectiveLeadDays: number | null;
 }
 
 function num(v: CellValue | undefined): number {
@@ -36,9 +43,46 @@ export function lineTotals(v: Values): PoLineTotals {
   const subtotal = cents(orderQty * num(v.unitCost));
   const landed = cents(subtotal + num(v.shippingCost));
   const lead = v.leadTimeDays;
-  const expectedArrival =
+  const calculatedArrival =
     typeof v.dateCreated === "string" && typeof lead === "number" ? addDays(v.dateCreated, lead) : null;
-  return { orderQty, subtotal, landed, expectedArrival };
+  const override = typeof v.expectedOverride === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.expectedOverride) ? v.expectedOverride : null;
+  const expectedArrival = override ?? calculatedArrival;
+  const effectiveLeadDays = expectedArrival && typeof v.dateCreated === "string" ? daysBetween(v.dateCreated, expectedArrival) : null;
+  return { orderQty, subtotal, landed, expectedArrival, calculatedArrival, overridden: !!override, effectiveLeadDays };
+}
+
+/** Whole days from one "YYYY-MM-DD" date to another (null if either isn't a date). */
+export function daysBetween(from: string, to: string): number | null {
+  const a = Date.parse(`${from}T00:00:00Z`);
+  const b = Date.parse(`${to}T00:00:00Z`);
+  return Number.isNaN(a) || Number.isNaN(b) ? null : Math.round((b - a) / 86_400_000);
+}
+
+/** "2027-01-20 (override, 52-day lead time)" or "2027-01-10 (45-day lead time)". */
+export function expectedLabel(t: PoLineTotals): string {
+  if (!t.expectedArrival) return "—";
+  const lead = t.effectiveLeadDays === null ? "" : `${t.effectiveLeadDays}-day lead time`;
+  return `${t.expectedArrival}${t.overridden ? ` (override${lead ? `, ${lead}` : ""})` : lead ? ` (${lead})` : ""}`;
+}
+
+/** Units still to come on a line, per warehouse: ordered minus received, never below 0. */
+export function outstanding(v: Values): { us: number; nl: number; office: number; total: number } {
+  const us = Math.max(0, num(v.usQty) - num(v.usReceived));
+  const nl = Math.max(0, num(v.nlQty) - num(v.nlReceived));
+  const office = Math.max(0, num(v.officeQty) - num(v.officeReceived));
+  return { us, nl, office, total: us + nl + office };
+}
+
+/** Units received so far on a line (all warehouses). */
+export function receivedQty(v: Values): number {
+  return num(v.usReceived) + num(v.nlReceived) + num(v.officeReceived);
+}
+
+/** "partial" when some units arrived but not all; "full" when everything arrived. */
+export function receiveState(v: Values): "none" | "partial" | "full" {
+  const got = receivedQty(v);
+  if (got <= 0) return "none";
+  return outstanding(v).total > 0 ? "partial" : "full";
 }
 
 export function sumTotals(lines: Values[]): { orderQty: number; subtotal: number; landed: number } {

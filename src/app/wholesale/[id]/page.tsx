@@ -18,10 +18,10 @@ import { LogTouchForm, RefreshShopifyButton, SampleBoxForm } from "@/components/
 
 export const metadata: Metadata = { title: "Shop" };
 
-export default function ShopPage({ params }: PageProps<"/sales/[id]">) {
+export default function ShopPage({ params }: PageProps<"/wholesale/[id]">) {
   return (
     <section>
-      <p><Link href="/sales" className="back">← All shops</Link></p>
+      <p><Link href="/wholesale" className="back">← All shops</Link></p>
       <Suspense fallback={<p className="muted">Loading shop…</p>}>
         <Shop params={params} />
       </Suspense>
@@ -31,7 +31,7 @@ export default function ShopPage({ params }: PageProps<"/sales/[id]">) {
 
 const CUSTOMER_URL = "https://admin.shopify.com/store/c75c99-4/customers/";
 
-async function Shop({ params }: { params: PageProps<"/sales/[id]">["params"] }) {
+async function Shop({ params }: { params: PageProps<"/wholesale/[id]">["params"] }) {
   const user = await getCurrentUser("outreach.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const id = decodeURIComponent((await params).id);

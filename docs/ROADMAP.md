@@ -10,7 +10,7 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | --- | --- | --- | --- |
 | 0. Foundation | Schema-checked Sheets layer (headers, never positions), IAP sign-in, PO Lines list | – | Done |
 | 1. Deploy | Cloud Run + IAP, auto-deploy on every merge to main (Cloud Build) | – | Live 2026-12-10 |
-| 2. Clean DB + PO editor | Avant Ops Database sheet, one-time import with totals check, PO editor, Change Log, tab edit warnings | Master PO Lines, manual edits | Live, import done |
+| 2. Clean DB + PO editor | Avant Ops Database sheet, one-time import with totals check, PO editor, Change Log, tab edit warnings; receiving (received counts per warehouse, partly received stays open and only the rest counts as incoming), Close PO (drops out of inventory math, shortfall noted), expected-arrival override per line (logged; real lead time in parentheses) | Master PO Lines, manual edits | Live, import done |
 | 3. Inventory + reorder | US/NL inventory dashboard with the old Snapshot ABC math, pre-books and order multiples, suggestions → Draft POs, New PO | Inventory Snapshot tabs, "Create Draft POs" | Live |
 | 4. PO / RFQ documents | Branded PO and RFQ laid out like the old script's PDFs (costs hidden on RFQ), Bill To, ship-to slots, PO requirements on their own page, Page N of M | PO Automations PDF menu | Live (Print / Save as PDF) |
 | 5. Products & COGS | Product and vendor editing, COGS History, per-product History, COGS vs Shopify check and push, spreadsheet-style bulk edit with "Apply to all", margin column | Label Generator COGS and "Shopify Sync" menus, COG History onEdit | Live |
@@ -21,8 +21,8 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 12. Alert once + menu counts | One email per failure (not hourly); menu badges: open CS tickets, SKUs to order now; Home tiles by role (open tickets for CS; stock tiles need Inventory + POs); Inventory vendor column follows access; CS has no Products access by default | Hourly alerts | Live |
 | 10b. Desk attachments + brand assets | Attach files or logos to a desk reply; Settings → Brand assets (web, print, black and white logos, Cloud Storage); donation and logo requests get the logos on their own; sent replies keep their text | Hunting for logo files in Drive | In review (needs SETUP §11 bucket) |
 | 13a. Product issues | Board under Products (was Trello): cards by priority, SKU filter, Done/Reopen, issues on each product page and on Create POs; Trello import | Trello "Product Issue Tracker" | In review |
-| 17. Sales (shop outreach) | Sales tab + Sales role: shops list with pipeline counts, filters, follow-ups due badge, log a touch, "Send sample box" ($0 order of the Settings kit, NL tag for EU), sample delivery tracking (delivered → follow-up email due), Shopify order totals, outreach-sheet import. Purchasing and Product developer merged into one role ("Purchasing & product") | Winter 2026 Shop Outreach List sheet | In review |
-| 19. Monthly VAT export | NL-fulfilled orders with Shopify VAT invoice numbers, same columns as the old sheet, CSV emailed (Settings → Monthly VAT export, CC for the broker), download any month at /admin/vat. Matches November 2026's sheet (156 orders) plus one edge order | VAT Order Export script | In review |
+| 17. Wholesale (shop outreach) | Wholesale tab (was "Sales") + Sales role: synced with Shopify customers every morning (wholesale-tagged customers added, totals, Active Account on first orders), shops list with pipeline counts, filters, follow-ups due badge, log a touch, "Send sample box" ($0 order of the Settings kit, NL tag for EU), sample delivery tracking (delivered → follow-up email due), Shopify order totals, outreach-sheet import. Purchasing and Product developer merged into one role ("Purchasing & product") | Winter 2026 Shop Outreach List sheet | Live; Wholesale rename + Shopify sync in review |
+| 19. Monthly VAT export | NL-fulfilled orders with Shopify VAT invoice numbers, same columns as the old sheet, CSV emailed (Settings → Monthly VAT export, CC for the broker), download any month at /admin/vat. Matches November 2026's sheet (156 orders) plus one edge order | VAT Order Export script | Live |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
 
 ### Switch-over checklist (Brent)
@@ -206,6 +206,7 @@ Replaces the "Winter 2026 Shop Outreach List" sheet (`1ELpDz2-…`, owned by the
   date and a follow-up date.
 - A "follow-ups due" count on the menu, like the other badges.
 - DECIDED: a new **Sales** role (Edit); Purchasing & product can view.
+- **Renamed Wholesale, synced with Shopify (PR "wholesale-tab"):** the tab is "Wholesale"; the morning job links shops to Shopify customers and adds wholesale-tagged customers. Sample boxes must go under the one sample-customer email (Settings → Wholesale) so shops never get Shopify order emails.
 - **Shipped (PR "sales-outreach"):** all of the above, plus sample delivery tracking (Brent: when
   Shopify shows the box delivered, the follow-up email comes due). Later: draft the follow-up
   email with Claude, and a sample kit per region.

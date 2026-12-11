@@ -20,7 +20,8 @@ type Values = Record<string, CellValue>;
 
 export const TARGET_PCT = 0.15;
 export const TARGET_CAC = 15;
-export const TARGET_ROAS = 6;
+/** Ad ROAS target (Brent, 2026-12-11): 4 or more is green, under 4 is red. */
+export const TARGET_ROAS = 4;
 export const BONUS_RATE = 0.01;
 
 /** Fields Marketing types in, in form order. */

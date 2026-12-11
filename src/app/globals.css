@@ -529,6 +529,10 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .mk-bonus { color: #1f6b2e; font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; }
 .mk-bonus.big { font-size: 34px; line-height: 1.1; }
 .mk-hit-text { color: #1f6b2e; }
+/* Ad ROAS: big, green at the target or above, red below. */
+.grid td.mk-roas { font-size: 18px; font-weight: 800; }
+.grid td.mk-roas.mk-hit { color: #1f6b2e; }
+.mk-summary strong.mk-roas-big { font-size: 34px; line-height: 1.1; font-weight: 800; }
 .mk-miss-text { color: var(--danger); }
 .mk-history tr.mk-month td { background: #f1f5ef; border-top: 2px solid #cfd9c9; padding-top: 8px; padding-bottom: 8px; }
 .mk-history tr.mk-groups th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); text-align: center; border-bottom: 0; padding-bottom: 0; }
@@ -536,7 +540,7 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .mk-history tr.mk-groups th.mk-key { color: var(--red-3); }
 .mk-history td.muted { color: var(--muted); margin: 0; }
 .small-btn { padding: 4px 10px; font-size: 13px; min-height: 0; }
-/* Sales tab (shop outreach) */
+/* Wholesale tab (shops and outreach) */
 .sales-funnel { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .funnel-step { display: flex; flex-direction: column; min-width: 96px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; text-decoration: none; }
 .funnel-step strong { font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -561,3 +565,12 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .pill.shop-active-account { background: #e3f3e6; color: #1f6b2e; }
 .pill.shop-closed { background: #f1f1f1; color: #888; }
 .sales-sample label.block { display: block; margin: 6px 0 10px; }
+
+/* PO receiving */
+.po-receive h2 { margin-top: 0; }
+.po-receive .rcv-cell { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.po-receive .rcv-cell input { width: 84px; text-align: right; }
+.po-receive .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.po-close label.block { flex-direction: row; font-size: 13px; color: var(--charcoal); max-width: 640px; }
+.pill-partial { background: #fff1c9; color: #7a5600; margin-left: 6px; }
+.pill-received { background: #e2f0e4; color: #1f6b2e; }

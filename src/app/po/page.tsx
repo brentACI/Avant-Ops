@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { OPEN_PO_STATUSES, PO_STATUSES, poLines } from "@/schema/db";
-import { fmtMoney, fmtNum, lineTotals } from "@/lib/po";
+import { expectedLabel, fmtMoney, fmtNum, lineTotals, receiveState } from "@/lib/po";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
@@ -92,11 +92,11 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
               <td>{r.values.sku}</td>
               <td>{r.values.productName}</td>
               <td>{r.values.vendor}</td>
-              <td><span className={`pill pill-${String(r.values.status ?? "").toLowerCase().replace(/\s+/g, "-")}`}>{r.values.status}</span></td>
+              <td><span className={`pill pill-${String(r.values.status ?? "").toLowerCase().replace(/\s+/g, "-")}`}>{r.values.status}</span>{r.values.status === "Ordered" && receiveState(r.values) === "partial" && <span className="pill pill-partial">Partly received</span>}</td>
               <td className="num">{fmtNum(t.orderQty)}</td>
               <td className="num">{fmtMoney(r.values.unitCost)}</td>
               <td className="num">{fmtMoney(t.landed)}</td>
-              <td>{t.expectedArrival}{late && <span className="pill pill-overdue">Overdue</span>}</td>
+              <td title={t.overridden ? `Manual override. Calculated from lead time: ${t.calculatedArrival ?? "—"}` : undefined}>{expectedLabel(t)}{late && <span className="pill pill-overdue">Overdue</span>}</td>
             </tr>
             );
           })}

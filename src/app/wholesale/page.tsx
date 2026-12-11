@@ -13,14 +13,14 @@ import { isFollowUpDue, SETTLED_STATUSES } from "@/lib/sales";
 import { SheetError } from "@/components/SheetError";
 import { RefreshShopifyButton } from "@/components/SalesForms";
 
-export const metadata: Metadata = { title: "Sales" };
+export const metadata: Metadata = { title: "Wholesale" };
 
-export default function SalesPage({ searchParams }: PageProps<"/sales">) {
+export default function SalesPage({ searchParams }: PageProps<"/wholesale">) {
   return (
     <section>
       <div className="page-head">
-        <h1>Sales: shop outreach</h1>
-        <Link href="/sales/new" className="button">New shop</Link>
+        <h1>Wholesale: shops and outreach</h1>
+        <Link href="/wholesale/new" className="button">New shop</Link>
       </div>
       <Suspense fallback={<p className="muted">Loading shops…</p>}>
         <ShopList searchParams={searchParams} />
@@ -31,7 +31,7 @@ export default function SalesPage({ searchParams }: PageProps<"/sales">) {
 
 const pill = (s: string) => `pill shop-${s.toLowerCase().replace(/[^a-z]+/g, "-")}`;
 
-async function ShopList({ searchParams }: { searchParams: PageProps<"/sales">["searchParams"] }) {
+async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale">["searchParams"] }) {
   const user = await getCurrentUser("outreach.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const p = await searchParams;
@@ -73,7 +73,7 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/sales">["s
   const link = (o: Record<string, string>) => {
     const s = new URLSearchParams({ ...(status ? { status } : {}), ...(region ? { region } : {}), ...(tier ? { tier } : {}), ...(q ? { q } : {}), ...(view ? { view } : {}), ...o });
     for (const [k, v] of [...s]) if (!v) s.delete(k);
-    return `/sales${s.size ? `?${s}` : ""}`;
+    return `/wholesale${s.size ? `?${s}` : ""}`;
   };
   const count = (s: string) => rows.filter((r) => r.values.status === s).length;
   const active = rows.filter((r) => r.values.status === "Active Account");
@@ -111,7 +111,7 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/sales">["s
         ))}
       </nav>
       <div className="toolbar">
-      <form className="inline-form" action="/sales">
+      <form className="inline-form" action="/wholesale">
         {status && <input type="hidden" name="status" value={status} />}
         {region && <input type="hidden" name="region" value={region} />}
         {tier && <input type="hidden" name="tier" value={tier} />}
@@ -119,7 +119,7 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/sales">["s
         <input name="q" defaultValue={q} placeholder="Search shop, crag, city, buyer…" aria-label="Search shops" />
         <button type="submit" className="secondary">Search</button>
       </form>
-      {canEdit && rows.length > 0 && <RefreshShopifyButton label="Update orders from Shopify" />}
+      {canEdit && <RefreshShopifyButton label="Sync with Shopify" />}
       </div>
       {!rows.length ? (
         <p className="card muted">
@@ -141,7 +141,7 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/sales">["s
                 return (
                   <tr key={r.rowNumber} className={late ? "overdue" : undefined}>
                     <td className="wrap">
-                      <Link className="po-link" href={`/sales/${encodeURIComponent(String(v.id))}`}>{v.name}</Link>
+                      <Link className="po-link" href={`/wholesale/${encodeURIComponent(String(v.id))}`}>{v.name}</Link>
                       {v.destination && <div className="muted small">{v.destination}</div>}
                     </td>
                     <td>{v.region}</td>
