@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb, type SheetsTransport } from "@/lib/sheets";
 import { poLines } from "@/schema/tables";
-import { RowMovedError, SchemaMismatchError } from "@/lib/schema";
+import { ConflictError, RowMovedError, SchemaMismatchError } from "@/lib/schema";
 import type { CellValue } from "@/schema/types";
 
 const HEADER = ["PO #", "Order Qty (Units)", "Total Landed Cost", "SKU", "Date Created", "Last Updated", "Status",
@@ -21,6 +21,9 @@ class FakeSheet implements SheetsTransport {
   }
   async updateValues(_id: string, range: string, values: CellValue[][]) {
     this.writes.push({ range, values });
+  }
+  async batchUpdateValues(_id: string, data: { range: string; values: CellValue[][] }[]) {
+    this.writes.push(...data);
   }
 }
 
@@ -62,5 +65,35 @@ describe("SheetsDb", () => {
     broken[6] = "Last Updated";
     const db = new SheetsDb(sheetWith(broken));
     await expect(db.readTable(poLines)).rejects.toBeInstanceOf(SchemaMismatchError);
+  });
+
+  it("writes several fields in one request, by header", async () => {
+    const sheet = sheetWith(HEADER);
+    const db = new SheetsDb(sheet);
+    const [line] = await db.readTable(poLines);
+    await db.updateFields(poLines, line, { usQty: 600, notes: "Split shipment" }, { usQty: null, notes: null });
+    expect(sheet.writes).toEqual([
+      { range: "'Master PO Lines'!M6", values: [[600]] },
+      { range: "'Master PO Lines'!V6", values: [["Split shipment"]] },
+    ]);
+  });
+
+  it("refuses to overwrite a field someone else changed", async () => {
+    const sheet = sheetWith(HEADER);
+    const db = new SheetsDb(sheet);
+    const [line] = await db.readTable(poLines);
+    sheet.rows[5][6] = "Closed"; // someone closed the line in the sheet meanwhile
+    await expect(
+      db.updateFields(poLines, line, { status: "Canceled" }, { status: "Ordered" }),
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect(sheet.writes).toHaveLength(0);
+  });
+
+  it("never writes formula columns", async () => {
+    const sheet = sheetWith(HEADER);
+    const db = new SheetsDb(sheet);
+    const [line] = await db.readTable(poLines);
+    await expect(db.updateFields(poLines, line, { orderQty: 5 })).rejects.toThrow(/calculated by the sheet/);
+    expect(sheet.writes).toHaveLength(0);
   });
 });

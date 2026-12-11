@@ -55,6 +55,19 @@ export const poLines: TableSchema = {
   ],
 };
 
+/** PO line fields people can edit in the app. Everything else is set by the sheet or by other flows. */
+export const PO_EDITABLE_FIELDS = [
+  "status",
+  "usQty",
+  "nlQty",
+  "officeQty",
+  "unitCost",
+  "poShipping",
+  "leadTimeDays",
+  "shippingMethod",
+  "notes",
+] as const;
+
 /** Product MASTER > Product List. One row per SKU. */
 export const products: TableSchema = {
   name: "Products",

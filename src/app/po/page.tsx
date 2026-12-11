@@ -62,7 +62,7 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
         <tbody>
           {shown.map((r) => (
             <tr key={r.rowNumber}>
-              <td>{r.values.poNumber}</td>
+              <td><Link href={`/po/${encodeURIComponent(String(r.values.poNumber))}`} className="po-link">{r.values.poNumber}</Link></td>
               <td>{r.values.sku}</td>
               <td>{r.values.productName}</td>
               <td>{r.values.vendor}</td>

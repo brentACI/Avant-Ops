@@ -10,10 +10,13 @@ import { GoogleAuth } from "google-auth-library";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 import { spreadsheetId } from "./config";
 import {
+  ConflictError,
   RowMovedError,
   columnLetter,
   getColumn,
   identityMatches,
+  parseCell,
+  sameValue,
   resolveColumns,
   rowsToRecords,
   validateValue,
@@ -23,6 +26,7 @@ import {
 export interface SheetsTransport {
   getValues(spreadsheetId: string, range: string): Promise<CellValue[][]>;
   updateValues(spreadsheetId: string, range: string, values: CellValue[][]): Promise<void>;
+  batchUpdateValues(spreadsheetId: string, data: { range: string; values: CellValue[][] }[]): Promise<void>;
 }
 
 const API = "https://sheets.googleapis.com/v4/spreadsheets";
@@ -46,6 +50,12 @@ export class GoogleSheetsTransport implements SheetsTransport {
     const url = `${API}/${id}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
     await client.request({ url, method: "PUT", data: { range, values } });
   }
+
+  async batchUpdateValues(id: string, data: { range: string; values: CellValue[][] }[]): Promise<void> {
+    const client = await this.auth.getClient();
+    const url = `${API}/${id}/values:batchUpdate`;
+    await client.request({ url, method: "POST", data: { valueInputOption: "USER_ENTERED", data } });
+  }
 }
 
 function quoteTab(tab: string): string {
@@ -64,20 +74,36 @@ export class SheetsDb {
     return rowsToRecords(table, columns, data);
   }
 
-  /**
-   * Writes one field of one row. Before writing it re-checks the headers and
-   * confirms the row still holds the same record (by the table's identity
-   * columns), so it can never write into the wrong column or the wrong row.
-   */
+  /** Writes one field of one row. See updateFields. */
   async updateField(
     table: TableSchema,
     record: SheetRecord,
     key: string,
     value: CellValue,
   ): Promise<void> {
-    const col = getColumn(table, key);
-    const invalid = validateValue(col, value);
-    if (invalid) throw new Error(invalid);
+    await this.updateFields(table, record, { [key]: value });
+  }
+
+  /**
+   * Writes several fields of one row in a single request. Before writing it:
+   * 1. validates every value against the schema (no formula columns, valid enums),
+   * 2. re-reads the header row and finds columns by header text,
+   * 3. confirms the row still holds the same record (the table's identity columns),
+   * 4. if `expected` is given, confirms each changed field still holds the value the
+   *    user saw, so two people editing at once can't silently overwrite each other.
+   */
+  async updateFields(
+    table: TableSchema,
+    record: SheetRecord,
+    changes: Record<string, CellValue>,
+    expected?: Record<string, CellValue>,
+  ): Promise<void> {
+    const keys = Object.keys(changes);
+    if (keys.length === 0) return;
+    for (const key of keys) {
+      const invalid = validateValue(getColumn(table, key), changes[key]);
+      if (invalid) throw new Error(invalid);
+    }
 
     const id = spreadsheetId(table.spreadsheet);
     const tab = quoteTab(table.tab);
@@ -86,13 +112,27 @@ export class SheetsDb {
 
     const n = record.rowNumber;
     const [row = []] = await this.transport.getValues(id, `${tab}!A${n}:ZZ${n}`);
-    const expected = Object.fromEntries(table.identity.map((k) => [k, record.values[k]]));
-    if (!identityMatches(table, columns, row, expected)) {
-      throw new RowMovedError(table, n, expected);
+    const identity = Object.fromEntries(table.identity.map((k) => [k, record.values[k]]));
+    if (!identityMatches(table, columns, row, identity)) {
+      throw new RowMovedError(table, n, identity);
     }
 
-    const cell = `${tab}!${columnLetter(columns.get(key)! + 1)}${n}`;
-    await this.transport.updateValues(id, cell, [[value]]);
+    if (expected) {
+      const conflicts = keys.filter((key) => {
+        if (!(key in expected)) return false;
+        const current = parseCell(getColumn(table, key), row[columns.get(key)!]);
+        return !sameValue(current, expected[key]);
+      });
+      if (conflicts.length) throw new ConflictError(table, conflicts.map((k) => getColumn(table, k).header));
+    }
+
+    await this.transport.batchUpdateValues(
+      id,
+      keys.map((key) => ({
+        range: `${tab}!${columnLetter(columns.get(key)! + 1)}${n}`,
+        values: [[changes[key]]],
+      })),
+    );
   }
 }
 
