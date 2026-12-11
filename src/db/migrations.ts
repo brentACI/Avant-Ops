@@ -475,4 +475,26 @@ create table if not exists "db_routing" (
 );
 `,
   },
+  {
+    id: "0009_my_gmail",
+    sql: `
+create table if not exists "my_gmail" (
+  "_sheet_row" integer,
+  "thread_id" text,
+  "status" text,
+  "bucket" text,
+  "from" text,
+  "subject" text,
+  "summary" text,
+  "suggestion" text,
+  "draft" text,
+  "received_at" text,
+  "last_message_id" text,
+  "done_note" text,
+  "updated_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "my_gmail_identity" on "my_gmail" ("thread_id");
+`,
+  },
 ];

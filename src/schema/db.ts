@@ -182,6 +182,7 @@ export const SETTING_GROUPS = [
   { id: "sales", title: "Wholesale", text: "The Wholesale tab: follow-up timing and the sample box sent to new shops." },
   { id: "vat", title: "Monthly VAT export", text: "The CSV of last month's EU (NL-fulfilled) orders with their VAT invoice numbers, emailed on the 1st. Same columns as the old VAT Orders Monthly Report sheet." },
   { id: "fulfillment", title: "Fulfillment costs", text: "Finance → Fulfillment: how 3PL invoices are read and converted." },
+  { id: "myGmail", title: "My Gmail", text: "The inbox-zero desk for the desk mailbox owner's own inbox (only they see it)." },
   { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, and the Marketing Director cost per week." },
 ] as const;
 
@@ -209,6 +210,7 @@ export const SETTING_DEFS = [
   { key: "alerts.to", group: "alerts", label: "Send error alerts to (comma-separated emails)", default: "admin@avantclimbing.com" },
   { key: "report.dailyTo", group: "reports", label: "Daily sales report: send to (comma-separated emails)", default: "" },
   { key: "report.weeklyTo", group: "reports", label: "Weekly retail report: send to (comma-separated emails)", default: "" },
+  { key: "myGmail.autoArchive", group: "myGmail", label: "Archive Filtered mail in Gmail automatically (Yes / No). It's labeled \"HQ filtered\" so you can find it.", default: "No" },
   { key: "report.monthlyTo", group: "reports", label: "Monthly report: email to when marked final (comma-separated emails)", default: "" },
   { key: "report.categories", group: "reports", label: "Monthly report categories: Name = words in the product title or SKU prefixes; separate categories with ;", default: "TRS = trs, top rope; LRS = lrs, lead rope; Multipitch = multipitch, multi-pitch" },
   { key: "report.lowCoverDays", group: "reports", label: "Daily report: list SKUs with fewer than this many days of stock", default: "90" },
@@ -494,6 +496,29 @@ export const shopifyInventory: TableSchema = {
  * The home screen shows the latest daily one; the email is built from the same data.
  * `data` is the report as JSON (see src/lib/reports.ts).
  */
+/** My Gmail (src/lib/my-gmail.ts): one row per thread in the desk mailbox's inbox. */
+export const myGmail: TableSchema = {
+  name: "My Gmail",
+  spreadsheet: "db",
+  tab: "My Gmail",
+  headerRow: 1,
+  identity: ["threadId"],
+  columns: [
+    { key: "threadId", header: "Gmail Thread", type: "string", required: true },
+    { key: "status", header: "Status", type: "enum", options: ["open", "done"], required: true },
+    { key: "bucket", header: "Bucket", type: "enum", options: ["Needs you", "FYI", "Filtered"] },
+    { key: "from", header: "From", type: "string" },
+    { key: "subject", header: "Subject", type: "string" },
+    { key: "summary", header: "Summary", type: "string" },
+    { key: "suggestion", header: "Suggested Next Step", type: "string" },
+    { key: "draft", header: "Draft Reply", type: "string" },
+    { key: "receivedAt", header: "Received At", type: "string" },
+    { key: "lastMessageId", header: "Last Message", type: "string" },
+    { key: "doneNote", header: "Done How", type: "string" },
+    { key: "updatedAt", header: "Updated At", type: "string" },
+  ],
+};
+
 export const MONTHLY_REPORT_STATUSES = ["Draft", "Final"] as const;
 
 /** One row per month: the monthly report's frozen numbers (JSON), Brent's key takeaways, and whether it's final. */
@@ -753,6 +778,7 @@ export const DB_TABLES = [
   shopifyInventory,
   reports,
   monthlyReports,
+  myGmail,
   notes,
   productIssues,
   issueComments,
