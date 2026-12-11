@@ -1,3 +1,4 @@
+import { ColumnPicker } from "@/components/ColumnPicker";
 import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -15,7 +16,6 @@ import { cogsMismatch } from "@/lib/cogs-check";
 import { pickColumns, readPref } from "@/lib/prefs";
 import { DEFAULT_PRODUCT_COLUMNS, PRODUCT_COLUMN_KEYS, PRODUCT_COLUMN_LABELS, type ProductColumn } from "@/lib/product-columns";
 import { saveProductColumns } from "./actions";
-import { PendingButton } from "@/components/PendingButton";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -101,21 +101,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
           </Link>
         ))}
       </nav>
-      <details className="col-picker">
-        <summary className="button secondary">Columns ({cols.length})</summary>
-        <form action={saveProductColumns} className="col-picker-panel">
-          <p className="muted small">Pick what the table shows. Saved for you on every device.</p>
-          <div className="col-picker-grid">
-            {PRODUCT_COLUMN_KEYS.map((k) => (
-              <label key={k}><input type="checkbox" name="col" value={k} defaultChecked={cols.includes(k)} /> {PRODUCT_COLUMN_LABELS[k]}</label>
-            ))}
-          </div>
-          <div className="row-actions">
-            <PendingButton pendingText="Saving…">Save view</PendingButton>
-            <button type="submit" name="reset" value="1" className="secondary">Reset to default</button>
-          </div>
-        </form>
-      </details>
+      <ColumnPicker all={PRODUCT_COLUMN_KEYS} labels={PRODUCT_COLUMN_LABELS} chosen={cols} save={saveProductColumns} />
       <form method="get" action="/labels">
       <div className="bulk-bar sel-toolbar">
         <span className="sel-hint muted">{shown.length} products. Tick rows (shift-click for a range) to act on them.</span>
