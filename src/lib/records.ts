@@ -6,6 +6,7 @@ import { changeLog, cogsHistory, products, settings, SETTING_DEFS, SETTING_GROUP
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 import { changeLogRows, logChanges } from "./changelog";
 import { sameValue, validateValue } from "./schema";
+import { rememberSave } from "./undo-cookie";
 import type { SheetsDb } from "./sheets";
 
 type Values = Record<string, CellValue>;
@@ -25,8 +26,10 @@ export async function saveRecord(
 ): Promise<string | null> {
   const before = await db.updateFields(table, record, changes, expected);
   const warnings: string[] = [];
+  const now = new Date();
   try {
-    await logChanges(db, email, table, recordId(table, record.values), before, changes);
+    await logChanges(db, email, table, recordId(table, record.values), before, changes, now);
+    await rememberSave(now.toISOString());
   } catch (e) {
     warnings.push(`Saved, but the Change Log entry failed: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -85,7 +88,10 @@ export async function saveRecordEdits(
       const changedKeys = Object.keys(e.changes).filter((k) => !sameValue(befores[i][k] ?? null, e.changes[k]));
       return changeLogRows(email, table, recordId(table, e.record.values), befores[i], Object.fromEntries(changedKeys.map((k) => [k, e.changes[k]])), now);
     });
-    if (log.length) await db.appendRows(changeLog, log);
+    if (log.length) {
+      await db.appendRows(changeLog, log);
+      await rememberSave(now.toISOString());
+    }
   } catch (e) {
     warnings.push(`Saved, but the Change Log entry failed: ${e instanceof Error ? e.message : String(e)}`);
   }
