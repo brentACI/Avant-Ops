@@ -96,9 +96,9 @@ async function wrap(fn: (email: string) => Promise<DeskResult>): Promise<DeskRes
   }
 }
 
-export async function runDeskAction(id: string, i: number, mode: RunMode): Promise<DeskResult> {
+export async function runDeskAction(id: string, i: number, mode: RunMode, noSignature = false): Promise<DeskResult> {
   return wrap(async (email) => {
-    const ticket = await runAction(deskDeps(), id, i, mode, email);
+    const ticket = await runAction(deskDeps(), id, i, mode, email, { noSignature });
     refresh(); // a ticket can close when its last action runs
     return { ticket };
   });
@@ -116,12 +116,36 @@ export async function undoDeskEdit(id: string, i: number): Promise<DeskResult> {
   return wrap(async (email) => ({ ticket: await undoEdit(deskDeps(), id, i, email) }));
 }
 
-export async function approveAllDesk(id: string): Promise<DeskResult> {
+export async function approveAllDesk(id: string, noSignature = false): Promise<DeskResult> {
   return wrap(async (email) => {
-    const r = await approveAll(deskDeps(), id, email);
+    const r = await approveAll(deskDeps(), id, email, { noSignature });
     refresh(); // the ticket may have closed
     return { ticket: r.ticket, message: r.message, warn: r.warn };
   });
+}
+
+export interface ThreadText {
+  messages?: { from: string; date: string; text: string }[];
+  error?: string;
+}
+
+/**
+ * The email thread's full text, read from Gmail by the app, so someone on the desk without access to
+ * the mailbox can still read the whole conversation. Read only.
+ */
+export async function loadThreadText(id: string): Promise<ThreadText> {
+  const user = await getCurrentUser("cs.view");
+  if (!user) return { error: NO_ACCESS };
+  try {
+    const deps = deskDeps();
+    const t = await getTicket(deps.db, id);
+    if (!t.threadId) return { error: "This ticket has no email thread." };
+    const msgs = await deps.mail().thread(t.threadId);
+    if (!msgs.length) return { error: "The thread is gone from Gmail (deleted?)." };
+    return { messages: msgs.map((m) => ({ from: m.from, date: m.date, text: m.text.slice(0, 20_000) })) };
+  } catch (e) {
+    return { error: msg(e) };
+  }
 }
 
 /** Draft edits (To, Cc, Subject, body), saved when a field loses focus. */

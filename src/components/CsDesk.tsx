@@ -17,6 +17,8 @@ import {
   deskActivitySince,
   replanDesk,
   runDeskAction,
+  loadThreadText,
+  type ThreadText,
   saveDeskAnswers,
   saveDeskDraft,
   uploadDeskAttachments,
@@ -242,6 +244,8 @@ export function CsDesk({ initial }: { initial: DeskData }) {
     }
   };
 
+  // "Send without my signature": one send of one ticket only, never saved.
+  const [noSig, setNoSig] = useState<string | null>(null);
   const run = async (tk: Ticket, i: number, mode?: "draft") => {
     const a = tk.actions?.[i];
     if (!a) return;
@@ -253,7 +257,8 @@ export function CsDesk({ initial }: { initial: DeskData }) {
     setConfirmCancel(null);
     await withBusy(key, async () => {
       if (isMail(a)) await flushDraft(tk);
-      apply(await runDeskAction(tk.id, i, mode === "draft" ? "draft" : "send"));
+      apply(await runDeskAction(tk.id, i, mode === "draft" ? "draft" : "send", isMail(a) && noSig === tk.id));
+      if (isMail(a)) setNoSig(null);
     });
   };
 
@@ -261,7 +266,8 @@ export function CsDesk({ initial }: { initial: DeskData }) {
     await withBusy(`${tk.id}:all`, async () => {
       await flushDraft(tk);
       setAllHint({ text: "Working…", warn: false });
-      const r = await approveAllDesk(tk.id);
+      const r = await approveAllDesk(tk.id, noSig === tk.id);
+      setNoSig(null);
       if (r.ticket) putTicket(r.ticket);
       setAllHint(r.error ? { text: r.error, warn: true } : { text: r.message ?? "", warn: !!r.warn });
     });
@@ -465,6 +471,8 @@ export function CsDesk({ initial }: { initial: DeskData }) {
               planHint={planHint}
               saveHint={saveHint}
               signedAs={data.signedAs}
+              noSig={noSig === t.id}
+              onNoSig={(on) => setNoSig(on ? t.id : null)}
               brandAssets={data.brandAssets}
               onUpload={(fd) => withBusy(`${t.id}:attach`, async () => apply(await uploadDeskAttachments(t.id, fd)))}
               onAttachBrand={(path) => withBusy(`${t.id}:attach`, async () => apply(await attachBrandAsset(t.id, path)))}
@@ -495,6 +503,41 @@ export function CsDesk({ initial }: { initial: DeskData }) {
   );
 }
 
+/** "See full text": the whole email thread, read by the app (for desk helpers without Gmail access). */
+function FullText({ id }: { id: string }) {
+  const [state, setState] = useState<ThreadText | "loading" | null>(null);
+  if (!state)
+    return (
+      <button
+        type="button"
+        className="linkish"
+        onClick={async () => {
+          setState("loading");
+          setState(await loadThreadText(id));
+        }}
+      >
+        See full text
+      </button>
+    );
+  if (state === "loading") return <div className="hint">Reading the email thread…</div>;
+  if (state.error) return <div className="hint warn">{state.error}</div>;
+  return (
+    <div className="fulltext">
+      <button type="button" className="linkish" onClick={() => setState(null)}>
+        Hide full text
+      </button>
+      {state.messages!.map((m, i) => (
+        <div key={i} className="fulltext-msg">
+          <div className="hint">
+            <b>{m.from}</b> · {m.date}
+          </div>
+          <pre>{m.text}</pre>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function TicketView(p: {
   t: Ticket;
   form: Form;
@@ -505,6 +548,8 @@ function TicketView(p: {
   planHint: Hint;
   saveHint: Hint;
   signedAs: string;
+  noSig: boolean;
+  onNoSig: (on: boolean) => void;
   brandAssets: StoredFile[] | null;
   onUpload: (fd: FormData) => void;
   onAttachBrand: (path: string) => void;
@@ -592,6 +637,7 @@ function TicketView(p: {
               ))}
             </ul>
           )}
+          {t.threadId && <FullText key={t.id} id={t.id} />}
         </div>
 
         {o.name && (
@@ -681,8 +727,11 @@ function TicketView(p: {
               onRemove={p.onRemoveAttachment}
             />
             <div className="signed-as">
-              <div className="hint">Your signature is added when you send:</div>
-              <pre>{p.signedAs}</pre>
+              <div className="hint">{p.noSig ? "Sent without your signature (this email only)." : "Your signature is added when you send:"}</div>
+              {!p.noSig && <pre>{p.signedAs}</pre>}
+              <label className="hint nosig">
+                <input type="checkbox" checked={p.noSig} disabled={ro} onChange={(e) => p.onNoSig(e.target.checked)} /> Leave the signature off this email
+              </label>
             </div>
           </div>
         )}
