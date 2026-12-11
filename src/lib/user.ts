@@ -41,6 +41,8 @@ export function isAllowed(email: string, domain = allowedDomain()): boolean {
 
 /** The signed-in Avant email, or null. */
 export async function getSignedInEmail(): Promise<string | null> {
+  // The Claude connector service runs WITHOUT IAP, so anyone could send IAP's header there: never trust it.
+  if (process.env.MCP_ONLY === "1") return null;
   const h = await headers();
   const email =
     parseIapEmail(h.get("x-goog-authenticated-user-email")) ??
@@ -86,4 +88,17 @@ export async function getCurrentUser(permission?: Permission): Promise<AppUser |
   const user = await getAppUser();
   if (!user) return null;
   return !permission || user.can(permission) ? user : null;
+}
+
+/**
+ * A person by email, with their roles from the Users tab: for the Claude connector, where sign-in is
+ * the connector's own Google sign-in, not IAP. No "View as". Null if not an Avant account.
+ */
+export async function userForEmail(email: string): Promise<AppUser | null> {
+  const e = email.trim().toLowerCase();
+  if (!isAllowed(e)) return null;
+  const { rows, matrix, names } = await loadAccess();
+  const { roles, setupMode } = resolveRoles(e, rows);
+  const perms = permissionsFor(roles, matrix);
+  return { email: e, name: names[e], roles, realRoles: roles, setupMode, can: (p) => perms.has(p) };
 }

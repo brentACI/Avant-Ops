@@ -173,17 +173,19 @@ Phases:
 Settled 2026-12-11: Trello board above; Marketing sees sales only in its weekly report; summary
 recipients are a Setting.
 
-### 15. Claude connector for the desk (added 2026-12-11)
+### 15. Claude connector for the desk (added 2026-12-11, built; needs SETUP §12)
 
-Talk to Claude (chat or voice, on desktop or phone) and work through customer service tickets, as in
-the old desk artifact. The app gets a remote MCP server (`/mcp`) that Brent adds as a custom connector
-in Claude. Tools: list open tickets, read one (summary, facts, draft, actions), edit the draft, answer
-questions / update the plan, approve or skip an action, close or reopen. Each one goes through the same
-code and guardrails as the desk screen and is logged under the signed-in person.
-- Sign-in: Claude's servers can't pass IAP, so `/mcp` needs its own OAuth (Google sign-in, Avant
-  accounts only, same roles) and an IAP exception for that one path.
+Talk to Claude (chat, on desktop or phone) and work through customer service tickets, as in the old desk
+artifact. Remote MCP server at `/api/mcp`, added in Claude as a custom connector.
+- Tools: list_tickets, get_ticket, edit_draft, answer_questions (optionally "update the plan"),
+  run_action, skip_action, approve_all, set_ticket_status, check_inbox_now. Same code and guardrails as the
+  desk screen, signed with the person's email. View roles get only the reading tools.
+- Sign-in: OAuth 2.1 with dynamic registration and PKCE; Google sign-in, avantclimbing.com accounts only,
+  roles re-checked on every call. Stateless signed tokens (key in Secret Manager). Only Claude's own
+  redirect addresses are accepted.
+- Runs as a second Cloud Run service (`avant-hq-connector`, `MCP_ONLY=1`, no IAP) where only the connector
+  paths answer; the IAP header is ignored there.
 - Later: the same connector for other areas (POs, inventory questions, marketing week entry).
-- Until then Claude can read the CS Tickets tab.
 
 ### 16. Phone-friendly (added 2026-12-11)
 
