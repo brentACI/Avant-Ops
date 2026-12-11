@@ -574,3 +574,61 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .po-close label.block { flex-direction: row; font-size: 13px; color: var(--charcoal); max-width: 640px; }
 .pill-partial { background: #fff1c9; color: #7a5600; margin-left: 6px; }
 .pill-received { background: #e2f0e4; color: #1f6b2e; }
+
+/* ---------- Phones and small tablets ---------- */
+.nav-toggle { display: none; }
+.navwrap { display: contents; }
+@media (max-width: 760px) {
+  body { font-size: 15px; -webkit-text-size-adjust: 100%; }
+  .topbar { flex-wrap: nowrap; padding: 8px 14px; padding-top: max(8px, env(safe-area-inset-top)); position: sticky; top: 0; z-index: 50; }
+  .brand img { height: 30px; }
+  .navwrap { display: block; margin-left: auto; }
+  .nav-toggle { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: var(--charcoal); border: 1px solid #cfcfca; padding: 8px 12px; min-height: 40px; }
+  .nav-toggle:hover { background: #fff; color: var(--red-2); }
+  .burger, .burger::before, .burger::after { display: block; width: 16px; height: 2px; background: currentColor; border-radius: 1px; position: relative; }
+  .burger::before, .burger::after { content: ""; position: absolute; left: 0; }
+  .burger::before { top: -5px; }
+  .burger::after { top: 5px; }
+  .navwrap.open .burger { background: transparent; }
+  .navwrap.open .burger::before { top: 0; transform: rotate(45deg); }
+  .navwrap.open .burger::after { top: 0; transform: rotate(-45deg); }
+  .topbar nav { display: none; }
+  .navwrap.open nav { display: flex; flex-direction: column; flex-wrap: nowrap; position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 10px 24px rgba(0, 0, 0, .12); padding: 6px 10px 12px; max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .navwrap.open nav a { padding: 12px 10px; font-size: 16px; border-bottom: 1px solid #f0eeec; justify-content: space-between; display: flex; }
+  .content { padding: 16px 14px 40px; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  h1 { font-size: 20px; }
+  /* 16px inputs stop iPhone Safari from zooming in on focus; bigger tap targets. */
+  select, input, textarea { font-size: 16px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select { min-height: 40px; }
+  button, .button { min-height: 40px; padding: 9px 14px; }
+  input[type="checkbox"] { width: 20px; height: 20px; }
+  .search { flex-wrap: wrap; }
+  .search input { width: 100%; flex: 1 1 200px; }
+  .page-head { align-items: flex-start; }
+  .page-head .actions { width: 100%; }
+  .fields { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .po-status label, .fields label { font-size: 13px; }
+  .card, .line { padding: 12px; overflow-x: auto; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { padding: 10px; }
+  .kpi-value { font-size: 20px; }
+  .cards { grid-template-columns: 1fr; }
+  /* Sub-tabs and filter chips scroll sideways instead of widening the page. */
+  .subnav { overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .subnav::-webkit-scrollbar { display: none; }
+  .subnav a { flex: none; padding: 10px 12px; }
+  .filters a { padding: 7px 12px; }
+  /* Wide tables scroll inside their box, with the first column pinned so you know which row you're on. */
+  .table-wrap { max-height: none; -webkit-overflow-scrolling: touch; }
+  .table-wrap .grid th:first-child:not(:has(input[type="checkbox"])),
+  .table-wrap .grid td:first-child:not(:has(input[type="checkbox"])) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 var(--line); }
+  .table-wrap .grid th:first-child:not(:has(input[type="checkbox"])) { z-index: 3; background: #efefeb; }
+  .grid th, .grid td { padding: 8px 10px; }
+  .sticky-actions { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .viewas-banner { bottom: max(14px, env(safe-area-inset-bottom)); }
+  /* Two-column layouts stack. */
+  .two-col, .sales-actions, .wh-summary, .board, .settings-group .fields, .brand-files { grid-template-columns: minmax(0, 1fr); }
+  /* A table that isn't in a scroll box gets one of its own. */
+  .content table.grid:not(.table-wrap > .grid) { display: block; max-width: 100%; overflow-x: auto; }
+  .grid.narrow { min-width: 0; }
+}
