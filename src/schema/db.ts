@@ -48,9 +48,9 @@ export const products: TableSchema = {
     { key: "heightIn", header: "Height (in)", type: "number" },
     { key: "widthIn", header: "Width (in)", type: "number" },
     { key: "lengthIn", header: "Length (in)", type: "number" },
-    // Ticks on the launch checklist ("- [x] Step — ✓ name date" lines), shown while the product is Draft.
     // Products launched together (e.g. "1012-G2 Teal/Grey") share one launch checklist. Blank = its own.
     { key: "launchGroup", header: "Launch Group", type: "string", addedLater: true },
+    // Ticks on the launch checklist ("- [x] Step — ✓ name date" lines), shown while the product is Draft.
     { key: "launchChecklist", header: "Launch Checklist", type: "string", addedLater: true },
   ],
 };
