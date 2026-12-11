@@ -15,6 +15,9 @@ import { addTickets, parseTicketImport } from "@/lib/cs/store";
 import { addIssues, parseTrello } from "@/lib/issues";
 import { addNotes } from "@/lib/note-import";
 import { addImportedNotes, parseProductNotes } from "@/lib/product-notes";
+import { parseProductData, planProductData } from "@/lib/product-import";
+import { saveRecordEdits } from "@/lib/records";
+import { products } from "@/schema/db";
 
 export interface ImportResult {
   ok: boolean;
@@ -165,6 +168,30 @@ export async function importShops(_prev: ImportResult | null, form: FormData): P
     refresh();
     const skipped = rows.length - add.length;
     return { ok: true, message: `Added ${add.length} shop${add.length === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
+  } catch (e) {
+    return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/** Fills blank customs and dimension fields on products from a .json list (sku + fields). Never overwrites. */
+export async function importProductData(_prev: ImportResult | null, form: FormData): Promise<ImportResult> {
+  const user = await getCurrentUser("import");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose a .json file first." };
+  try {
+    const rows = parseProductData(JSON.parse(await file.text()));
+    const db = getDb();
+    const { edits, differs, unknown } = planProductData(rows, await db.readTable(products));
+    const cells = edits.reduce((n, e) => n + Object.keys(e.changes).length, 0);
+    const { warning } = await saveRecordEdits(db, user.email, products, edits, "Warehouse data import");
+    refresh();
+    const log = [
+      ...(differs.length ? [`Left alone (the app already has a different value):`, ...differs] : []),
+      ...(unknown.length ? [`Not in the app, skipped: ${unknown.join(", ")}`] : []),
+      ...(warning ? [warning] : []),
+    ];
+    return { ok: true, message: `Filled ${cells} blank field${cells === 1 ? "" : "s"} on ${edits.length} product${edits.length === 1 ? "" : "s"}. Each is in that product's History.`, log };
   } catch (e) {
     return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
   }
