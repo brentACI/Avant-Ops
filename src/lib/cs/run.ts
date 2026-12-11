@@ -104,16 +104,16 @@ export async function runAction(deps: DeskDeps, id: string, i: number, mode: Run
       const box = deps.mail();
       if (mode === "draft") {
         const r = await box.draft(mail);
-        await set({ state: "done", result: { text: "Saved as a draft in Gmail. Send it from there.", url: r.url } });
+        await set({ state: "done", result: { text: "Saved as a draft in Gmail. Send it from there.", url: r.url, body } });
       } else {
         const r = await box.send(mail);
-        await set({ state: "done", result: { text: "Sent.", url: r.url } });
+        await set({ state: "done", result: { text: "Sent.", url: r.url, body } });
         const threadId = r.threadId || t.threadId;
         try {
           if (threadId) await box.archive(threadId);
-          await set({ result: { text: "Sent, archived and marked read.", url: r.url } });
+          await set({ result: { text: "Sent, archived and marked read.", url: r.url, body } });
         } catch (e) {
-          await set({ result: { text: `Sent. Couldn't archive the thread: ${errText(e, "Gmail")}`, url: r.url } });
+          await set({ result: { text: `Sent. Couldn't archive the thread: ${errText(e, "Gmail")}`, url: r.url, body } });
         }
       }
     } else if (a.type === "archive") {

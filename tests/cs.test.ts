@@ -89,6 +89,8 @@ describe("running actions", () => {
     // Signed by the sender, not by the signature the draft was written with.
     expect(mail.sent[0].body).toMatch(/\n\n----\nMantas\nOperations\nAvant Climbing Innovations\nwww\.avantclimbing\.com$/);
     expect(mail.sent[0].body.match(/^----$/gm)).toHaveLength(1);
+    // The text that went out is kept on the action, so a later draft on a reopened ticket isn't shown as sent.
+    expect(t.actions![0].result?.body).toBe(mail.sent[0].body);
     const log = await db.readTable(changeLog);
     expect(log.at(-1)!.values).toMatchObject({ table: csTickets.name, recordId: "demo-maya", field: "Send reply", oldValue: "pending" });
   });

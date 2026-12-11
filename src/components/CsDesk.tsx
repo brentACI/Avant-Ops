@@ -508,7 +508,9 @@ function TicketView(p: {
   const closed = t.status === "done";
   const acts = t.actions ?? [];
   const pend = acts.filter((a) => a.state !== "done" && a.state !== "skipped").length;
-  const sent = acts.find((a) => isMail(a) && a.state === "done");
+  // Replies already sent, and whether a newer one is still waiting (a reopened ticket has both).
+  const sentMail = acts.filter((a) => isMail(a) && a.state === "done");
+  const replyPending = acts.some((a) => isMail(a) && a.state !== "done" && a.state !== "skipped");
   const qs = t.questions ?? [];
   const fmtClosed = t.closedAt ? new Date(t.closedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 
@@ -607,13 +609,25 @@ function TicketView(p: {
           </div>
         )}
 
-        {sent && d?.body != null && (
-          <div className="card">
-            <h3>{/draft/i.test(sent.result?.text ?? "") ? "Reply saved as a draft" : "Reply sent"}</h3>
-            <details>
-              <summary>Show what was sent</summary>
-              <pre style={{ whiteSpace: "pre-wrap", font: "inherit", margin: "10px 0 0" }}>{d.body}</pre>
-            </details>
+        {sentMail.map((sent, k) => (
+          <div className="card" key={k}>
+            <h3>
+              {/draft/i.test(sent.result?.text ?? "") ? "Reply saved as a draft" : replyPending ? "Earlier reply sent" : "Reply sent"}
+              {sent.at ? <span className="hint"> · {new Date(sent.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span> : null}
+            </h3>
+            {sent.result?.body ? (
+              <details>
+                <summary>Show what was sent</summary>
+                <pre style={{ whiteSpace: "pre-wrap", font: "inherit", margin: "10px 0 0" }}>{sent.result.body}</pre>
+              </details>
+            ) : !replyPending && d?.body != null ? (
+              <details>
+                <summary>Show what was sent</summary>
+                <pre style={{ whiteSpace: "pre-wrap", font: "inherit", margin: "10px 0 0" }}>{d.body}</pre>
+              </details>
+            ) : (
+              <div className="hint">The text of this reply is in Gmail.</div>
+            )}
             {safeUrl(sent.result?.url) && (
               <div className="hint">
                 <a href={safeUrl(sent.result?.url)!} target="_blank" rel="noopener noreferrer">
@@ -622,9 +636,9 @@ function TicketView(p: {
               </div>
             )}
           </div>
-        )}
+        ))}
 
-        {d?.body != null && !sent && (
+        {d?.body != null && (replyPending || !sentMail.length) && (
           <div className="card">
             <h3>Draft reply</h3>
             {(["to", "cc", "subject"] as const).map((k) => (
