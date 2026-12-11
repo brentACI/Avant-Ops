@@ -7,7 +7,7 @@
  * people can work the queue at once.
  */
 import { stripSignature } from "@/lib/cs/signature";
-import type { StoredFile } from "@/lib/files";
+import { BRAND_LABELS, type StoredFile } from "@/lib/files";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   approveAllDesk,
@@ -1011,7 +1011,7 @@ function Attachments(p: {
                 <option value="">Attach a logo…</option>
                 {unused.map((b) => (
                   <option key={b.path} value={b.path}>
-                    {b.path.startsWith("brand/print/") ? "Print" : "Web"}: {b.name}
+                    {BRAND_LABELS[b.path.split("/")[1] as keyof typeof BRAND_LABELS] ?? "Brand"}: {b.name}
                   </option>
                 ))}
               </select>

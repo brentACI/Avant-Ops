@@ -17,7 +17,7 @@ export async function uploadBrandAssets(form: FormData): Promise<BrandResult> {
   const store = getFiles();
   if (!store) return { error: "File storage isn't set up yet (docs/SETUP.md §11)." };
   const kind = String(form.get("kind")) as BrandKind;
-  if (!BRAND_KINDS.includes(kind)) return { error: "Choose Web or Print." };
+  if (!BRAND_KINDS.includes(kind)) return { error: "Choose Web, Print or Black & white." };
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return { error: "Choose a file first." };
   const big = files.find((f) => f.size > MAX_FILE_BYTES);
