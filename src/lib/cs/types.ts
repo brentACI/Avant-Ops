@@ -103,6 +103,8 @@ export interface Ticket {
   answers?: string[];
   brentNote?: string;
   lastChange?: string;
+  /** Gmail message ids triage has already handled on this ticket's thread (replies after the first). */
+  seenMessageIds?: string[];
 }
 
 export interface CsSettings {
