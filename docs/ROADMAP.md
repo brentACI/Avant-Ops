@@ -248,7 +248,16 @@ months are Amsterdam time. Checked against November 2026: the same 156 orders, i
 amounts, plus #19402 (Nov 1, 2:20 AM Amsterdam) that the old script left out. Then switch off the
 "VAT Order Export" Apps Script trigger.
 
-### 20. ShipHero: send POs without typing (added 2026-12-11)
+### 20. ShipHero: send POs without typing (added 2026-12-11; first pass shipped)
+
+**Shipped (2026-12-11):** a "Send to ShipHero" button on each PO (asks first) creates the purchase order in
+ShipHero for the open US warehouse lines: SKU, US quantity, unit cost, product name, expected weight,
+PO number and date, the vendor if a ShipHero vendor has the same name, and the warehouse (Settings → POs →
+ShipHero warehouse, or the account's only one). The ShipHero PO id is saved on each line and blocks a
+second send. **Light touch (Brent, important):** the only write is `purchase_order_create`; no product,
+vendor or inventory data is ever written, and a test fails if any other ShipHero mutation appears.
+Not yet: syncing edits/cancels and reading received quantities back.
+
 
 When a PO is Ordered (or on a "Send to ShipHero" button), the app creates the matching purchase order
 in ShipHero through its API, so the US warehouse expects the stock with no manual entry: vendor,

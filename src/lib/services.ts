@@ -9,7 +9,7 @@ import type { JobDeps } from "./jobs";
 import { GmailDesk, type CsMail } from "./cs/gmail";
 import { GcsFiles, MemoryFiles, type FileStore } from "./files";
 import { DriveBackupStore, MemoryBackupStore, type BackupStore } from "./backup";
-import { shipheroConfigured, shipheroPing } from "./shiphero";
+import { shipheroConfigured, shipheroGraphql, shipheroPing } from "./shiphero";
 import { qbPing, qbStatus } from "./quickbooks";
 import { pgAvailable } from "./pg";
 import { askClaudeJson, claudeConfigured, type AskJson } from "./cs/claude";
@@ -166,4 +166,20 @@ export function checkDeps(): CheckDeps {
     shiphero: { configured: () => shipheroConfigured(), ping: () => shipheroPing() },
     quickbooks: { status: () => qbStatus(), ping: () => qbPing() },
   };
+}
+
+/** ShipHero GraphQL for POs; a stand-in in demo mode that answers the three calls the PO send makes. */
+export function getShipheroGql(): <T>(query: string, variables?: Record<string, unknown>) => Promise<T> {
+  if (!demo()) return (q, v) => shipheroGraphql(q, v);
+  return async <T,>(query: string, variables?: Record<string, unknown>) => {
+    if (query.includes("Warehouses")) return { account: { data: { warehouses: [{ id: "V2FyZWhvdXNlOjE=", identifier: "OTW Warehouse" }] } } } as T;
+    if (query.includes("Vendors")) return { vendors: { data: { edges: [] } } } as T;
+    const data = (variables?.data ?? {}) as { po_number?: string };
+    return { purchase_order_create: { purchase_order: { id: `UHVyY2hhc2VPcmRlcjo${Date.now() % 100000}`, po_number: data.po_number ?? "" } } } as T;
+  };
+}
+
+/** Whether ShipHero tokens are pasted (always in demo mode). */
+export async function shipheroReady(): Promise<boolean> {
+  return demo() ? true : shipheroConfigured();
 }
