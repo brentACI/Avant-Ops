@@ -5,6 +5,7 @@
 import type { ShopifyClient, ShopifyOrder } from "./shopify";
 import { dateInZone } from "./reports";
 import { deskDemoAnswer, deskDemoState, type DeskDemoState } from "./cs/demo";
+import { demoFulfillment } from "./demo-fulfillment";
 
 export interface DemoStore {
   locations: { id: string; name: string }[];
@@ -107,6 +108,24 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
       let data: unknown = deskDemoAnswer(desk, q, variables);
       if (data !== undefined) {
         // answered by the desk's demo store
+      } else if (q.includes("FulfillmentOrders")) {
+        const m = String(variables.q ?? "").match(/created_at:>=(\S+) created_at:<(\S+)/);
+        const money = (n: number) => ({ shopMoney: { amount: n.toFixed(2) } });
+        const nodes = demoFulfillment()
+          .orders.filter((o) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) < m[2]))
+          .map((o) => ({
+            name: o.name,
+            createdAt: o.createdAt,
+            cancelledAt: null,
+            test: false,
+            tags: o.warehouse === "NL" ? ["NL Fulfillment"] : [],
+            displayFulfillmentStatus: o.shipped ? "FULFILLED" : "UNFULFILLED",
+            currentSubtotalPriceSet: money(o.subtotal),
+            currentShippingPriceSet: money(o.shipping),
+            currentTotalDutiesSet: money(o.duties),
+            shippingAddress: { countryCodeV2: o.country },
+          }));
+        data = { orders: page(nodes) };
       } else if (q.includes("SalesKitVariants")) {
         // Every SKU exists in the demo store.
         const skus = [...String(variables.q ?? "").matchAll(/sku:"([^"]+)"/g)].map((m) => m[1]);

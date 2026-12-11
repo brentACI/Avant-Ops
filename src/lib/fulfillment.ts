@@ -1,10 +1,13 @@
 /**
- * Fulfillment cost tracker (roadmap 18), NL first. Reads 3PL Service Netherlands invoices from email
- * (the UBL XML attachment when there is one; otherwise Claude reads the PDF), saves each line, and
- * compares invoiced fulfillment, customs and broker fees with what NL customers paid for shipping and
- * duties, per month.
+ * Fulfillment cost tracker (roadmap 18): the importers. 3PL Service Netherlands invoices come by email
+ * (the UBL XML attachment when there is one; otherwise Claude reads the PDF) with billing detail files
+ * per order; the US warehouse (OTW) bills weekly through Bill.com with a CSV of per-order charges.
+ * Invoice lines go to "Fulfillment Invoice Lines", per-order charges to "Fulfillment Charges". The math
+ * is in fulfillment-kpi.ts.
  */
-import { fulfillmentInvoiceLines, FULFILLMENT_CATEGORIES } from "@/schema/db";
+import type { KpiOrder } from "./fulfillment-kpi";
+import { fulfillmentCharges, fulfillmentInvoiceLines, FULFILLMENT_CATEGORIES } from "@/schema/db";
+import { readDetailFile, classifyLine, type Charge } from "./fulfillment-detail";
 import type { SheetsDb } from "./sheets";
 import type { ShopifyClient } from "./shopify";
 
@@ -59,13 +62,6 @@ export function parseUblInvoice(xml: string): ParsedInvoice {
 }
 
 /** Which bucket a 3PL line goes in. Duties and import VAT are customs; clearance and advance-payment commission are broker fees. */
-export function classify(description: string): Category {
-  const d = description.toLowerCase();
-  if (/import dut|\bduty\b|\bduties\b|douane|invoerrecht|customs dut|import vat|import btw/.test(d)) return "Customs";
-  if (/commission|broker|clearance|inklaring|declaration|aangifte|customs fee|customs clearance/.test(d)) return "Broker";
-  if (/pick|pack|label|shipping|postage|parcel|fulfil|storage|opslag|handling|order|return|retour|inbound|receiv|pallet|dhl|ups|postnl|gls|dpd|fedex|freight|transport|surcharge|toeslag|fuel|material/.test(d)) return "Fulfillment";
-  return "Other";
-}
 
 export const CLAUDE_INVOICE_SYSTEM = `You read invoices from a Dutch 3PL warehouse (3PL Service Netherlands B.V.) for Avant Climbing.
 Return only JSON: {"number": "...", "date": "YYYY-MM-DD", "currency": "EUR", "lines": [{"lineNo": 1, "description": "...", "quantity": 1, "unitPrice": 2.5, "amount": 2.5, "orderRef": ""}]}.
@@ -110,8 +106,11 @@ export type ReadPdf = (system: string, prompt: string, pdf: Buffer) => Promise<u
  */
 export async function importNlInvoices(deps: { db: SheetsDb; mail: InvoiceMail; readPdf?: ReadPdf; query: string; max?: number; now?: Date }): Promise<string> {
   const { db, mail } = deps;
-  await db.ensureTables([fulfillmentInvoiceLines]);
+  await db.ensureTables([fulfillmentInvoiceLines, fulfillmentCharges]);
   const have = new Set((await db.readTable(fulfillmentInvoiceLines)).map((r) => `${r.values.warehouse}|${r.values.invoiceNumber}`));
+  const haveCharges = await chargeKeys(db);
+  let detailCount = 0;
+  const detailInvoices: string[] = [];
   const importedAt = (deps.now ?? new Date()).toISOString();
   const added: string[] = [];
   const skipped: string[] = [];
@@ -121,7 +120,8 @@ export async function importNlInvoices(deps: { db: SheetsDb; mail: InvoiceMail; 
     for (const m of await mail.thread(t)) {
       const files = await mail.files(m.id);
       const xmls = files.filter((f) => /\.xml$/i.test(f.name) || /xml/.test(f.type));
-      const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) && /factuur|invoice/i.test(f.name));
+      // "Invoice specification …pdf" is a summary of a detail spreadsheet, not another invoice.
+      const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) && /factuur|invoice/i.test(f.name) && !/specifica/i.test(f.name));
       const parsed: { inv: ParsedInvoice; source: string }[] = [];
       for (const x of xmls) {
         try {
@@ -164,7 +164,7 @@ export async function importNlInvoices(deps: { db: SheetsDb; mail: InvoiceMail; 
             unitPrice: l.unitPrice,
             amount: l.amount,
             currency: inv.currency,
-            category: classify(l.description),
+            category: classifyLine(l.description),
             orderRef: l.orderRef,
             source,
             gmailId: m.id,
@@ -174,110 +174,119 @@ export async function importNlInvoices(deps: { db: SheetsDb; mail: InvoiceMail; 
         added.push(inv.number);
         lineCount += inv.lines.length;
       }
+      // The detail spreadsheets (per parcel, per order pick, storage, DDP duties) for this invoice.
+      const numbers = new Set([...parsed.map((p) => p.inv.number), ...[...xmls, ...pdfs].map((f) => f.name.match(/(\d{5,})/)?.[1] ?? "").filter(Boolean)]);
+      const details = files.map((f) => ({ f, d: readDetailFile(f.name, f.data) })).filter((x) => x.d && x.d.kind !== "us-bill");
+      if (details.length && numbers.size === 1) {
+        const number = [...numbers][0];
+        if (!haveCharges.has(`NL|${number}`)) {
+          haveCharges.add(`NL|${number}`);
+          const rows = details.flatMap(({ f, d }, fi) => d!.charges.map((c, i) => chargeRow("NL", number, `${fi + 1}-${i + 1}`, c, f.name, m.id, importedAt)));
+          if (rows.length) await db.appendRows(fulfillmentCharges, rows);
+          detailCount += rows.length;
+          detailInvoices.push(number);
+        }
+      } else if (details.length) skipped.push(`detail files in a message with ${numbers.size} invoices (can't tell which invoice they belong to)`);
     }
   }
   const head = added.length ? `Imported ${added.length} 3PL NL invoice${added.length === 1 ? "" : "s"} (${lineCount} lines): ${added.join(", ")}.` : "No new 3PL NL invoices.";
-  return skipped.length ? `${head} Skipped: ${skipped.join("; ")}.` : head;
+  const detail = detailInvoices.length ? ` Per-order detail for ${detailInvoices.length} invoice${detailInvoices.length === 1 ? "" : "s"} (${detailCount} charges).` : "";
+  return skipped.length ? `${head}${detail} Skipped: ${skipped.join("; ")}.` : head + detail;
 }
 
-export interface NlOrder {
-  name: string;
-  createdAt: string;
-  subtotal: number;
-  shipping: number;
-  duties: number;
-  country: string;
+async function chargeKeys(db: SheetsDb): Promise<Set<string>> {
+  return new Set((await db.readTable(fulfillmentCharges)).map((r) => `${r.values.warehouse}|${r.values.invoiceNumber}`));
 }
 
-const NL_ORDERS = `query NlOrders($q: String!, $cursor: String) {
+function chargeRow(warehouse: string, invoiceNumber: string, n: string, c: Charge, file: string, gmailId: string, importedAt: string) {
+  return {
+    id: `${warehouse}-${invoiceNumber}-${n}`,
+    warehouse,
+    invoiceNumber,
+    chargeDate: c.date,
+    category: c.category,
+    description: c.description,
+    orderRef: c.orderRef,
+    country: c.country,
+    amount: c.amount,
+    currency: c.currency,
+    sourceFile: file.slice(0, 200),
+    gmailId,
+    importedAt,
+  };
+}
+
+/**
+ * Imports the US warehouse's (OTW, on ShipHero) weekly bills: the CSV attached to each Bill.com
+ * invoice email has every charge of the week, order charges with the order number. Each bill once.
+ */
+export async function importUsBills(deps: { db: SheetsDb; mail: InvoiceMail; query: string; max?: number; now?: Date }): Promise<string> {
+  const { db, mail } = deps;
+  await db.ensureTables([fulfillmentCharges]);
+  const have = await chargeKeys(db);
+  const importedAt = (deps.now ?? new Date()).toISOString();
+  const added: string[] = [];
+  let count = 0;
+  for (const t of await mail.search(deps.query, deps.max ?? 80)) {
+    for (const m of await mail.thread(t)) {
+      for (const f of (await mail.files(m.id)).filter((x) => /\.csv$/i.test(x.name))) {
+        const d = readDetailFile(f.name, f.data);
+        if (!d || d.kind !== "us-bill" || !d.billNumber || have.has(`US|${d.billNumber}`)) continue;
+        have.add(`US|${d.billNumber}`);
+        const rows = d.charges.map((c, i) => chargeRow("US", d.billNumber!, String(i + 1), c, f.name, m.id, importedAt));
+        // In chunks: a week can hold a thousand charges.
+        for (let i = 0; i < rows.length; i += 500) await db.appendRows(fulfillmentCharges, rows.slice(i, i + 500));
+        added.push(d.billNumber);
+        count += rows.length;
+      }
+    }
+  }
+  return added.length ? `Imported ${added.length} US warehouse bill${added.length === 1 ? "" : "s"} (${count} charges): ${added.join(", ")}.` : "No new US warehouse bills.";
+}
+
+const YEAR_ORDERS = `query FulfillmentOrders($q: String!, $cursor: String) {
   orders(first: 250, after: $cursor, query: $q, sortKey: CREATED_AT) {
     pageInfo { hasNextPage endCursor }
     nodes {
-      name createdAt cancelledAt test
+      name createdAt cancelledAt test tags displayFulfillmentStatus
       currentSubtotalPriceSet { shopMoney { amount } }
-      totalShippingPriceSet { shopMoney { amount } }
+      currentShippingPriceSet { shopMoney { amount } }
       currentTotalDutiesSet { shopMoney { amount } }
       shippingAddress { countryCodeV2 }
     }
   }
 }`;
 
-/** NL-fulfilled orders (by tag) created in [start, end). Cancelled and test orders are left out. */
-export async function fetchNlOrders(shop: ShopifyClient, tagName: string, start: string, end: string): Promise<NlOrder[]> {
-  const q = `tag:${JSON.stringify(tagName)} created_at:>=${start} created_at:<${end}`;
-  const out: NlOrder[] = [];
+/**
+ * Every order created in [start, end), for the fulfillment KPIs. Warehouse: NL when tagged with the NL
+ * tag, else US. Cancelled and test orders are left out; $0 orders (warranty, samples) stay, since they
+ * cost fulfillment too.
+ */
+export async function fetchYearOrders(shop: ShopifyClient, nlTag: string, start: string, end: string): Promise<KpiOrder[]> {
+  const q = `created_at:>=${start} created_at:<${end}`;
+  const out: KpiOrder[] = [];
   let cursor: string | null = null;
-  type Page = { orders: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: { name: string; createdAt: string; cancelledAt: string | null; test: boolean; currentSubtotalPriceSet: { shopMoney: { amount: string } } | null; totalShippingPriceSet: { shopMoney: { amount: string } } | null; currentTotalDutiesSet: { shopMoney: { amount: string } } | null; shippingAddress: { countryCodeV2: string } | null }[] } };
-  for (let page = 0; page < 40; page++) {
-    const d: Page = await shop.graphql<Page>(NL_ORDERS, { q, cursor });
+  const money = (m: { shopMoney: { amount: string } } | null) => Number(m?.shopMoney.amount ?? 0);
+  type Node = { name: string; createdAt: string; cancelledAt: string | null; test: boolean; tags: string[]; displayFulfillmentStatus: string; currentSubtotalPriceSet: { shopMoney: { amount: string } } | null; currentShippingPriceSet: { shopMoney: { amount: string } } | null; currentTotalDutiesSet: { shopMoney: { amount: string } } | null; shippingAddress: { countryCodeV2: string } | null };
+  type Page = { orders: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Node[] } };
+  const tag = nlTag.toLowerCase();
+  for (let page = 0; page < 80; page++) {
+    const d: Page = await shop.graphql<Page>(YEAR_ORDERS, { q, cursor });
     for (const o of d.orders.nodes) {
       if (o.cancelledAt || o.test) continue;
       out.push({
         name: o.name,
         createdAt: o.createdAt,
-        subtotal: Number(o.currentSubtotalPriceSet?.shopMoney.amount ?? 0),
-        shipping: Number(o.totalShippingPriceSet?.shopMoney.amount ?? 0),
-        duties: Number(o.currentTotalDutiesSet?.shopMoney.amount ?? 0),
+        subtotal: money(o.currentSubtotalPriceSet),
+        shipping: money(o.currentShippingPriceSet),
+        duties: money(o.currentTotalDutiesSet),
         country: o.shippingAddress?.countryCodeV2 ?? "",
+        warehouse: o.tags.some((t) => t.toLowerCase() === tag) ? "NL" : "US",
+        shipped: /FULFILLED/.test(o.displayFulfillmentStatus) && o.displayFulfillmentStatus !== "UNFULFILLED",
       });
     }
     if (!d.orders.pageInfo.hasNextPage) break;
     cursor = d.orders.pageInfo.endCursor;
   }
   return out;
-}
-
-export interface MonthRow {
-  month: string;
-  orders: number;
-  gross: number;
-  collectedShipping: number;
-  collectedDuties: number;
-  invoicedFulfillmentEur: number;
-  invoicedCustomsEur: number;
-  invoicedBrokerEur: number;
-  invoicedOtherEur: number;
-  invoicedUsd: number;
-  shippingRatio: number | null;
-  dutiesRatio: number | null;
-}
-
-const r2 = (n: number) => Math.round(n * 100) / 100;
-const monthOf = (iso: string, timeZone: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("en-CA", { timeZone }).slice(0, 7);
-
-/**
- * Per month: NL orders and what they collected, against invoiced 3PL costs (by invoice date). Amounts
- * not in EUR or USD are left out of the EUR columns. USD estimates use one rate (Settings).
- */
-export function monthlyNl(orders: NlOrder[], lines: { invoiceDate: string; amount: number; currency: string; category: Category }[], eurUsd: number, timeZone = "Europe/Amsterdam"): MonthRow[] {
-  const by = new Map<string, MonthRow>();
-  const row = (m: string) => {
-    let r = by.get(m);
-    if (!r) by.set(m, (r = { month: m, orders: 0, gross: 0, collectedShipping: 0, collectedDuties: 0, invoicedFulfillmentEur: 0, invoicedCustomsEur: 0, invoicedBrokerEur: 0, invoicedOtherEur: 0, invoicedUsd: 0, shippingRatio: null, dutiesRatio: null }));
-    return r;
-  };
-  for (const o of orders) {
-    const r = row(monthOf(o.createdAt, timeZone));
-    r.orders++;
-    r.gross += o.subtotal;
-    r.collectedShipping += o.shipping;
-    r.collectedDuties += o.duties;
-  }
-  for (const l of lines) {
-    const r = row(l.invoiceDate.slice(0, 7));
-    const eur = l.currency === "EUR" ? l.amount : l.currency === "USD" ? l.amount / eurUsd : 0;
-    if (l.category === "Fulfillment") r.invoicedFulfillmentEur += eur;
-    else if (l.category === "Customs") r.invoicedCustomsEur += eur;
-    else if (l.category === "Broker") r.invoicedBrokerEur += eur;
-    else r.invoicedOtherEur += eur;
-  }
-  for (const r of by.values()) {
-    for (const k of ["gross", "collectedShipping", "collectedDuties", "invoicedFulfillmentEur", "invoicedCustomsEur", "invoicedBrokerEur", "invoicedOtherEur"] as const) r[k] = r2(r[k]);
-    r.invoicedUsd = r2((r.invoicedFulfillmentEur + r.invoicedCustomsEur + r.invoicedBrokerEur + r.invoicedOtherEur) * eurUsd);
-    const fulUsd = r.invoicedFulfillmentEur * eurUsd;
-    const cusUsd = (r.invoicedCustomsEur + r.invoicedBrokerEur) * eurUsd;
-    r.shippingRatio = fulUsd > 0 ? r.collectedShipping / fulUsd : null;
-    r.dutiesRatio = cusUsd > 0 ? r.collectedDuties / cusUsd : null;
-  }
-  return [...by.values()].sort((a, b) => a.month.localeCompare(b.month));
 }

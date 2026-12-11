@@ -219,17 +219,24 @@ Replaces the "Winter 2026 Shop Outreach List" sheet (`1ELpDz2-…`, owned by the
   Shopify shows the box delivered, the follow-up email comes due). Later: draft the follow-up
   email with Claude, and a sample kit per region.
 
-### 18. Fulfillment cost tracker (added 2026-12-11, large; NL first pass shipped)
+### 18. Fulfillment cost tracker (added 2026-12-11, large; shipped 2026-12-11, both warehouses)
 
-**Shipped (2026-12-11), EU warehouse:** a morning job (and Scheduled jobs → Import 3PL NL invoices) reads
-3PL Service Netherlands invoice emails from Brent's mailbox (Gmail search in Settings → Fulfillment costs):
-the UBL XML when attached, else Claude reads the PDF (their newer invoices are PDF only). Each line is saved
-in the "Fulfillment Invoice Lines" tab with a category (Fulfillment, Customs, Broker, Other); each invoice
-once. **Finance → Fulfillment costs** shows, per month: NL orders, gross, collected shipping and duties
-(Shopify), invoiced fulfillment, customs and broker in EUR, USD estimate (one rate in Settings), and the
-collected ÷ invoiced ratios. Lines it can't categorize are listed. Next: US (ShipHero weekly bills), then
-per-order matching and brokers.
+**Shipped (2026-12-11):** the morning job "Import warehouse invoices" reads, from Brent's mailbox:
+- **NL:** 3PL Service Netherlands invoices (UBL XML, or the PDF via Claude) into "Fulfillment Invoice Lines",
+  plus the billing detail files attached to them (carrier shipment lists, outbound/storage/inbound preview,
+  FedEx DDP cost) into **"Fulfillment Charges"**, one row per charge with the Shopify order number.
+- **US:** OTW's weekly Bill.com bill emails; the CSV has every charge of the week by order (setting
+  fulfillment.usQuery).
 
+**Finance → Fulfillment costs** (both warehouses, by year): headline **shipping cost deficit** = (shipping +
+duties collected − fulfillment cost) ÷ gross sales, cost per order, collected ÷ cost, and **% of shipped orders
+with full cost data**; then per warehouse by month, lane (EU / Non-EU DDP; US / International) and country,
+and a data gaps card. Rules: costs follow the order's month (3PL bills a month late, FedEx DDP months late);
+per-order charges matched by order number; storage, inbound, account fees, invoices without detail and
+unknown orders are overhead; shipped orders not billed yet are estimated from their lane's average (month,
+else year); non-EU NL orders without DDP charges get the year's average; months with NL invoice totals only
+are overhead with no estimates; charges for last year's orders are left out; **import duties on inbound stock
+are inventory cost, shown apart and left out** (the old sheet counted them as DDP).
 
 Replaces the "Avant Fulfillment Costs Tracker" sheet (`1b2WwQ_…`): one dashboard of what fulfillment
 really costs against what customers paid, per month, warehouse and destination country.

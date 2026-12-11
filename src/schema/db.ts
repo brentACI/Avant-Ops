@@ -237,6 +237,7 @@ export const SETTING_DEFS = [
   { key: "sales.sampleShippingUs", group: "sales", label: "Shipping method for US and non-EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
   { key: "sales.sampleShippingEu", group: "sales", label: "Shipping method for EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
   { key: "fulfillment.eurUsd", group: "fulfillment", label: "EUR → USD rate for the fulfillment dashboard (estimate)", default: "1.08" },
+  { key: "fulfillment.usQuery", group: "fulfillment", label: "Gmail search that finds the US warehouse's (OTW) bill emails with the CSV", default: "from:hq.bill.com \"OTW Shipping\" filename:csv" },
   { key: "fulfillment.nlQuery", group: "fulfillment", label: "Gmail search that finds 3PL NL invoice emails", default: "from:(klantmail.snelstart.nl OR 3plnl.com) has:attachment (invoice OR factuur)" },
   { key: "vat.to", group: "vat", label: "Send the monthly VAT CSV to (comma-separated emails)", default: "" },
   { key: "vat.cc", group: "vat", label: "CC (e.g. the VAT broker, once you're happy with the file)", default: "" },
@@ -735,7 +736,29 @@ export const poEvents: TableSchema = {
   ],
 };
 
-export const FULFILLMENT_CATEGORIES = ["Fulfillment", "Customs", "Broker", "Other"] as const;
+/**
+ * Cost buckets. Per order: pick & pack, postage, packaging, DDP duties and DDP broker fees, returns.
+ * Overhead (spread over the month's orders): storage, inbound receiving, account fees, other.
+ * Stock import duties (import duty and the 3PL's advance commission on inventory coming INTO the EU)
+ * are landed cost of the stock, not fulfillment, so they stay out of the per-order numbers.
+ * The first four are the old buckets, kept so earlier rows still read.
+ */
+export const FULFILLMENT_CATEGORIES = [
+  "Fulfillment",
+  "Customs",
+  "Broker",
+  "Other",
+  "Pick & pack",
+  "Postage",
+  "Packaging",
+  "DDP duties",
+  "DDP broker",
+  "Returns",
+  "Storage",
+  "Inbound",
+  "Account fees",
+  "Stock import duties",
+] as const;
 
 /**
  * Fulfillment cost tracker (roadmap 18): one row per line of a 3PL invoice, read from the invoice
@@ -766,6 +789,35 @@ export const fulfillmentInvoiceLines: TableSchema = {
   ],
 };
 
+/**
+ * Per-order fulfillment charges (roadmap 18): one row per charge in a billing detail file. NL: the
+ * spreadsheets attached to 3PL NL invoices (carrier shipments, outbound picks, storage, inbound, FedEx
+ * DDP duties). US: the bill CSV OTW attaches to each weekly invoice. Order # links a charge to its
+ * Shopify order.
+ */
+export const fulfillmentCharges: TableSchema = {
+  name: "Fulfillment Charges",
+  spreadsheet: "db",
+  tab: "Fulfillment Charges",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Charge ID", type: "string", required: true },
+    { key: "warehouse", header: "Warehouse", type: "string", required: true },
+    { key: "invoiceNumber", header: "Invoice / Bill #", type: "string", required: true },
+    { key: "chargeDate", header: "Charge Date", type: "date" },
+    { key: "category", header: "Category", type: "enum", options: FULFILLMENT_CATEGORIES, required: true },
+    { key: "description", header: "Description", type: "string" },
+    { key: "orderRef", header: "Order #", type: "string" },
+    { key: "country", header: "Country", type: "string" },
+    { key: "amount", header: "Amount", type: "number", required: true },
+    { key: "currency", header: "Currency", type: "string", required: true },
+    { key: "sourceFile", header: "Read From", type: "string" },
+    { key: "gmailId", header: "Gmail Message ID", type: "string" },
+    { key: "importedAt", header: "Imported At", type: "string" },
+  ],
+};
+
 export const DB_TABLES = [
   users,
   userPrefs,
@@ -776,6 +828,7 @@ export const DB_TABLES = [
   poLines,
   poEvents,
   fulfillmentInvoiceLines,
+  fulfillmentCharges,
   inventoryInputs,
   shopifyInventory,
   reports,

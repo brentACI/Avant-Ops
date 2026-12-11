@@ -2,7 +2,7 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, csTickets, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, shops, vendors } from "@/schema/db";
+import { DB_TABLES, csTickets, fulfillmentCharges, fulfillmentInvoiceLines, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, shops, vendors } from "@/schema/db";
 import { previousWeeks, shiftDate } from "./reports";
 import { todayIso } from "./forms";
 import { inventorySync } from "@/schema/legacy";
@@ -11,6 +11,7 @@ import type { TableSchema } from "@/schema/types";
 import type { CellValue } from "@/schema/types";
 import { demoTickets } from "./cs/demo";
 import { rowFromTicket } from "./cs/store";
+import { demoFulfillment } from "./demo-fulfillment";
 
 function tab(table: TableSchema, rows: Record<string, CellValue | undefined>[]): CellValue[][] {
   return [table.columns.map((c) => c.header), ...rows.map((r) => table.columns.map((c) => r[c.key] ?? ""))];
@@ -113,5 +114,8 @@ export function demoSheet(): MemorySheet {
   ]);
   tabs[inventorySync.tab] = tab(inventorySync, inv);
   tabs[csTickets.tab] = tab(csTickets, demoTickets().map(rowFromTicket));
+  const ful = demoFulfillment();
+  tabs[fulfillmentCharges.tab] = tab(fulfillmentCharges, ful.charges);
+  tabs[fulfillmentInvoiceLines.tab] = tab(fulfillmentInvoiceLines, ful.lines);
   return new MemorySheet(tabs);
 }

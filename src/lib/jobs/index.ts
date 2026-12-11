@@ -104,9 +104,9 @@ export const JOBS = {
     text: "Copies every table that still lives in the Google Sheet into the Cloud SQL database (replacing yesterday's copy). Tables already moved to the database are copied the other way, so the Sheet stays a faithful, readable copy.",
   },
   "import-3pl-invoices": {
-    title: "Import 3PL NL invoices",
+    title: "Import warehouse invoices (NL and US)",
     schedule: "Every morning (in the morning run)",
-    text: "Reads new 3PL Service Netherlands invoice emails (XML, or the PDF read by Claude) into Finance → Fulfillment. Read only in Gmail.",
+    text: "Reads new 3PL Service Netherlands invoice emails (XML, or the PDF read by Claude, plus the per-order billing files) and the US warehouse's weekly Bill.com bills (CSV) into Finance → Fulfillment costs. Read only in Gmail.",
   },
   "shiphero-po-sync": {
     title: "ShipHero PO sync",
@@ -195,15 +195,18 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       if (!deps.deskMail) throw new Error("Reading invoices needs the desk mailbox (Gmail).");
       const d = deps.deskMail();
       if (!d.attachmentsOf) throw new Error("This mailbox can't read attachments.");
-      const [{ importNlInvoices }, { readSettings: rs }, { claudeConfigured, askClaudePdfJson }] = await Promise.all([import("../fulfillment"), import("../records"), import("../cs/claude")]);
+      const [{ importNlInvoices, importUsBills }, { readSettings: rs }, { claudeConfigured, askClaudePdfJson }] = await Promise.all([import("../fulfillment"), import("../records"), import("../cs/claude")]);
       const settings = (await rs(deps.db)).values;
       const readPdf = deps.readPdf ?? ((await claudeConfigured().catch(() => false)) ? askClaudePdfJson : undefined);
-      return importNlInvoices({
+      const mail = { search: (q: string, n: number) => d.search(q, n), thread: (t: string) => d.thread(t), files: (id: string) => d.attachmentsOf!(id) };
+      const nl = await importNlInvoices({
         db: deps.db,
-        mail: { search: (q, n) => d.search(q, n), thread: (t) => d.thread(t), files: (id) => d.attachmentsOf!(id) },
+        mail,
         readPdf,
         query: settings["fulfillment.nlQuery"] || "from:(klantmail.snelstart.nl OR 3plnl.com) has:attachment (invoice OR factuur)",
       });
+      const us = await importUsBills({ db: deps.db, mail, query: settings["fulfillment.usQuery"] || 'from:hq.bill.com "OTW Shipping" filename:csv' });
+      return `NL: ${nl} US: ${us}`;
     }
     case "shiphero-po-sync": {
       const [{ syncShipheroPos }, { todayIso }, { reportTimeZone }] = await Promise.all([import("./shiphero-sync"), import("../forms"), import("../reports")]);
