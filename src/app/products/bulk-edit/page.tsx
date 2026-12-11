@@ -7,13 +7,13 @@ import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import { BulkEditForm } from "@/components/BulkEditForm";
 
-export const metadata: Metadata = { title: "Bulk edit products" };
+export const metadata: Metadata = { title: "Edit selected products" };
 
 export default function BulkEditPage({ searchParams }: PageProps<"/products/bulk-edit">) {
   return (
     <section>
       <p><Link href="/products" className="back">← Products</Link></p>
-      <h1>Bulk edit products</h1>
+      <h1>Edit selected products</h1>
       <Suspense fallback={<p className="muted">Loading…</p>}>
         <BulkEdit searchParams={searchParams} />
       </Suspense>
@@ -35,21 +35,22 @@ async function BulkEdit({ searchParams }: { searchParams: PageProps<"/products/b
   } catch (e) {
     return <SheetError error={e} />;
   }
-  const chosen = rows.filter((r) => skus.includes(String(r.values.sku)));
+  const chosen = skus.flatMap((sku) => rows.filter((r) => String(r.values.sku) === sku));
   const fields = PRODUCT_EDITABLE_FIELDS.map((k) => products.columns.find((c) => c.key === k)!)
-    // Fields unique to each product (name, barcodes) can't sensibly be set in bulk.
-    .filter((c) => !c.readOnly && !["updatedAt", "updatedBy", "name", "unitBarcode", "caseIdBarcode"].includes(c.key))
+    .filter((c) => !c.readOnly && !["updatedAt", "updatedBy"].includes(c.key))
     .map((c) => ({ key: c.key, label: c.header, type: c.type, options: c.options }));
+  const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
   return (
     <>
-      <p className="muted">Sets one field to the same value on every product below. Each change is checked, saved in one write, and logged in the product&apos;s History.</p>
-      <BulkEditForm skus={chosen.map((r) => String(r.values.sku))} fields={fields} />
-      <h2>{chosen.length} product{chosen.length === 1 ? "" : "s"}</h2>
-      <ul className="small">
-        {chosen.map((r) => (
-          <li key={r.rowNumber}><Link className="po-link" href={`/products/${encodeURIComponent(String(r.values.sku))}`}>{String(r.values.sku)}</Link> {String(r.values.name ?? "")}</li>
-        ))}
-      </ul>
+      <p className="muted">
+        Edit the ticked products like a spreadsheet. Pick the columns you need, change any cell, or type a value in
+        &quot;Apply to all&quot; and press ↓ to copy it down the column. Nothing is saved until you press Save changes; every
+        change is logged in that product&apos;s History.
+      </p>
+      <BulkEditForm
+        rows={chosen.map((r) => ({ sku: String(r.values.sku), name: str(r.values.name), values: Object.fromEntries(fields.map((f) => [f.key, str(r.values[f.key])])) }))}
+        fields={fields}
+      />
     </>
   );
 }
