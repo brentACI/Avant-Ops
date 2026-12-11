@@ -74,6 +74,8 @@ export function CsDesk({ initial }: { initial: DeskData }) {
   const [saveHint, setSaveHint] = useState<Hint>(null);
   const [planBusy, setPlanBusy] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
+  // Phones show the queue or one ticket, not both: "ticket" after a tap, back to "list" with the back button.
+  const [phoneView, setPhoneView] = useState<"list" | "ticket">("list");
   const dirty = useRef(false);
   const detailRef = useRef<HTMLElement>(null);
   const lastStatus = useRef<Record<string, string>>({});
@@ -140,7 +142,7 @@ export function CsDesk({ initial }: { initial: DeskData }) {
       const el = detailRef.current;
       requestAnimationFrame(() => {
         if (!el) return;
-        if (matchMedia("(max-width:760px)").matches) el.scrollIntoView({ block: "start", behavior: "smooth" });
+        if (matchMedia("(max-width:760px)").matches) window.scrollTo({ top: 0 });
         else el.scrollTo({ top: 0, behavior: "smooth" });
       });
     }
@@ -327,9 +329,10 @@ export function CsDesk({ initial }: { initial: DeskData }) {
 
   const pick = (id: string) => {
     setSel(id);
+    setPhoneView("ticket");
     const el = detailRef.current;
     if (!el) return;
-    if (matchMedia("(max-width:760px)").matches) el.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (matchMedia("(max-width:760px)").matches) window.scrollTo({ top: 0 });
     else el.scrollTop = 0;
   };
 
@@ -407,7 +410,7 @@ export function CsDesk({ initial }: { initial: DeskData }) {
         />
       )}
 
-      <div className="wrap">
+      <div className={phoneView === "ticket" ? "wrap show-ticket" : "wrap"}>
         <nav className="queue" aria-label="Tickets">
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={tab === "open"} onClick={() => pickTab("open")}>
@@ -446,6 +449,9 @@ export function CsDesk({ initial }: { initial: DeskData }) {
         </nav>
 
         <section className="detail" ref={detailRef} aria-live="polite">
+          <button className="phone-back" onClick={() => setPhoneView("list")}>
+            ← All tickets ({sortedFor(tickets, "open").length} open)
+          </button>
           {!t || !form || form.id !== t.id ? (
             <p className="empty">{tab === "open" && !rows.length ? "Nothing waiting. Inbox zero." : "Pick a ticket from the queue."}</p>
           ) : (
@@ -470,7 +476,10 @@ export function CsDesk({ initial }: { initial: DeskData }) {
               }}
               onBlurDraft={saveDraftField}
               onBlurAnswers={saveAnswers}
-              onClose={() => setSel(null)}
+              onClose={() => {
+                setSel(null);
+                setPhoneView("list");
+              }}
               onRun={run}
               onSkip={(i) => withBusy(`${t.id}:${i}`, async () => apply(await skipDeskAction(t.id, i)))}
               onUnskip={(i) => withBusy(`${t.id}:${i}`, async () => apply(await unskipDeskAction(t.id, i)))}

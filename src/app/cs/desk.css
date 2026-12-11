@@ -1,6 +1,7 @@
 /* Customer Service Desk, ported from the desk artifact's styles (light theme, to match the app).
    Everything is scoped under .csdesk so it can't leak into the rest of the app. */
 .csdesk-host { margin: -28px -24px; }
+@media (max-width: 760px) { .csdesk-host { margin: -16px -14px -40px; } }
 .csdesk {
   --bg: #f6f5f1; --panel: #ffffff; --ink: #1f2328; --mute: #5f6670; --line: #e3e0d8; --accent: #b30f22;
   --brand: linear-gradient(90deg, #c3081f 0%, #930019 30%, #5e0011 60%, #2e0008 82%, #000 100%);
@@ -64,10 +65,14 @@
 .csdesk .tag.brent { background: var(--warn); color: var(--ink); }
 .csdesk .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .csdesk .empty { padding: 24px; color: var(--mute); }
+/* Phones: the queue or one ticket, never both stacked. */
+.csdesk .phone-back { display: none; }
 @media (max-width: 760px) {
   .csdesk .wrap { grid-template-columns: 1fr; }
-  .csdesk .queue { border-right: 0; border-bottom: 1px solid var(--line); }
-  .csdesk .list { max-height: 40vh; }
+  .csdesk .queue { border-right: 0; }
+  .csdesk .wrap.show-ticket .queue, .csdesk .wrap:not(.show-ticket) .detail { display: none; }
+  .csdesk .phone-back { display: block; margin: 0 0 12px; padding: 10px 0; background: none; border: 0; color: var(--accent); font: 600 15px/1.2 inherit; cursor: pointer; }
+  .csdesk .item { padding-top: 12px; padding-bottom: 12px; }
 }
 
 .csdesk .detail { padding: clamp(16px, 3vw, 36px); overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
