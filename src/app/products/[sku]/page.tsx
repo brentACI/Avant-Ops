@@ -49,7 +49,15 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
 
   return (
     <>
-      <h1>{sku} · {String(product.values.name ?? "")}</h1>
+      <div className="page-head">
+        <h1>{sku} · {String(product.values.name ?? "")}</h1>
+        <span className="head-actions">
+          <Link className="button secondary" href={`/labels?type=case&sku=${encodeURIComponent(sku)}`}>Case label</Link>
+          <Link className="button secondary" href={`/labels?type=unit&sku=${encodeURIComponent(sku)}`}>Unit barcode</Link>
+          <Link className="button secondary" href={`/labels?type=unit-origin&sku=${encodeURIComponent(sku)}`}>With origin</Link>
+          <Link className="button secondary" href={`/products/otw-upload?sku=${encodeURIComponent(sku)}`}>OTW upload</Link>
+        </span>
+      </div>
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
         mode="edit"

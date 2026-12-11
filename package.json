@@ -13,6 +13,7 @@
     "build:jobs": "esbuild scripts/jobs.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/jobs.cjs --log-level=warning"
   },
   "dependencies": {
+    "bwip-js": "^4.11.4",
     "google-auth-library": "^11.4.0",
     "next": "16.5.1",
     "react": "19.3.1",

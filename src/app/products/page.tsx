@@ -6,6 +6,8 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { fmtMoney, fmtNum } from "@/lib/po";
 import { SheetError } from "@/components/SheetError";
+import { SortTh } from "@/components/SortTh";
+import { parseSort, sortBy } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Products" };
 
@@ -44,42 +46,51 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
     if (!q) return true;
     return [r.values.sku, r.values.name, r.values.primaryVendor].some((v) => String(v ?? "").toLowerCase().includes(q));
   });
-  const missing = (v: unknown) => v === null || v === "";
+  const sort = parseSort(params, PRODUCT_SORTS, "sku");
+  const ordered = sortBy(shown, (r) => productSortValue(r.values, sort.key), sort.dir);
+  const th = (label: string, col: ProductSort, num?: boolean) => (
+    <SortTh label={label} col={col} path="/products" params={params} sort={sort} num={num} />
+  );
 
   return (
     <>
       <form className="search">
         <input name="q" defaultValue={q} placeholder="Search SKU, name or vendor" />
         <input type="hidden" name="status" value={status} />
+        {typeof params.sort === "string" && <><input type="hidden" name="sort" value={sort.key} /><input type="hidden" name="dir" value={sort.dir} /></>}
         <button type="submit" className="secondary">Search</button>
       </form>
       <nav className="filters" aria-label="Filter by status">
         {[...PRODUCT_STATUSES, "all"].map((s) => (
-          <Link key={s} href={`/products?status=${s}${q ? `&q=${encodeURIComponent(q)}` : ""}`} className={s === status ? "active" : ""}>
+          <Link key={s} href={`/products?status=${s}${q ? `&q=${encodeURIComponent(q)}` : ""}${typeof params.sort === "string" ? `&sort=${params.sort}&dir=${sort.dir}` : ""}`} className={s === status ? "active" : ""}>
             {s === "all" ? "All" : s}
           </Link>
         ))}
       </nav>
-      <p className="muted">{shown.length} products</p>
+      <form method="get" action="/labels">
+      <div className="bulk-bar">
+        <span className="muted">{shown.length} products · tick some, then:</span>
+        <button type="submit" name="type" value="case" className="secondary">Case labels</button>
+        <button type="submit" name="type" value="unit" className="secondary">Unit barcodes</button>
+        <button type="submit" name="type" value="unit-origin" className="secondary">Unit barcodes with origin</button>
+        <button type="submit" formAction="/products/otw-upload" className="secondary">OTW upload file</button>
+      </div>
       <div className="table-wrap">
         <table className="grid">
           <thead>
             <tr>
-              <th>SKU</th><th>Name</th><th>Vendor</th><th className="num">Case qty</th><th className="num">Unit cost</th>
-              <th className="num">COGS</th><th className="num">Retail</th><th className="num">Lead time</th><th>Gaps</th>
+              <th></th>{th("SKU", "sku")}{th("Name", "name")}{th("Vendor", "vendor")}{th("Case qty", "caseQty", true)}
+              {th("Unit cost", "unitCost", true)}{th("COGS", "cogs", true)}{th("Retail", "retail", true)}
+              {th("Margin", "margin", true)}{th("Lead time", "leadTime", true)}{th("Gaps", "gaps")}
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => {
+            {ordered.map((r) => {
               const v = r.values;
-              const gaps = [
-                missing(v.unitBarcode) && "barcode",
-                missing(v.unitCost) && "cost",
-                missing(v.primaryVendor) && "vendor",
-                missing(v.caseQty) && "case qty",
-              ].filter(Boolean);
+              const gaps = productGaps(v);
               return (
                 <tr key={r.rowNumber}>
+                  <td><input type="checkbox" name="sku" value={String(v.sku)} aria-label={`Select ${v.sku}`} /></td>
                   <td><Link className="po-link" href={`/products/${encodeURIComponent(String(v.sku))}`}>{v.sku}</Link></td>
                   <td>{v.name}</td>
                   <td>{v.primaryVendor}</td>
@@ -87,6 +98,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
                   <td className="num">{fmtMoney(v.unitCost)}</td>
                   <td className="num">{fmtMoney(v.cogs)}</td>
                   <td className="num">{fmtMoney(v.retailPrice)}</td>
+                  <td className="num">{fmtPct(margin(v))}</td>
                   <td className="num">{fmtNum(v.leadTimeDays)}</td>
                   <td className="warn small">{gaps.length ? `No ${gaps.join(", ")}` : ""}</td>
                 </tr>
@@ -95,6 +107,47 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
           </tbody>
         </table>
       </div>
+      </form>
     </>
   );
+}
+
+const PRODUCT_SORTS = ["sku", "name", "vendor", "caseQty", "unitCost", "cogs", "retail", "margin", "leadTime", "gaps"] as const;
+type ProductSort = (typeof PRODUCT_SORTS)[number];
+type Values = Record<string, unknown>;
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const missing = (v: unknown) => v === null || v === undefined || v === "";
+
+/** Gross margin on retail: (retail - COGS) / retail. Blank when either is missing. */
+function margin(v: Values): number | null {
+  const retail = num(v.retailPrice);
+  const cogs = num(v.cogs);
+  return retail && cogs !== null ? (retail - cogs) / retail : null;
+}
+
+const fmtPct = (n: number | null) => (n === null ? "" : `${Math.round(n * 100)}%`);
+
+function productGaps(v: Values): string[] {
+  return [
+    missing(v.unitBarcode) && "barcode",
+    missing(v.unitCost) && "cost",
+    missing(v.primaryVendor) && "vendor",
+    missing(v.caseQty) && "case qty",
+  ].filter((g): g is string => Boolean(g));
+}
+
+function productSortValue(v: Values, key: ProductSort): string | number | null {
+  switch (key) {
+    case "sku": return String(v.sku ?? "");
+    case "name": return String(v.name ?? "");
+    case "vendor": return String(v.primaryVendor ?? "");
+    case "caseQty": return num(v.caseQty);
+    case "unitCost": return num(v.unitCost);
+    case "cogs": return num(v.cogs);
+    case "retail": return num(v.retailPrice);
+    case "margin": return margin(v);
+    case "leadTime": return num(v.leadTimeDays);
+    case "gaps": return productGaps(v).length || null;
+  }
 }

@@ -8,6 +8,8 @@ import { fmtDays, type InventoryRow, type Region } from "@/lib/inventory";
 import { InventoryTable, type InventoryTableRow } from "@/components/InventoryTable";
 import { PoLinesForm, type QtyRow } from "@/components/PoLinesForm";
 import { SheetError } from "@/components/SheetError";
+import { parseSort, sortBy } from "@/lib/sort";
+import { INVENTORY_SORTS, type InventorySort } from "@/lib/inventory-sorts";
 
 export const metadata: Metadata = { title: "Inventory" };
 
@@ -91,7 +93,9 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
   const sorted = [...rows].sort(
     (a, b) => a[region].tier.localeCompare(b[region].tier) || a[region].daysUntilOrder - b[region].daysUntilOrder,
   );
-  const shown = tier === "all" ? sorted : sorted.filter((r) => r[region].tier === tier);
+  const filtered = tier === "all" ? sorted : sorted.filter((r) => r[region].tier === tier);
+  const sort = parseSort(p, INVENTORY_SORTS, null);
+  const shown = sort.key === null ? filtered : sortBy(filtered, (r) => inventorySortValue(r, region, sort.key as InventorySort), sort.dir);
   const toRow = (r: InventoryRow): InventoryTableRow => {
     const s = r[region];
     const input = inputsBySku.get(r.sku);
@@ -133,12 +137,12 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
       {rules}
       <nav className="filters" aria-label="ABC tier">
         {["all", "A", "B", "C"].map((t) => (
-          <Link key={t} href={`/inventory?view=${view}${t === "all" ? "" : `&tier=${t}`}`} className={t === tier ? "active" : ""}>
+          <Link key={t} href={`/inventory?view=${view}${t === "all" ? "" : `&tier=${t}`}${sort.key ? `&sort=${sort.key}&dir=${sort.dir}` : ""}`} className={t === tier ? "active" : ""}>
             {t === "all" ? `All (${rows.length})` : `${t} (${count(t)})`}
           </Link>
         ))}
       </nav>
-      <InventoryTable region={region} rows={shown.map(toRow)} defaultMultiple={settings.roundTo} />
+      <InventoryTable region={region} rows={shown.map(toRow)} defaultMultiple={settings.roundTo} sort={sort} params={{ view, ...(tier === "all" ? {} : { tier }) }} />
     </>
   );
 }
@@ -151,4 +155,23 @@ function Kpi({ label, value, note, tone }: { label: string; value: string | numb
       {note && <span className="kpi-note">{note}</span>}
     </div>
   );
+}
+
+function inventorySortValue(r: InventoryRow, region: Region, key: InventorySort): string | number | null {
+  const s = r[region];
+  switch (key) {
+    case "sku": return r.sku;
+    case "name": return r.name;
+    case "vendor": return r.vendor;
+    case "lead": return r.leadTimeDays;
+    case "tier": return s.tier;
+    case "suggested": return s.suggested;
+    case "daysUntilOrder": return s.daysUntilOrder;
+    case "daysOfInventory": return s.daysOfInventory;
+    case "daysToStockout": return s.daysToStockout;
+    case "available": return s.available;
+    case "current": return s.current;
+    case "openPo": return s.openPo;
+    case "sales90": return s.sales90;
+  }
 }
