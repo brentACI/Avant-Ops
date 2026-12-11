@@ -2,7 +2,7 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, csTickets, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, vendors } from "@/schema/db";
+import { DB_TABLES, csTickets, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, shops, vendors } from "@/schema/db";
 import { previousWeeks, shiftDate } from "./reports";
 import { todayIso } from "./forms";
 import { inventorySync } from "@/schema/legacy";
@@ -50,6 +50,7 @@ export function demoSheet(): MemorySheet {
     { key: "company.billTo", value: "Avant Climbing Innovations LLC\n123 Example St\nBend, OR 97701\nUnited States" },
     { key: "po.terms", value: "Please confirm the order and ship date within 3 business days." },
     { key: "marketing.summaryTo", value: "owner@example.com" },
+    { key: "sales.sampleCustomer", value: "owner@example.com" },
     { key: "po.requirements", value: "PO Requirements — Avant Climbing Innovations\n\nINSPECTION SAMPLE REQUIREMENTS\n• Each PO batch must include 5 inspection sample pieces sent to the US Design Office (Ship by Air Express).\n• Samples must be randomly selected to represent the quality of the entire batch.\n\nSKU PACKAGING REQUIREMENTS\n• See the \"Production Specifications\" document for unit packaging requirements of each SKU.\n\nCASE & SHIPPING CARTON LABELING REQUIREMENTS\nCase Carton (Inner Carton or Bulk Polybag) Requirements:\n• Each case carton must contain only one SKU (No mixed SKUs inside cases).\n• Label each case with the provided \"Case Label\", which will include:\n   - Case ID\n   - Product SKU\n   - Quantity per Case\n\nShipping Carton (Outer / Master Carton) Requirements:\n• Shipping cartons may contain multiple SKUs, if all SKUs are labeled on the exterior.\n\nFULL ADDRESSES\nUS Warehouse:\nOTW Warehouse, 456 Example Ave, Reno, NV 89502, USA" },
     { key: "warehouse.nl", value: "NL Warehouse\nVoorbeeldstraat 1\n1234 AB Amsterdam\nNetherlands" },
   ];
@@ -96,6 +97,14 @@ export function demoSheet(): MemorySheet {
       submittedAt: "2026-12-01T19:00:00.000Z", submittedBy: "marketing@avantclimbing.com",
     })),
   );
+  // Wholesale shops for the Sales tab: one follow-up due, one ready for a sample box, a live account.
+  const today = todayIso();
+  tabs[shops.tab] = tab(shops, [
+    { id: "summit-gear", name: "Summit Gear Co.", region: "US", destination: "Red Rock / Las Vegas", focus: "Trad and big-wall shop", tier: "1", status: "Active Account", lastTouch: shiftDate(today, -20), nextAction: "Check reorder", email: "orders@summitgear.example", totalOrders: 12, totalSpent: 8450, street: "1 Canyon Rd", city: "Las Vegas", state: "NV", postalCode: "89161", country: "United States" },
+    { id: "crag-supply", name: "Crag Supply", region: "US", destination: "Red River Gorge", focus: "Climber-run gear shop", tier: "1", status: "Cold Email Sent", lastTouch: shiftDate(today, -16), nextAction: "Send sample box", followUp: shiftDate(today, -2), buyer: "Jamie Lee", email: "jamie@cragsupply.example", phone: "+1-606-555-0100", street: "1960 Natural Bridge Rd", city: "Slade", state: "KY", postalCode: "40376", country: "United States" },
+    { id: "bergsport-hall", name: "Bergsport Hall", region: "EU", destination: "Frankenjura", focus: "Sport climbing", tier: "2", status: "Not Contacted", nextAction: "Send cold email + EU sample box", street: "Hauptstraße 5", city: "Pottenstein", postalCode: "91278", country: "Germany" },
+    { id: "granite-sports", name: "Granite Sports", region: "US", destination: "Black Hills", tier: "2", status: "Sample Box Sent", lastTouch: shiftDate(today, -5), sampleSent: shiftDate(today, -5), sampleOrder: "#20315", nextAction: "Follow up on the sample box", followUp: shiftDate(today, 9), email: "granite@example.org", country: "United States" },
+  ]);
   tabs[productNotes.tab] = tab(productNotes, [
     { id: "PN-1", family: "1026", topic: "Quote", at: "2026-07-27", by: "Brent", text: "Jason: custom hex drive screws, 20,000 pcs at $0.035, $200 mold fee." },
     { id: "PN-2", family: "1026", topic: "Quote", at: "2026-10-12", by: "Brent", text: "Two mold options:\n\n- $265 mold (MOQ 500): $2.65/unit\n- $960 stamping mold (MOQ 1000–3000): $2.00/unit" },

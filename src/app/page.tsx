@@ -16,7 +16,7 @@ import { todayIso } from "@/lib/forms";
 import { SheetError } from "@/components/SheetError";
 import { readTickets } from "@/lib/cs/store";
 import { openTickets } from "@/lib/cs/triage";
-import { notes } from "@/schema/db";
+import { canonicalRole, notes } from "@/schema/db";
 import { periodOf, progress } from "@/lib/checklist";
 
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
@@ -89,7 +89,7 @@ async function DueChecklists() {
   const roles = user.roles as readonly string[];
   const due = rows
     .filter((r) => r.values.repeats === "Monthly")
-    .filter((r) => roles.includes("Admin") || !r.values.assignedRole || roles.includes(String(r.values.assignedRole)))
+    .filter((r) => roles.includes("Admin") || !r.values.assignedRole || roles.includes(canonicalRole(r.values.assignedRole) ?? String(r.values.assignedRole)))
     .map((r) => ({ r, p: progress(String(r.values.body ?? ""), periodOf("Monthly", today)) }))
     .filter(({ p }) => p.total > 0 && p.done < p.total);
   if (!due.length) return null;
@@ -101,7 +101,7 @@ async function DueChecklists() {
           <Link key={r.rowNumber} href={`/notes/${encodeURIComponent(String(r.values.id))}`} className="kpi alert">
             <span className="kpi-label">{String(r.values.title)}</span>
             <strong className="kpi-value">{p.done}/{p.total}</strong>
-            <span className="kpi-note">{r.values.assignedRole ? `${r.values.assignedRole} · ` : ""}starts over on the 1st</span>
+            <span className="kpi-note">{r.values.assignedRole ? `${canonicalRole(r.values.assignedRole) ?? r.values.assignedRole} · ` : ""}starts over on the 1st</span>
           </Link>
         ))}
       </div>

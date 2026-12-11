@@ -167,6 +167,8 @@ export const SETTING_GROUPS = [
   { id: "shopify", title: "Shopify", text: "How the nightly sync and the reports read Shopify." },
   { id: "cs", title: "Customer service desk", text: "Order-change guardrails (also on the desk's Settings button) and how replies are signed." },
   { id: "products", title: "Products", text: "The launch checklist shown on every Draft product." },
+  { id: "sales", title: "Sales (shop outreach)", text: "The Sales tab: follow-up timing and the sample box sent to new shops." },
+  { id: "vat", title: "Monthly VAT export", text: "The CSV of last month's EU (NL-fulfilled) orders with their VAT invoice numbers, emailed on the 1st. Same columns as the old VAT Orders Monthly Report sheet." },
   { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, and the Marketing Director cost per week." },
 ] as const;
 
@@ -205,15 +207,38 @@ export const SETTING_DEFS = [
   { key: "cs.signature", group: "cs", label: "Reply signature, added to every desk reply when it's sent. {name} and {title} become the sender's name and title from Users.", default: "----\n{name}\n{title}\nAvant Climbing Innovations\nwww.avantclimbing.com" },
   { key: "products.launchChecklist", group: "products", label: "Launch checklist steps, one per line (a product that already has ticks keeps its own copy)", default: "Turn the product from Draft to Active\nTurn the product instruction page from draft to active\nCheck the relevant collections\nCheck the product catalogs" },
   { key: "marketing.summaryTo", group: "marketing", label: "Weekly marketing summary: send to (comma-separated emails), when Marketing submits a week", default: "" },
-  { key: "marketing.links", group: "marketing", label: "Quick links on the Marketing tab, one per line: Label | URL", default: "Air (media library) | https://app.air.inc/all\nGoogle Ads overview | https://ads.google.com/aw/overview\nMeta Ads Manager | https://adsmanager.facebook.com/adsmanager/manage/campaigns\nContent creation flow (Trello) | https://trello.com/b/67c9ac35caee498f9cdcf2d2/content-creation-flow" },
+  { key: "marketing.links", group: "marketing", label: "Quick links on the Marketing tab, one per line: Label | URL", default: "Air (media library) | https://app.air.inc/all\nGoogle Ads overview | https://ads.google.com/aw/overview\nMeta Ads Manager | https://adsmanager.facebook.com/adsmanager/manage/campaigns\nContent creation flow (Trello) | https://trello.com/b/67c9ac35caee498f9cdcf2d2/content-creation-flow\nTeam meeting notes (Google Doc) | https://docs.google.com/document/d/1A5da94LMFGmb2QBv4NsWFn0mJ3UH4ISuTHVeGAWSgN8/edit" },
   { key: "marketing.mdMonthly", group: "marketing", label: "Marketing Director pay per month ($)", default: "3450" },
   { key: "marketing.mdMultiplier", group: "marketing", label: "Marketing Director cost multiplier (taxes, etc.; weekly cost = pay × this ÷ 4)", default: "1.1" },
+  { key: "sales.followUpDays", group: "sales", label: "Follow up this many days after a touch or a sample box", default: "14" },
+  { key: "sales.deliveredFollowUpDays", group: "sales", label: "When Shopify shows a sample box delivered, the follow-up email is due this many days later", default: "2" },
+  { key: "sales.sampleKit", group: "sales", label: "Sample box contents, one per line: SKU × quantity", default: "1013 × 2\n1028-RED × 2\n1016 × 2\n1010-G2 × 2\n1012-G2 × 2\nINSERT-WHSL-INVT-1 × 1" },
+  { key: "sales.sampleCustomer", group: "sales", label: "Put sample orders under this Shopify customer (their email; blank = no customer on the order)", default: "" },
+  { key: "sales.sampleShippingUs", group: "sales", label: "Shipping method for US and non-EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
+  { key: "sales.sampleShippingEu", group: "sales", label: "Shipping method for EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
+  { key: "vat.to", group: "vat", label: "Send the monthly VAT CSV to (comma-separated emails)", default: "" },
+  { key: "vat.cc", group: "vat", label: "CC (e.g. the VAT broker, once you're happy with the file)", default: "" },
+  { key: "vat.tag", group: "vat", label: "Order tag that marks EU (NL-fulfilled) orders", default: "NL Fulfillment" },
+  { key: "vat.timeZone", group: "vat", label: "Months and invoice dates in this time zone", default: "Europe/Amsterdam" },
   { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tags that mark wholesale (B2B) orders (comma-separated; a customer with any of them counts)", default: "wholesale" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
 
-export const ROLES = ["Admin", "Purchasing", "Product developer", "Customer service", "Marketing"] as const;
+export const ROLES = ["Admin", "Purchasing & product", "Customer service", "Marketing", "Sales"] as const;
 export type Role = (typeof ROLES)[number];
+
+/**
+ * Old role names still found in the sheets, and the role they are now. Purchasing and Product
+ * developer were merged on 2026-12-11 (the work overlaps for now).
+ */
+export const ROLE_RENAMES: Record<string, Role> = { purchasing: "Purchasing & product", "product developer": "Purchasing & product" };
+
+/** A role name as stored (any case, old or new) → today's role, or null. */
+export function canonicalRole(raw: unknown): Role | null {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if (!s) return null;
+  return ROLES.find((r) => r.toLowerCase() === s) ?? ROLE_RENAMES[s] ?? null;
+}
 
 /**
  * People who may use the app and their roles (see src/lib/access.ts). Edited on the Users page.
@@ -512,6 +537,60 @@ export const marketingWeekly: TableSchema = {
   ],
 };
 
+/** Outreach statuses, in pipeline order. The old sheet's "Active – Onboarding (0 Orders)" is "Onboarding". */
+export const SHOP_STATUSES = ["Not Contacted", "Cold Email Sent", "Follow-Up Sent", "Sample Box Sent", "Interested - Warm", "Onboarding", "Active Account", "Closed"] as const;
+export const SHOP_REGIONS = ["US", "EU", "Intl (Non-EU)"] as const;
+export const SHOP_TIERS = ["1", "2", "3"] as const;
+
+/** Wholesale shops: the Sales tab's outreach list (was the "Winter 2026 Shop Outreach List" sheet). */
+export const shops: TableSchema = {
+  name: "Shops",
+  spreadsheet: "db",
+  tab: "Shops",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Shop ID", type: "string", required: true },
+    { key: "name", header: "Shop Name", type: "string", required: true },
+    { key: "region", header: "Region", type: "enum", options: SHOP_REGIONS },
+    { key: "destination", header: "Crag / Climbing Destination", type: "string" },
+    { key: "focus", header: "Specialty Focus", type: "string" },
+    { key: "tier", header: "Priority Tier", type: "enum", options: SHOP_TIERS },
+    { key: "status", header: "Outreach Status", type: "enum", options: SHOP_STATUSES, required: true },
+    { key: "lastTouch", header: "Last Touch Date", type: "date" },
+    { key: "nextAction", header: "Next Action", type: "string" },
+    { key: "followUp", header: "Follow-Up Date", type: "date" },
+    { key: "sampleSent", header: "Sample Box Sent", type: "date" },
+    { key: "sampleOrder", header: "Sample Order", type: "string" },
+    { key: "sampleOrderId", header: "Sample Order ID", type: "string" },
+    { key: "sampleStatus", header: "Sample Delivery", type: "string" },
+    { key: "sampleDelivered", header: "Sample Delivered", type: "date" },
+    { key: "sampleDraftId", header: "Sample Draft ID", type: "string" },
+    { key: "buyer", header: "Buyer / Contact Name", type: "string" },
+    { key: "email", header: "Buyer / Store Email", type: "string" },
+    { key: "billingEmail", header: "Billing Email", type: "string" },
+    { key: "phone", header: "Phone", type: "string" },
+    { key: "website", header: "Website", type: "string" },
+    { key: "street", header: "Street Address", type: "string" },
+    { key: "city", header: "City", type: "string" },
+    { key: "state", header: "State / Province", type: "string" },
+    { key: "postalCode", header: "Postal Code", type: "string" },
+    { key: "country", header: "Country", type: "string" },
+    { key: "taxNotes", header: "Tax / VAT ID & Account Notes", type: "string" },
+    { key: "notes", header: "Notes", type: "string" },
+    { key: "shopifyCustomerId", header: "Shopify Customer ID", type: "string" },
+    { key: "totalOrders", header: "Total Orders", type: "number" },
+    { key: "totalSpent", header: "Total Spent ($)", type: "number" },
+    { key: "shopifyCheckedAt", header: "Shopify Checked", type: "string" },
+    { key: "updatedAt", header: "Last Updated", type: "date" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+  ],
+};
+export const SHOP_EDITABLE_FIELDS = [
+  "name", "status", "region", "tier", "destination", "focus", "lastTouch", "nextAction", "followUp", "buyer", "email", "billingEmail", "phone", "website",
+  "street", "city", "state", "postalCode", "country", "taxNotes", "notes",
+] as const;
+
 export const DB_TABLES = [
   users,
   roleAccess,
@@ -527,6 +606,7 @@ export const DB_TABLES = [
   issueComments,
   productNotes,
   marketingWeekly,
+  shops,
   cogsHistory,
   settings,
   changeLog,

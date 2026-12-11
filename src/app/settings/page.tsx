@@ -42,7 +42,7 @@ async function Settings() {
     defs: SETTING_DEFS.filter((d) => d.group === g.id).map((d) => ({
       key: d.key,
       label: d.label,
-      multiline: /address|terms|billTo|requirements|signature|links|Checklist/.test(d.key) || d.key.startsWith("warehouse."),
+      multiline: /address|terms|billTo|requirements|signature|links|Checklist|sampleKit/.test(d.key) || d.key.startsWith("warehouse."),
     })),
   }));
   return (
@@ -55,6 +55,7 @@ async function Settings() {
           ...(user.can("jobs.view") ? [{ href: "/admin/jobs", title: "Scheduled jobs" }] : []),
           ...(user.can("users") ? [{ href: "/admin/users", title: "Users & access" }] : []),
           { href: "/settings/brand", title: "Brand assets" },
+          { href: "/admin/vat", title: "VAT export (download)" },
         ]}
       />
     </>

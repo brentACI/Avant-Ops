@@ -28,7 +28,7 @@ function stamps(table: TableSchema, email: string): Record<string, CellValue> {
 }
 
 /** Who may change each editable table. */
-const EDIT_PERMISSION = { products: "products.edit", vendors: "vendors.edit", notes: "notes.edit", issues: "products.edit" } as const satisfies Record<keyof typeof EDITABLE_TABLES, Permission>;
+const EDIT_PERMISSION = { products: "products.edit", vendors: "vendors.edit", notes: "notes.edit", issues: "products.edit", shops: "outreach.edit" } as const satisfies Record<keyof typeof EDITABLE_TABLES, Permission>;
 
 const NO_USER = { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -93,6 +93,7 @@ export async function createRecordAction(_prev: ActionResult | null, form: FormD
   let id = "";
   try {
     const db = getDb();
+    if (key === "shops") await db.ensureTables([table]); // the Shops tab is new; made on first use
     const existing = await db.readTable(table);
     if (key === "notes") {
       // Notes get a readable id from the title: "color-suffix-standards", "-2" if taken.
@@ -101,6 +102,15 @@ export async function createRecordAction(_prev: ActionResult | null, form: FormD
       let nid = base;
       for (let k = 2; taken.has(nid); k++) nid = `${base}-${k}`;
       values.id = nid;
+    }
+    if (key === "shops") {
+      // Shops get a readable id from the name: "rock-and-snow", "-2" if taken.
+      const base = slugify(String(values.name ?? "")) || "shop";
+      const taken = new Set(existing.map((r) => String(r.values.id)));
+      let sid = base;
+      for (let k = 2; taken.has(sid); k++) sid = `${base}-${k}`;
+      values.id = sid;
+      values.status ??= "Not Contacted";
     }
     if (key === "issues") {
       values.id = nextIssueId(existing.map((r) => String(r.values.id)));

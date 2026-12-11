@@ -6,10 +6,11 @@
  * Pages check "<area>.view", server actions "<area>.edit", so hiding a menu item is never the only
  * protection. The Admin role always has full access; Settings, Users & access and Import are admin-only.
  */
-import { ROLES, type Role } from "@/schema/db";
+import { canonicalRole, ROLES, type Role } from "@/schema/db";
 
 export const ACCESS_LEVELS = ["None", "View", "Edit"] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
+const rank = (l: AccessLevel) => ACCESS_LEVELS.indexOf(l);
 
 /** Areas of the app. `levels` lists the choices that make sense for the area. */
 export const AREAS = [
@@ -23,6 +24,7 @@ export const AREAS = [
   { id: "vendors", title: "Vendors", levels: ["None", "View", "Edit"], help: "Vendor list and pages" },
   { id: "notes", title: "Team Notes", levels: ["None", "View", "Edit"], help: "Brand standards, how-tos" },
   { id: "jobs", title: "Scheduled jobs", levels: ["None", "View", "Edit"], help: "Job history; Edit runs jobs now" },
+  { id: "outreach", title: "Sales (shop outreach)", levels: ["None", "View", "Edit"], help: "Sales tab: wholesale shops, follow-ups and their Shopify order totals; Edit changes shops and sends sample boxes ($0 orders)" },
   { id: "marketing", title: "Marketing", levels: ["None", "View", "Edit"], help: "Marketing tab: quick links and the weekly metrics (its own retail sales numbers); Edit enters and submits weeks" },
 ] as const satisfies readonly { id: string; title: string; levels: readonly AccessLevel[]; help: string }[];
 export type Area = (typeof AREAS)[number]["id"];
@@ -31,11 +33,13 @@ export type Area = (typeof AREAS)[number]["id"];
 export type Permission = "home" | "users" | "import" | "settings.edit" | `${Area}.view` | `${Area}.edit`;
 
 export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>> = {
-  Purchasing: { cs: "Edit", sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View", marketing: "None" },
-  "Product developer": { cs: "Edit", sales: "None", po: "View", inventory: "View", products: "Edit", costs: "None", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "None", marketing: "None" },
-  "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "None", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None", marketing: "None" },
+  // Purchasing and Product developer merged 2026-12-11; this is the old Purchasing row, which covered both.
+  "Purchasing & product": { cs: "Edit", sales: "View", po: "Edit", inventory: "Edit", products: "Edit", costs: "Edit", labels: "Edit", vendors: "Edit", notes: "Edit", jobs: "View", marketing: "None", outreach: "View" },
+  "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "None", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None", marketing: "None", outreach: "None" },
   // Marketing sees sales numbers only in its own weekly report (Brent, 2026-12-11).
-  Marketing: { cs: "None", sales: "None", po: "None", inventory: "None", products: "None", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "Edit" },
+  Marketing: { cs: "None", sales: "None", po: "None", inventory: "None", products: "None", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "Edit", outreach: "None" },
+  // Wholesale shop outreach: the Sales tab (shops, follow-ups, sample boxes). No sales report or costs.
+  Sales: { cs: "None", sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "None", outreach: "Edit" },
 };
 
 export type AccessMatrix = Record<Exclude<Role, "Admin">, Record<Area, AccessLevel>>;
@@ -43,6 +47,22 @@ export type AccessMatrix = Record<Exclude<Role, "Admin">, Record<Area, AccessLev
 /** The matrix with saved overrides (role, area, access rows) on top of the defaults. */
 export function buildMatrix(rows: Record<string, unknown>[]): AccessMatrix {
   const m = JSON.parse(JSON.stringify(ROLE_DEFAULTS)) as AccessMatrix;
+  // Rows saved under an old role name (Purchasing, Product developer) count for the merged role:
+  // the better of them wins, and rows saved under the new name win over both.
+  const merged = new Map<string, AccessLevel>();
+  for (const r of rows) {
+    const role = ROLES.includes(r.role as Role) ? null : canonicalRole(r.role);
+    const area = AREAS.find((a) => a.id === r.area);
+    const level = ACCESS_LEVELS.find((l) => l === r.access);
+    if (!role || role === "Admin" || !area || !level || !(area.levels as readonly string[]).includes(level)) continue;
+    const k = `${role}|${area.id}`;
+    const prev = merged.get(k);
+    if (!prev || rank(level) > rank(prev)) merged.set(k, level);
+  }
+  for (const [k, level] of merged) {
+    const [role, area] = k.split("|") as [Exclude<Role, "Admin">, Area];
+    m[role][area] = level;
+  }
   for (const r of rows) {
     const role = ROLES.find((x) => x === r.role);
     const area = AREAS.find((a) => a.id === r.area);
@@ -54,12 +74,11 @@ export function buildMatrix(rows: Record<string, unknown>[]): AccessMatrix {
   return m;
 }
 
+/** "Purchasing, Customer service" → roles, in ROLES order. Old names map to today's role. */
 export function parseRoles(raw: unknown): Role[] {
-  const parts = String(raw ?? "").split(/[,;]/).map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return ROLES.filter((r) => parts.includes(r.toLowerCase()));
+  const found = new Set(String(raw ?? "").split(/[,;]/).map(canonicalRole).filter((r): r is Role => !!r));
+  return ROLES.filter((r) => found.has(r));
 }
-
-const rank = (l: AccessLevel) => ACCESS_LEVELS.indexOf(l);
 
 /** Everything the given roles allow: the best level per area across roles. */
 export function permissionsFor(roles: readonly Role[], matrix: AccessMatrix = ROLE_DEFAULTS): Set<Permission> {
@@ -132,7 +151,7 @@ export function parseViewAs(raw: string | undefined | null, rows: UserRow[], nam
   const kind = raw.slice(0, i);
   const value = raw.slice(i + 1).trim();
   if (kind === "role") {
-    const role = ROLES.find((r) => r === value);
+    const role = canonicalRole(value);
     return role ? { kind, value: role, label: `the ${role} role` } : null;
   }
   if (kind === "user") {

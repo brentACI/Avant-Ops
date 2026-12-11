@@ -46,6 +46,9 @@ export default function ImportPage() {
       <h2>Marketing weekly history</h2>
       <p className="muted">Adds past weeks from the old Weekly Metrics Tracker sheet (.json) to the Marketing tab, as submitted weeks. Weeks already there are skipped.</p>
       <TicketImportForm kind="marketing" />
+      <h2>Wholesale shop outreach list</h2>
+      <p className="muted small">The &ldquo;Winter 2026 Shop Outreach List&rdquo; sheet as .json (shop-outreach.json in the project files). Adds every shop to the Sales tab; shops already there (same name) are skipped.</p>
+      <TicketImportForm kind="shops" />
       <Suspense fallback={<p className="muted">Reading the old sheets…</p>}>
         <Preview />
       </Suspense>

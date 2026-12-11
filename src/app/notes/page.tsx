@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { NOTE_CATEGORIES, notes } from "@/schema/db";
+import { canonicalRole, NOTE_CATEGORIES, notes } from "@/schema/db";
 import type { SheetRecord } from "@/schema/types";
 import { periodOf, progress } from "@/lib/checklist";
 import { todayIso } from "@/lib/forms";
@@ -40,7 +40,7 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
   const shown = rows.filter((r) => !q || `${r.values.title} ${r.values.body}`.toLowerCase().includes(q));
   await connection(); // checklist progress depends on today's month
   const today = todayIso();
-  const mine = shown.filter((r) => r.values.assignedRole && (user.roles as readonly string[]).includes(String(r.values.assignedRole)));
+  const mine = shown.filter((r) => r.values.assignedRole && (user.roles as readonly string[]).includes(canonicalRole(r.values.assignedRole) ?? ""));
   const rest = shown.filter((r) => !mine.includes(r));
   const card = (r: SheetRecord) => {
     const body = String(r.values.body ?? "");
@@ -51,7 +51,7 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
           <strong>{r.values.title}</strong>
           {(r.values.assignedRole || p.total > 0) && (
             <em className="note-tags">
-              {r.values.assignedRole ? <span className="pill">{String(r.values.assignedRole)}</span> : null}
+              {r.values.assignedRole ? <span className="pill">{canonicalRole(r.values.assignedRole) ?? String(r.values.assignedRole)}</span> : null}
               {p.total > 0 ? <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{r.values.repeats === "Monthly" ? "This month " : ""}{p.done}/{p.total}</span> : null}
             </em>
           )}

@@ -24,9 +24,9 @@ describe("note checklists", () => {
   });
 
   it("matches notes to roles; no role means everyone", () => {
-    expect(forRoles(null, ["Purchasing"])).toBe(true);
-    expect(forRoles("Purchasing", ["Purchasing"])).toBe(true);
-    expect(forRoles("Admin", ["Purchasing"])).toBe(false);
+    expect(forRoles(null, ["Purchasing & product"])).toBe(true);
+    expect(forRoles("Purchasing", ["Purchasing & product"])).toBe(true);
+    expect(forRoles("Admin", ["Purchasing & product"])).toBe(false);
   });
 });
 

@@ -1,0 +1,121 @@
+/**
+ * Shopify for the Sales tab: the sample box ($0 order, same method as the desk's replacements)
+ * and each shop's order totals. Operations are named Sales… so the demo store can answer them.
+ */
+import type { ShopifyClient } from "./shopify";
+import { DeskError, adminOrderUrl, zeroDollarOrder } from "./cs/shopify-ops";
+import { isEuShop, parseSampleKit, sampleAddress } from "./sales";
+import type { CellValue } from "@/schema/types";
+
+type Values = Record<string, CellValue>;
+
+/** Variant IDs for the kit's SKUs. Missing SKUs are an error: no partial boxes. */
+export async function kitLines(shop: ShopifyClient, kitText: string): Promise<{ variantId: string; quantity: number; sku: string; title: string }[]> {
+  const { items, problems } = parseSampleKit(kitText);
+  if (problems.length) throw new DeskError(problems.join(" "));
+  if (!items.length) throw new DeskError("The sample kit is empty. Set it in Settings → Sales.");
+  const q = items.map((i) => `sku:${JSON.stringify(i.sku)}`).join(" OR ");
+  const d = await shop.graphql<{ productVariants: { nodes: { id: string; sku: string | null; title: string; product: { title: string } }[] } }>(
+    `query SalesKitVariants($q: String!) { productVariants(first: 50, query: $q) { nodes { id sku title product { title } } } }`,
+    { q },
+  );
+  const bySku = new Map(d.productVariants.nodes.filter((v) => v.sku).map((v) => [v.sku!.trim(), v]));
+  const missing = items.filter((i) => !bySku.has(i.sku)).map((i) => i.sku);
+  if (missing.length) throw new DeskError(`No Shopify product has SKU ${missing.join(", ")}. Fix the sample kit in Settings → Sales.`);
+  return items.map((i) => {
+    const v = bySku.get(i.sku)!;
+    return { variantId: v.id, quantity: i.qty, sku: i.sku, title: v.title && v.title !== "Default Title" ? `${v.product.title}, ${v.title}` : v.product.title };
+  });
+}
+
+export interface ShopifyCustomer {
+  id: string;
+  orders: number;
+  spent: number;
+}
+
+/** The Shopify customer with this email, with lifetime orders and spend. Null if none. */
+export async function customerByEmail(shop: ShopifyClient, email: string): Promise<ShopifyCustomer | null> {
+  const e = email.trim().toLowerCase();
+  if (!e.includes("@")) return null;
+  const d = await shop.graphql<{ customers: { nodes: { id: string; email: string | null; numberOfOrders: string | number; amountSpent: { amount: string } }[] } }>(
+    `query SalesCustomer($q: String!) { customers(first: 5, query: $q) { nodes { id email numberOfOrders amountSpent { amount } } } }`,
+    { q: `email:${JSON.stringify(e)}` },
+  );
+  const c = d.customers.nodes.find((n) => (n.email ?? "").toLowerCase() === e);
+  return c ? { id: c.id, orders: Number(c.numberOfOrders) || 0, spent: Number(c.amountSpent.amount) || 0 } : null;
+}
+
+export interface SampleResult {
+  draftId: string;
+  orderId: string | null;
+  orderName: string | null;
+  url: string | null;
+}
+
+/**
+ * Sends the sample box: a draft order for the kit at 100% off, to the shop's address, tagged
+ * "NL Fulfillment" for EU shops, completed. `onDraft` stores the draft first, so a retry after a
+ * failed completion completes that draft instead of making a second order.
+ */
+export async function sendSampleBox(
+  shop: ShopifyClient,
+  s: Values,
+  settings: Record<string, string>,
+  onDraft: (draftId: string) => Promise<void>,
+): Promise<SampleResult> {
+  const existingDraft = String(s.sampleDraftId ?? "") || undefined;
+  const eu = isEuShop(s);
+  let params = {};
+  if (!existingDraft) {
+    const { address, missing } = sampleAddress(s);
+    if (!address) throw new DeskError(`Add the shop's ${missing.join(", ")} first.`);
+    const lines = await kitLines(shop, settings["sales.sampleKit"] ?? "");
+    const customerEmail = (settings["sales.sampleCustomer"] ?? "").trim();
+    const customer = customerEmail ? await customerByEmail(shop, customerEmail) : null;
+    if (customerEmail && !customer) throw new DeskError(`No Shopify customer has the email in Settings → Sales (${customerEmail}).`);
+    params = {
+      lineItems: lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+      discountTitle: `Wholesale Sample - ${String(s.name ?? "").slice(0, 200)}`,
+      tags: ["Wholesale Sample", ...(eu ? [settings["vat.tag"] || "NL Fulfillment"] : [])],
+      note: `Wholesale sample box for ${s.name}, sent from Avant HQ (Sales).`,
+      shippingAddress: address,
+      shippingTitle: (eu ? settings["sales.sampleShippingEu"] : settings["sales.sampleShippingUs"])?.trim() || undefined,
+      customerId: customer?.id,
+    };
+  }
+  const r = await zeroDollarOrder(shop, params, existingDraft, async (id) => onDraft(id));
+  return { draftId: r.draftId, orderId: r.order?.id ?? null, orderName: r.order?.name ?? null, url: r.order ? adminOrderUrl(r.order.id) : null };
+}
+
+export interface SampleTracking {
+  /** "Ordered", "In transit", "Out for delivery", "Delivered", … from Shopify's fulfillment status. */
+  status: string;
+  deliveredAt: string | null;
+}
+
+const READABLE: Record<string, string> = {
+  DELIVERED: "Delivered", IN_TRANSIT: "In transit", OUT_FOR_DELIVERY: "Out for delivery", ATTEMPTED_DELIVERY: "Delivery attempted",
+  READY_FOR_PICKUP: "Ready for pickup", PICKED_UP: "Picked up", CONFIRMED: "Shipped", LABEL_PRINTED: "Label printed", LABEL_PURCHASED: "Label printed",
+  FULFILLED: "Shipped", FAILURE: "Delivery failed", CANCELED: "Canceled", NOT_DELIVERED: "Not delivered", MARKED_AS_FULFILLED: "Shipped",
+};
+
+/** Where each sample order is, by order GID. Orders Shopify can't find are left out. */
+export async function sampleTracking(shop: ShopifyClient, orderIds: string[]): Promise<Map<string, SampleTracking>> {
+  const out = new Map<string, SampleTracking>();
+  for (let i = 0; i < orderIds.length; i += 50) {
+    const ids = orderIds.slice(i, i + 50);
+    const d = await shop.graphql<{ nodes: ({ id: string; displayFulfillmentStatus: string; cancelledAt: string | null; fulfillments: { displayStatus: string | null; deliveredAt: string | null }[] } | null)[] }>(
+      `query SalesSampleOrders($ids: [ID!]!) { nodes(ids: $ids) { ... on Order { id displayFulfillmentStatus cancelledAt fulfillments(first: 5) { displayStatus deliveredAt } } } }`,
+      { ids },
+    );
+    for (const o of d.nodes) {
+      if (!o?.id) continue;
+      const delivered = o.fulfillments.find((f) => f.deliveredAt || f.displayStatus === "DELIVERED");
+      const latest = o.fulfillments.at(-1)?.displayStatus ?? null;
+      const status = o.cancelledAt ? "Canceled" : delivered ? "Delivered" : latest ? READABLE[latest] ?? latest : o.displayFulfillmentStatus === "UNFULFILLED" ? "Ordered" : READABLE[o.displayFulfillmentStatus] ?? o.displayFulfillmentStatus;
+      out.set(o.id, { status, deliveredAt: delivered ? delivered.deliveredAt ?? new Date().toISOString() : null });
+    }
+  }
+  return out;
+}
