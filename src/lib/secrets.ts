@@ -5,7 +5,7 @@
  * never shows it again. The app reads the latest version (cached 5 minutes), so a new key takes effect
  * within minutes, with no redeploy. The env var (Cloud Run --update-secrets, or local dev) is the fallback.
  *
- * One-time permission (docs/SETUP.md §10): the app's service account needs Secret Manager Admin.
+ * One-time permission (docs/SETUP.md §11): the app's service account needs Secret Manager Admin.
  */
 import { GoogleAuth } from "google-auth-library";
 
@@ -118,7 +118,7 @@ export async function setSecret(id: KeyId, value: string): Promise<void> {
 
 function permissionHint(e: unknown): Error {
   const s = status(e);
-  if (s === 403) return new Error("The app isn't allowed to store keys yet. Run the one-time command shown under Key storage (docs/SETUP.md §10).");
+  if (s === 403) return new Error("The app isn't allowed to store keys yet. Run the one-time command shown under Key storage (docs/SETUP.md §11).");
   return e instanceof Error ? e : new Error(String(e));
 }
 

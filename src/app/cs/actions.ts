@@ -6,7 +6,8 @@
  */
 import { csTickets } from "@/schema/db";
 import { getCurrentUser } from "@/lib/user";
-import { connections, deskDeps, getAsk, getShopify } from "@/lib/services";
+import { connections, deskDeps, getAsk, getFiles, getShopify } from "@/lib/services";
+import { listBrandAssets, MAX_ATTACH_TOTAL, MAX_FILE_BYTES, safeName, validPath, type StoredFile } from "@/lib/files";
 import { logChanges } from "@/lib/changelog";
 import { approveAll, closeTicket, getTicket, runAction, settleStale, skipAction, undoEdit, unskipAction, type RunMode } from "@/lib/cs/run";
 import { readCsSettings, readTickets, saveCsSettings, saveTicket } from "@/lib/cs/store";
@@ -26,6 +27,8 @@ export interface DeskData {
   email: string;
   /** The signature the signed-in person's replies go out with. */
   signedAs: string;
+  /** Logos and other brand files that can go on a reply; null when file storage isn't set up. */
+  brandAssets: StoredFile[] | null;
 }
 
 export interface DeskResult {
@@ -55,6 +58,7 @@ export async function loadDesk(): Promise<DeskData | { error: string }> {
       canSettings: user.can("settings.edit"),
       email: user.email,
       signedAs: renderSignature(s.signature, await signerFor(db, user.email)),
+      brandAssets: await brandAssetList(),
     };
   } catch (e) {
     return { error: `Couldn't load tickets: ${msg(e)}` };
@@ -186,4 +190,68 @@ export async function saveDeskSettings(s: Omit<CsSettings, "signature">): Promis
   } catch (e) {
     return { error: "Couldn't save the settings. Try again. " + msg(e) };
   }
+}
+
+async function brandAssetList(): Promise<StoredFile[] | null> {
+  const store = getFiles();
+  if (!store) return null;
+  try {
+    const a = await listBrandAssets(store);
+    return [...a.web, ...a.print];
+  } catch {
+    return [];
+  }
+}
+
+const NO_STORAGE = "File storage isn't set up yet (docs/SETUP.md §11).";
+
+/** Uploads files from the computer onto a ticket's draft reply. */
+export async function uploadDeskAttachments(id: string, form: FormData): Promise<DeskResult> {
+  return wrap(async (email) => {
+    const store = getFiles();
+    if (!store) return { error: NO_STORAGE };
+    const { db } = deskDeps();
+    const t = await getTicket(db, id);
+    const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+    if (!files.length) return { error: "Choose a file first." };
+    const big = files.find((f) => f.size > MAX_FILE_BYTES);
+    if (big) return { error: `${big.name} is over ${MAX_FILE_BYTES / 1024 / 1024} MB.` };
+    const have = t.draft?.attachments ?? [];
+    if ([...have, ...files].reduce((n, f) => n + f.size, 0) > MAX_ATTACH_TOTAL) return { error: `Attachments on one reply can add up to ${MAX_ATTACH_TOTAL / 1024 / 1024} MB.` };
+    const folder = id.replace(/[^\w-]/g, "").slice(0, 60) || "ticket";
+    const added = [];
+    for (const f of files) {
+      const s = await store.put(`cs/${folder}/${Date.now().toString(36)}-${safeName(f.name)}`, Buffer.from(await f.arrayBuffer()), f.type || "application/octet-stream");
+      added.push({ path: s.path, name: safeName(f.name), type: s.type, size: s.size });
+    }
+    return { ticket: await saveTicket(db, id, { draft: { ...(t.draft ?? {}), attachments: [...have, ...added] } }, email) };
+  });
+}
+
+/** Puts a brand asset (logo) on the draft reply. */
+export async function attachBrandAsset(id: string, path: string): Promise<DeskResult> {
+  return wrap(async (email) => {
+    const store = getFiles();
+    if (!store) return { error: NO_STORAGE };
+    if (!validPath(path) || !path.startsWith("brand/")) return { error: "That isn't a brand asset." };
+    const { db } = deskDeps();
+    const t = await getTicket(db, id);
+    const have = t.draft?.attachments ?? [];
+    if (have.some((a) => a.path === path)) return { ticket: t };
+    const f = (await brandAssetList())?.find((x) => x.path === path);
+    if (!f) return { error: "That file isn't in Brand assets any more." };
+    return { ticket: await saveTicket(db, id, { draft: { ...(t.draft ?? {}), attachments: [...have, { path: f.path, name: f.name, type: f.type, size: f.size }] } }, email) };
+  });
+}
+
+/** Takes a file off the draft reply (an uploaded file is deleted; a brand asset stays in Brand assets). */
+export async function removeDeskAttachment(id: string, path: string): Promise<DeskResult> {
+  return wrap(async (email) => {
+    const { db } = deskDeps();
+    const t = await getTicket(db, id);
+    const have = t.draft?.attachments ?? [];
+    const saved = await saveTicket(db, id, { draft: { ...(t.draft ?? {}), attachments: have.filter((a) => a.path !== path) } }, email);
+    if (path.startsWith("cs/") && validPath(path)) await getFiles()?.remove(path).catch(() => undefined);
+    return { ticket: saved };
+  });
 }

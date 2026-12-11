@@ -1,0 +1,57 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { getCurrentUser } from "@/lib/user";
+import { getFiles } from "@/lib/services";
+import { listBrandAssets } from "@/lib/files";
+import { BrandFiles, BrandUpload } from "@/components/BrandAssets";
+
+export const metadata: Metadata = { title: "Brand assets" };
+
+/** Logos and other brand files, for screens (web) and for printers (print). The desk attaches them to donation replies. */
+export default function BrandPage() {
+  return (
+    <section>
+      <div className="page-head">
+        <h1>Brand assets</h1>
+        <Link href="/notes" className="button secondary">← App Notes</Link>
+      </div>
+      <p className="muted">
+        Logos for anyone who asks: donations, sponsorships, events, shops. <strong>Web</strong> is for screens and email (PNG, SVG). <strong>Print</strong> is
+        for printers (PDF, EPS, AI, SVG). The customer service desk attaches one of each when a customer asks for logos.
+      </p>
+      <Suspense fallback={<p className="muted">Loading files…</p>}>
+        <Assets />
+      </Suspense>
+    </section>
+  );
+}
+
+async function Assets() {
+  const user = await getCurrentUser("notes.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
+  await connection();
+  const store = getFiles();
+  if (!store) {
+    return <p className="warn">File storage isn&apos;t set up yet. An admin creates the bucket once: docs/SETUP.md §11.</p>;
+  }
+  let assets;
+  try {
+    assets = await listBrandAssets(store);
+  } catch (e) {
+    return <p className="error">Couldn&apos;t list files: {e instanceof Error ? e.message : String(e)}</p>;
+  }
+  const canEdit = user.can("notes.edit");
+  return (
+    <>
+      {(["web", "print"] as const).map((kind) => (
+        <div className="card" key={kind}>
+          <h2>{kind === "web" ? "Web" : "Print"}</h2>
+          <BrandFiles files={assets[kind]} canEdit={canEdit} />
+          {canEdit && <BrandUpload kind={kind} />}
+        </div>
+      ))}
+    </>
+  );
+}

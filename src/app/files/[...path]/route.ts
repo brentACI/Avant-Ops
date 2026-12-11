@@ -1,0 +1,34 @@
+import { connection } from "next/server";
+import { getCurrentUser } from "@/lib/user";
+import { getFiles } from "@/lib/services";
+import { fileName, validPath } from "@/lib/files";
+
+/**
+ * Downloads a stored file: brand assets for anyone who can see App Notes, desk attachments for
+ * anyone on the desk. ?download=1 saves it instead of opening it.
+ */
+export async function GET(req: Request, { params }: RouteContext<"/files/[...path]">) {
+  await connection();
+  const path = (await params).path.map(decodeURIComponent).join("/");
+  if (!validPath(path)) return new Response("Not found", { status: 404 });
+  const user = await getCurrentUser(path.startsWith("brand/") ? "notes.view" : "cs.view");
+  if (!user) return new Response("Your role doesn't include this file.", { status: 403 });
+  const store = getFiles();
+  if (!store) return new Response("File storage isn't set up.", { status: 404 });
+  try {
+    const { data, type } = await store.get(path);
+    const download = new URL(req.url).searchParams.has("download");
+    // SVGs and HTML could run script if opened inline, so only images, PDFs and text open in the tab.
+    const inline = !download && /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)$/.test(type);
+    return new Response(new Uint8Array(data), {
+      headers: {
+        "Content-Type": type,
+        "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${fileName(path).replace(/"/g, "")}"`,
+        "Cache-Control": "private, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+}

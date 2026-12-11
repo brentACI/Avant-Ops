@@ -5,6 +5,7 @@ import { FakeSheet } from "./fake-sheet";
 import { demoShopify } from "@/lib/demo-shopify";
 import { demoAsk, demoInbox, demoTickets } from "@/lib/cs/demo";
 import { MemoryDesk, rawReply, messageText } from "@/lib/cs/gmail";
+import { MemoryFiles } from "@/lib/files";
 import { addTickets, csSettingsFrom, parseTicketImport, readTickets, rowFromTicket, saveTicket, ticketFromRow } from "@/lib/cs/store";
 import { approveAll, closeTicket, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
 import { BadPlanError, replan, sanitizeActions } from "@/lib/cs/plan";
@@ -93,6 +94,18 @@ describe("running actions", () => {
     expect(t.actions![0].result?.body).toBe(mail.sent[0].body);
     const log = await db.readTable(changeLog);
     expect(log.at(-1)!.values).toMatchObject({ table: csTickets.name, recordId: "demo-maya", field: "Send reply", oldValue: "pending" });
+  });
+
+  it("sends the draft's attachments with the reply", async () => {
+    const { db, mail, deps } = await desk();
+    const files = new MemoryFiles();
+    await files.put("brand/web/Avant-logo.png", Buffer.from("PNG"), "image/png");
+    const t0 = await get(db, "demo-maya");
+    await saveTicket(db, "demo-maya", { draft: { ...t0.draft, attachments: [{ path: "brand/web/Avant-logo.png", name: "Avant-logo.png", type: "image/png", size: 3 }] } }, ME);
+    expect((await runAction(deps, "demo-maya", 0, "send", ME)).actions![0]).toMatchObject({ state: "failed", result: { text: expect.stringMatching(/file storage isn't set up/) } });
+    const t = await runAction({ ...deps, files: () => files }, "demo-maya", 0, "send", ME);
+    expect(t.actions![0]).toMatchObject({ state: "done", result: { attached: ["Avant-logo.png"] } });
+    expect(mail.sent.at(-1)!.attachments).toEqual([{ name: "Avant-logo.png", type: "image/png", data: Buffer.from("PNG") }]);
   });
 
   it("won't send a reply with a placeholder", async () => {
@@ -243,6 +256,18 @@ describe("triage", () => {
     const t = await get(db, "demo-msg-alex");
     expect(t.actions!.some((a) => /spam/i.test(a.label))).toBe(false);
     expect(t.facts!.at(-1)).toMatch(/moved it to the inbox/);
+  });
+
+  it("attaches the brand logos when Claude says the customer asked for them", async () => {
+    const { db, shop } = await desk();
+    const mail = demoInbox();
+    const files = new MemoryFiles();
+    await files.put("brand/web/Avant-logo.png", Buffer.from("w"), "image/png");
+    await files.put("brand/print/Avant-logo.pdf", Buffer.from("p"), "application/pdf");
+    const ask: typeof demoAsk = async (sys, prompt) => ({ ...((await demoAsk(sys, prompt)) as object), attachLogos: true });
+    await triage({ db, shopify: () => shop, mail: () => mail, ask, files: () => files });
+    const t = await get(db, "demo-msg-alex");
+    expect(t.draft!.attachments!.map((a) => a.path)).toEqual(["brand/web/Avant-logo.png", "brand/print/Avant-logo.pdf"]);
   });
 
   it("makes one ticket from an email that landed in two threads (cc'd to two addresses)", async () => {

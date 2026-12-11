@@ -10,6 +10,7 @@
  *
  * Nothing is sent to the customer here. Replies wait for someone at the desk.
  */
+import { brandLogos } from "../files";
 import type { ShopifyClient } from "../shopify";
 import type { AskJson } from "./claude";
 import { threadUrl, type ThreadMessage } from "./gmail";
@@ -125,6 +126,7 @@ Output: reply with only one JSON object, no prose. Either {"notCs": true, "reaso
  "customerName": string,
  "orderId": the Shopify order GID this is about, or null,
  "draft": {"to": customer email, "cc": the address it came in on, "subject": "Re: ...", "body": the reply},
+ "attachLogos": true only when the customer asks for Avant's logo or brand files (donation, sponsorship, event, team or shop requests); the app attaches the web and print logos to the reply, so the reply can say they're attached,
  "actions": [ {"type", "label", "detail", "params"} ],
  "questions": [ questions for Brent the playbook doesn't settle ]
 }
@@ -145,6 +147,7 @@ interface RawTicket {
   customerName?: unknown;
   orderId?: unknown;
   draft?: { to?: unknown; cc?: unknown; subject?: unknown; body?: unknown };
+  attachLogos?: unknown;
   actions?: unknown;
   questions?: unknown;
 }
@@ -317,6 +320,12 @@ export async function triage(deps: TriageDeps): Promise<string> {
         unspammed++;
         ticket.actions = (ticket.actions ?? []).filter((a) => !(a.type === "manual" && /spam/i.test(`${a.label} ${a.detail ?? ""}`)));
         ticket.facts = [...(ticket.facts ?? []), "This email was in Spam. The desk moved it to the inbox and marked it Not spam."];
+      }
+      // Donation and sponsorship asks: the brand logos go on the reply.
+      if (ticket?.draft && raw.attachLogos === true) {
+        const logos = await brandLogos(deps.files?.()).catch(() => []);
+        if (logos.length) ticket.draft.attachments = logos.map(({ path, name, type, size }) => ({ path, name, type, size }));
+        else ticket.facts = [...(ticket.facts ?? []), "They asked for logos, but there are none in Brand assets yet. Add them there, then attach them to this reply."];
       }
       if (earlier) {
         const seenMessageIds = [...(earlier.seenMessageIds ?? []), last.id].slice(-50);

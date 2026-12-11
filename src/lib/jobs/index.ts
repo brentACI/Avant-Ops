@@ -12,6 +12,7 @@ import { syncInventory } from "./sync-inventory";
 import { dailyReportJob, weeklyReportJob } from "./report";
 import type { CsMail } from "../cs/gmail";
 import type { AskJson } from "../cs/claude";
+import type { FileStore } from "../files";
 import { alertJobFailed, alertOnChange, failingFromSummary, runChecks, summarize, type CheckDeps } from "../connections";
 import { readSettings } from "../records";
 
@@ -92,6 +93,8 @@ export interface JobDeps {
   /** The desk's mailbox and Claude, for cs-triage. */
   deskMail?: () => CsMail;
   ask?: AskJson;
+  /** File storage (brand logos for donation replies, reply attachments). */
+  files?: () => FileStore | null;
   /** Sends error alerts (always on, even when a manual run skips the report email). */
   alertMailer?: Mailer | null;
   checks?: () => CheckDeps;
@@ -110,7 +113,7 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
-      return triage({ db: deps.db, shopify: deps.shopify, mail: deps.deskMail, ask: deps.ask });
+      return triage({ db: deps.db, shopify: deps.shopify, mail: deps.deskMail, ask: deps.ask, files: deps.files });
     }
   }
 }
