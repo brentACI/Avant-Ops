@@ -399,4 +399,25 @@ alter table "shops" alter column "updated_at" type text using "updated_at"::text
     id: "0004_shiphero_po",
     sql: `alter table "po_lines" add column if not exists "shiphero_po" text;`,
   },
+  {
+    id: "0005_po_events",
+    sql: `
+create table if not exists "po_events" (
+  "_sheet_row" integer,
+  "id" text,
+  "po_number" text,
+  "step" text,
+  "date" text,
+  "amount" double precision,
+  "currency" text,
+  "fees" double precision,
+  "tracking" text,
+  "note" text,
+  "by" text,
+  "created_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "po_events_identity" on "po_events" ("id");
+`,
+  },
 ];

@@ -775,3 +775,18 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .fab-shots input { font-size: 13px; }
 .fb-shots { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
 .fb-shots img { max-height: 140px; max-width: 240px; border: 1px solid var(--line); border-radius: 6px; display: block; }
+
+/* PO timeline */
+.po-timeline { margin: 12px 0; }
+.tl-strip { list-style: none; display: flex; flex-wrap: wrap; gap: 0; padding: 0; margin: 8px 0 10px; }
+.tl-strip li { flex: 1 1 90px; display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; padding-top: 4px; }
+.tl-strip li::before { content: ""; position: absolute; top: 11px; left: -50%; right: 50%; height: 2px; background: var(--line); }
+.tl-strip li:first-child::before { display: none; }
+.tl-strip li.done::before { background: var(--red, #c3091f); }
+.tl-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); background: #fff; position: relative; z-index: 1; }
+.tl-strip li.done .tl-dot { background: var(--red, #c3091f); border-color: var(--red, #c3091f); }
+.tl-name { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.tl-events { margin: 8px 0; padding-left: 18px; }
+.tl-events li { margin: 2px 0; }
+.tl-actions { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.tl-add { flex-wrap: wrap; gap: 6px; }

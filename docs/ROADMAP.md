@@ -311,7 +311,16 @@ Steps:
    writes going to both for a week.
 3. Then writes go to the database only, and the Sheet becomes the nightly read-only export.
 
-### 23. PO email workflow (added 2026-12-11)
+### 23. PO email workflow (added 2026-12-11; first pass shipped)
+
+**Shipped (2026-12-11):** each PO has a **Timeline** (new "PO Events" tab): Sent, Confirmed, Deposit paid,
+Ready, Balance paid, Shipped (tracking), Received, plus dated **notes** with who added them. **Email PO to
+vendor** sends the PO as an HTML email from the app's mailbox, signed by the sender, with the reply
+checklist (confirm qty and price, ready date, proforma invoice, tracking), and logs Sent. Late steps show
+on the PO (no confirmation after 3 days, ready date passed with no shipment). **ShipHero PO sync** (morning
+run + "Check ShipHero now", read only) records US units received, Received lines, and tracking.
+Next: Claude reads vendor replies and proposes timeline and line updates; nudge emails.
+
 
 Move vendor communication for POs from Alibaba chat to email, where the app can follow it:
 1. **Send PO:** emails the PO PDF to the vendor from Brent's address, with a reply-back checklist:
@@ -341,8 +350,8 @@ on POs, Inventory, Products, Vendors, Sales report and Team Notes (no desk, mark
 - **Draft Wise transfers:** each approved invoice, and each PO deposit or balance, becomes a draft Wise
   transfer (CNY to Chinese businesses works; batch payments) that Brent approves and releases in Wise.
   The app never sends money by itself.
-- **Paid on the PO:** deposit and balance (amount, date, fees) saved on the PO, so "POs to pay" shows
-  exactly what's owed and landed cost includes payment fees.
+- **Paid on the PO (shipped 2026-12-11):** deposit and balance steps on the PO timeline (amount, currency,
+  fees); Finance → POs to pay shows Paid and Still owed. Landed cost doesn't include fees yet.
 - **P&L tab (QuickBooks Online):** Brent connects QuickBooks once (an Intuit app, Client ID and Secret
   saved in Settings → Connections since 2026-12-11; then a "Connect QuickBooks" button where Brent
   approves the Intuit sign-in, and the app keeps the refresh token in Secret Manager). Finance → P&L shows

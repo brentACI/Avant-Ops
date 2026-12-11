@@ -154,3 +154,63 @@ export async function sendPoToShiphero(
   const made = await createShipheroPo(input, gql);
   return { ...made, lines: input.line_items.length, units: input.line_items.reduce((s, i) => s + i.quantity, 0), vendorMatched: !!vendorId, warehouse: warehouse.identifier };
 }
+
+export interface ShipheroPoStatus {
+  id: string;
+  poNumber: string;
+  status: string;
+  tracking: string;
+  lines: { sku: string; quantity: number; received: number; rejected: number }[];
+}
+
+/** Reads a PO back from ShipHero (read only): status, tracking and units received per SKU. */
+export async function fetchShipheroPo(id: string, gql: Graphql = shipheroGraphql): Promise<ShipheroPoStatus> {
+  const d = await gql<{
+    purchase_order: {
+      data: {
+        id: string;
+        po_number: string;
+        fulfillment_status: string | null;
+        tracking_number: string | null;
+        line_items: { edges: { node: { sku: string; quantity: number | null; quantity_received: number | null; quantity_rejected: number | null } }[] };
+      } | null;
+    };
+  }>(
+    `query PurchaseOrder($id: String!) { purchase_order(id: $id) { request_id data { id po_number fulfillment_status tracking_number line_items(first: 100) { edges { node { sku quantity quantity_received quantity_rejected } } } } } }`,
+    { id },
+  );
+  const po = d.purchase_order.data;
+  if (!po) throw new Error(`ShipHero has no PO with id ${id}.`);
+  return {
+    id: po.id,
+    poNumber: po.po_number,
+    status: po.fulfillment_status ?? "",
+    tracking: po.tracking_number ?? "",
+    lines: po.line_items.edges.map((e) => ({ sku: e.node.sku, quantity: e.node.quantity ?? 0, received: e.node.quantity_received ?? 0, rejected: e.node.quantity_rejected ?? 0 })),
+  };
+}
+
+/**
+ * The app's US received counts after a ShipHero read: ShipHero's received units per SKU are spread over
+ * the PO's lines of that SKU in order, each up to its US quantity. Counts only go up (a count typed in
+ * the app that's already higher is kept). A line whose units are all in becomes Received.
+ */
+export function receiveFromShiphero(lines: { rowKey: string; values: Values }[], sh: ShipheroPoStatus, today: string): { rowKey: string; changes: Record<string, CellValue> }[] {
+  const got = new Map<string, number>();
+  for (const l of sh.lines) got.set(l.sku, (got.get(l.sku) ?? 0) + l.received);
+  const out: { rowKey: string; changes: Record<string, CellValue> }[] = [];
+  for (const { rowKey, values: v } of lines) {
+    if (num(v.usQty) <= 0 || v.status === "Canceled" || v.status === "Closed") continue;
+    const sku = String(v.sku ?? "");
+    const left = got.get(sku) ?? 0;
+    const want = Math.min(num(v.usQty), left);
+    got.set(sku, left - want);
+    const before = num(v.usReceived);
+    if (want <= before) continue;
+    const changes: Record<string, CellValue> = { usReceived: want, receivedDate: today };
+    const outstanding = num(v.usQty) - want + Math.max(0, num(v.nlQty) - num(v.nlReceived)) + Math.max(0, num(v.officeQty) - num(v.officeReceived));
+    if (outstanding <= 0 && v.status !== "Received") changes.status = "Received";
+    out.push({ rowKey, changes });
+  }
+  return out;
+}
