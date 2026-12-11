@@ -9,6 +9,7 @@ import { SortTh } from "@/components/SortTh";
 import { ExternalLink } from "@/components/ExternalLink";
 import { FillWebsitesButton } from "@/components/FillWebsitesButton";
 import { parseSort, sortBy } from "@/lib/sort";
+import { ProductsNav } from "@/components/ProductsNav";
 
 export const metadata: Metadata = { title: "Vendors" };
 
@@ -19,6 +20,7 @@ export default function VendorsPage({ searchParams }: PageProps<"/vendors">) {
         <h1>Vendors</h1>
         <Link href="/vendors/new" className="button">New vendor</Link>
       </div>
+      <ProductsNav active="/vendors" />
       <Suspense fallback={<p className="muted">Loading vendors…</p>}>
         <VendorList searchParams={searchParams} />
       </Suspense>

@@ -516,3 +516,9 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .grid td.mk-hit { color: #1f6b2e; }
 .mk-status { white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
 .mk-status button { background: none; border: 0; padding: 0; min-height: 0; color: var(--red-2); text-decoration: underline; cursor: pointer; font-size: 12px; }
+/* Overdue PO lines: Ordered, past expected arrival (same rule as the Home tile). */
+.grid tr.overdue td { background: #fdecee; }
+.grid tr.overdue td:first-child { box-shadow: inset 3px 0 0 var(--red); }
+.pill-overdue { margin-left: 6px; background: var(--red); color: #fff; }
+.filters .nav-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
+a.overdue-link { color: var(--red); font-weight: 600; }

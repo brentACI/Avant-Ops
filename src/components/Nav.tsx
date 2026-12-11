@@ -14,13 +14,13 @@ import { reportTimeZone } from "@/lib/reports";
 
 type Badge = "tickets" | "toOrder" | "marketingDue";
 
-const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge }[] = [
+// Vendors lives under Products as a tab. Someone who can see vendors but not products still gets the menu item, pointing at Vendors.
+const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge; orPerm?: Permission; orHref?: string }[] = [
   { href: "/cs", label: "Customer service", perm: "cs.view", badge: "tickets" },
   { href: "/po", label: "POs", perm: "po.view" },
   { href: "/inventory", label: "Inventory", perm: "inventory.view", badge: "toOrder" },
-  { href: "/products", label: "Products", perm: "products.view" },
+  { href: "/products", label: "Products", perm: "products.view", orPerm: "vendors.view", orHref: "/vendors" },
   { href: "/marketing", label: "Marketing", perm: "marketing.view", badge: "marketingDue" },
-  { href: "/vendors", label: "Vendors", perm: "vendors.view" },
   { href: "/notes", label: "Team Notes", perm: "notes.view" },
   { href: "/settings", label: "Settings", perm: "settings.edit" },
   { href: "/admin/users", label: "Users", perm: "users" },
@@ -60,10 +60,11 @@ export async function Nav() {
   const n = await counts(user.can);
   return (
     <nav>
-      {ITEMS.filter((i) => user.can(i.perm)).map((i) => {
+      {ITEMS.filter((i) => user.can(i.perm) || (i.orPerm && user.can(i.orPerm))).map((i) => {
         const c = i.badge ? n[i.badge] : undefined;
+        const href = user.can(i.perm) ? i.href : (i.orHref ?? i.href);
         return (
-          <Link key={i.href} href={i.href} className={c ? "has-badge" : undefined}>
+          <Link key={i.href} href={href} className={c ? "has-badge" : undefined}>
             {i.label}
             {c ? (
               <span className="nav-badge" title={`${c} ${BADGE_TITLE[i.badge!]}`} aria-label={`${c} ${BADGE_TITLE[i.badge!]}`}>

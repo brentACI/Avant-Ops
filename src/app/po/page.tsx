@@ -8,6 +8,9 @@ import { SheetError } from "@/components/SheetError";
 import type { SheetRecord } from "@/schema/types";
 import { SortTh } from "@/components/SortTh";
 import { parseSort, sortBy } from "@/lib/sort";
+import { io } from "next/cache";
+import { todayIso } from "@/lib/forms";
+import { isOverdueLine } from "@/lib/kpis";
 
 export default function PoLinesPage({ searchParams }: PageProps<"/po">) {
   return (
@@ -40,8 +43,12 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
     return <SheetError error={error} />;
   }
 
+  await io(); // today's date
+  const today = todayIso();
+  const overdueCount = records.filter((r) => isOverdueLine(r.values, today)).length;
   const shown = records.filter((r) => {
     const s = String(r.values.status ?? "");
+    if (status === "overdue") return isOverdueLine(r.values, today);
     if (status === "open") return OPEN_PO_STATUSES.includes(s);
     if (status === "all") return true;
     return s === status;
@@ -52,17 +59,20 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
   const th = (label: string, col: PoSort, num?: boolean) => (
     <SortTh label={label} col={col} path="/po" params={params} sort={sort} num={num} />
   );
-  const filters = ["open", ...PO_STATUSES, "all"];
+  const filters = ["open", "overdue", ...PO_STATUSES, "all"];
   return (
     <>
       <nav className="filters" aria-label="Filter by status">
         {filters.map((f) => (
           <Link key={f} href={`/po?status=${encodeURIComponent(f)}${sort.key ? `&sort=${sort.key}&dir=${sort.dir}` : ""}`} className={f === status ? "active" : ""}>
-            {f === "open" ? "Open" : f === "all" ? "All" : f}
+            {f === "open" ? "Open" : f === "all" ? "All" : f === "overdue" ? <>Overdue{overdueCount > 0 && <span className="nav-badge">{overdueCount}</span>}</> : f}
           </Link>
         ))}
       </nav>
-      <p className="muted">{shown.length} lines</p>
+      <p className="muted">
+        {shown.length} lines
+        {overdueCount > 0 && status !== "overdue" && <> · <Link href="/po?status=overdue" className="overdue-link">{overdueCount} overdue</Link> (Ordered, past expected arrival)</>}
+      </p>
       <div className="table-wrap">
 <table className="grid">
         <thead>
@@ -75,8 +85,9 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
         <tbody>
           {ordered.map((r) => {
             const t = lineTotals(r.values);
+            const late = isOverdueLine(r.values, today);
             return (
-            <tr key={r.rowNumber}>
+            <tr key={r.rowNumber} className={late ? "overdue" : undefined}>
               <td><Link href={`/po/${encodeURIComponent(String(r.values.poNumber))}`} className="po-link">{r.values.poNumber}</Link></td>
               <td>{r.values.sku}</td>
               <td>{r.values.productName}</td>
@@ -85,7 +96,7 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
               <td className="num">{fmtNum(t.orderQty)}</td>
               <td className="num">{fmtMoney(r.values.unitCost)}</td>
               <td className="num">{fmtMoney(t.landed)}</td>
-              <td>{t.expectedArrival}</td>
+              <td>{t.expectedArrival}{late && <span className="pill pill-overdue">Overdue</span>}</td>
             </tr>
             );
           })}

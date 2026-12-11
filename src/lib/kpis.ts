@@ -25,6 +25,13 @@ export interface Kpis {
   productGaps: number;
 }
 
+/** An Ordered PO line whose expected arrival date has passed. Same rule as the Home "Overdue POs" tile. */
+export function isOverdueLine(l: Values, today: string): boolean {
+  if (l.status !== "Ordered") return false;
+  const a = lineTotals(l).expectedArrival;
+  return a !== null && a < today;
+}
+
 export function computeKpis(
   poLines: Values[],
   rows: InventoryRow[],
@@ -36,11 +43,7 @@ export function computeKpis(
   const totals = open.map(lineTotals);
   const overdue = new Set(
     poLines
-      .filter((l) => l.status === "Ordered")
-      .filter((l) => {
-        const a = lineTotals(l).expectedArrival;
-        return a !== null && a < today;
-      })
+      .filter((l) => isOverdueLine(l, today))
       .map((l) => String(l.poNumber)),
   );
   const toOrder = rows.filter((r) => r.us.suggested + r.nl.suggested > 0);

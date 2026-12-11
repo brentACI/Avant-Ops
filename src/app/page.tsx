@@ -159,7 +159,7 @@ async function HomeKpis() {
           <strong className="kpi-value">{k.openPos}</strong>
           <span className="kpi-note">{fmtMoney(k.openPoValue)} landed · {k.openPoUnits.toLocaleString("en-US")} units</span>
         </Link>}
-        {k && po && <Link href="/po?status=Ordered" className={`kpi ${k.overduePos.length ? "alert" : "good"}`}>
+        {k && po && <Link href={k.overduePos.length ? "/po?status=overdue" : "/po?status=Ordered"} className={`kpi ${k.overduePos.length ? "alert" : "good"}`}>
           <span className="kpi-label">Overdue POs</span>
           <strong className="kpi-value">{k.overduePos.length}</strong>
           <span className="kpi-note">{k.overduePos.length ? `Ordered, past expected arrival: ${list(k.overduePos)}` : "None past expected arrival"}</span>
