@@ -1,5 +1,5 @@
 /** Bulk-adding Team Notes from a .json list (e.g. the old ops notes Google Doc, converted). */
-import { NOTE_CATEGORIES, NOTE_REPEATS, ROLES, notes } from "@/schema/db";
+import { canonicalRole, NOTE_CATEGORIES, NOTE_REPEATS, notes } from "@/schema/db";
 import type { CellValue } from "@/schema/types";
 import { slugify } from "./migrate";
 import { createRecords } from "./records";
@@ -21,7 +21,7 @@ export function parseNotes(text: string): Record<string, CellValue>[] {
       title,
       category: pick(o.category, NOTE_CATEGORIES) ?? "Other",
       body: String(o.body ?? ""),
-      assignedRole: pick(o.assignedRole, ROLES),
+      assignedRole: canonicalRole(o.assignedRole),
       repeats: pick(o.repeats, NOTE_REPEATS),
     }];
   });

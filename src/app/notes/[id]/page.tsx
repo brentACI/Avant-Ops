@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { NOTE_EDITABLE_FIELDS, notes } from "@/schema/db";
+import { canonicalRole, NOTE_EDITABLE_FIELDS, notes } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { fieldDefs } from "@/lib/fields";
@@ -34,7 +34,8 @@ async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) 
   }
   const note = all.find((r) => r.values.id === id);
   if (!note) return <p className="error">No note {id}.</p>;
-  const v = note.values;
+  // Old role names (Purchasing, Product developer) show as the merged role.
+  const v: typeof note.values = { ...note.values, assignedRole: canonicalRole(note.values.assignedRole) ?? note.values.assignedRole };
   await connection(); // a monthly checklist depends on today's date
   const period = periodOf(v.repeats, todayIso());
   const body = String(v.body ?? "");

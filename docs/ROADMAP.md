@@ -21,6 +21,8 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 12. Alert once + menu counts | One email per failure (not hourly); menu badges: open CS tickets, SKUs to order now; Home tiles by role (open tickets for CS; stock tiles need Inventory + POs); Inventory vendor column follows access; CS has no Products access by default | Hourly alerts | Live |
 | 10b. Desk attachments + brand assets | Attach files or logos to a desk reply; Settings → Brand assets (web, print, black and white logos, Cloud Storage); donation and logo requests get the logos on their own; sent replies keep their text | Hunting for logo files in Drive | In review (needs SETUP §11 bucket) |
 | 13a. Product issues | Board under Products (was Trello): cards by priority, SKU filter, Done/Reopen, issues on each product page and on Create POs; Trello import | Trello "Product Issue Tracker" | In review |
+| 17. Sales (shop outreach) | Sales tab + Sales role: shops list with pipeline counts, filters, follow-ups due badge, log a touch, "Send sample box" ($0 order of the Settings kit, NL tag for EU), sample delivery tracking (delivered → follow-up email due), Shopify order totals, outreach-sheet import. Purchasing and Product developer merged into one role ("Purchasing & product") | Winter 2026 Shop Outreach List sheet | In review |
+| 19. Monthly VAT export | NL-fulfilled orders with Shopify VAT invoice numbers, same columns as the old sheet, CSV emailed (Settings → Monthly VAT export, CC for the broker), download any month at /admin/vat. Matches November 2026's sheet (156 orders) plus one edge order | VAT Order Export script | In review |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
 
 ### Switch-over checklist (Brent)
@@ -203,7 +205,10 @@ Replaces the "Winter 2026 Shop Outreach List" sheet (`1ELpDz2-…`, owned by the
   contents and discount title live in Settings. Then the shop moves to "Sample box sent" with today's
   date and a follow-up date.
 - A "follow-ups due" count on the menu, like the other badges.
-- Open: which role sees it (Admin only, or Marketing too).
+- DECIDED: a new **Sales** role (Edit); Purchasing & product can view.
+- **Shipped (PR "sales-outreach"):** all of the above, plus sample delivery tracking (Brent: when
+  Shopify shows the box delivered, the follow-up email comes due). Later: draft the follow-up
+  email with Claude, and a sample kit per region.
 
 ### 18. Fulfillment cost tracker (added 2026-12-11, large)
 
@@ -229,6 +234,10 @@ invoice date, order number, currency, gross paid, VAT collected, VAT rate, net p
 country, shipping country, B2B?, VAT number; plus a totals row. It emails a CSV to **Settings → VAT
 export recipients** (Brent first; add the VAT broker's representative when ready) and keeps a copy
 in the app. Check against the November file before switching off the script.
+**Shipped (PR "sales-outreach"):** runs in the morning job until last month's file is emailed;
+months are Amsterdam time. Checked against November 2026: the same 156 orders, invoice numbers and
+amounts, plus #19402 (Nov 1, 2:20 AM Amsterdam) that the old script left out. Then switch off the
+"VAT Order Export" Apps Script trigger.
 
 ### 20. ShipHero: send POs without typing (added 2026-12-11)
 

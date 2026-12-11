@@ -11,7 +11,7 @@ describe("access", () => {
 
   it("uses the Users tab once there is an admin; unknown and deactivated people get nothing", () => {
     const rows = [row("brent@avantclimbing.com", "Admin"), row("p@avantclimbing.com", "Purchasing, Customer service"), row("x@avantclimbing.com", "Purchasing", false)];
-    expect(resolveRoles("p@avantclimbing.com", rows, []).roles).toEqual(["Purchasing", "Customer service"]);
+    expect(resolveRoles("p@avantclimbing.com", rows, []).roles).toEqual(["Purchasing & product", "Customer service"]);
     expect(resolveRoles("new@avantclimbing.com", rows, []).roles).toEqual([]);
     expect(resolveRoles("x@avantclimbing.com", rows, []).roles).toEqual([]);
     expect(resolveRoles("BRENT@avantclimbing.com", rows, []).roles).toEqual(["Admin"]);
@@ -30,7 +30,7 @@ describe("access", () => {
     expect(cs.has("products.edit")).toBe(false);
     expect(cs.has("po.view")).toBe(false);
     expect(cs.has("users")).toBe(false);
-    const both = permissionsFor(["Customer service", "Purchasing"]);
+    const both = permissionsFor(["Customer service", "Purchasing & product"]);
     expect(both.has("po.edit") && both.has("po.view")).toBe(true);
     expect(permissionsFor([]).size).toBe(0);
     const admin = permissionsFor(["Admin"]);
@@ -75,19 +75,45 @@ describe("weekly email split bar", () => {
 
 describe("view as", () => {
   const rows = [
-    { email: "pat@avantclimbing.com", roles: ["Purchasing" as const, "Customer service" as const], active: true },
-    { email: "old@avantclimbing.com", roles: ["Purchasing" as const], active: false },
+    { email: "pat@avantclimbing.com", roles: ["Purchasing & product" as const, "Customer service" as const], active: true },
+    { email: "old@avantclimbing.com", roles: ["Purchasing & product" as const], active: false },
   ];
   it("reads a role or a person from the cookie, and ignores anything else", () => {
-    expect(parseViewAs("role:Purchasing", rows)).toEqual({ kind: "role", value: "Purchasing", label: "the Purchasing role" });
+    expect(parseViewAs("role:Purchasing", rows)).toEqual({ kind: "role", value: "Purchasing & product", label: "the Purchasing & product role" });
     expect(parseViewAs("user:PAT@avantclimbing.com", rows, { "pat@avantclimbing.com": "Pat" })).toEqual({ kind: "user", value: "pat@avantclimbing.com", label: "Pat" });
     expect(parseViewAs("role:Owner", rows)).toBeNull();
     expect(parseViewAs("user:someone@else.com", rows)).toBeNull();
     expect(parseViewAs("garbage", rows)).toBeNull();
   });
   it("gives the person's active roles, or none if inactive", () => {
-    expect(viewAsRoles({ kind: "user", value: "pat@avantclimbing.com", label: "" }, rows, [])).toEqual(["Purchasing", "Customer service"]);
+    expect(viewAsRoles({ kind: "user", value: "pat@avantclimbing.com", label: "" }, rows, [])).toEqual(["Purchasing & product", "Customer service"]);
     expect(viewAsRoles({ kind: "user", value: "old@avantclimbing.com", label: "" }, rows, [])).toEqual([]);
     expect(viewAsRoles({ kind: "role", value: "Customer service", label: "" }, rows, [])).toEqual(["Customer service"]);
+  });
+});
+
+describe("merged Purchasing & product role (2026-12-11)", () => {
+  it("reads old role names as the merged role", () => {
+    expect(parseRoles("Product developer")).toEqual(["Purchasing & product"]);
+    expect(parseRoles("purchasing; Product Developer, Sales")).toEqual(["Purchasing & product", "Sales"]);
+  });
+
+  it("keeps the better of the old roles' saved access, and new-name rows win", () => {
+    const m = buildMatrix([
+      { role: "Purchasing", area: "jobs", access: "None" },
+      { role: "Product developer", area: "jobs", access: "Edit" },
+      { role: "Purchasing", area: "cs", access: "View" },
+      { role: "Purchasing & product", area: "cs", access: "None" },
+    ]);
+    expect(m["Purchasing & product"].jobs).toBe("Edit");
+    expect(m["Purchasing & product"].cs).toBe("None");
+    expect(m["Purchasing & product"].po).toBe("Edit"); // default
+  });
+
+  it("Sales gets the outreach tab and no sales report", () => {
+    const p = permissionsFor(["Sales"]);
+    expect(p.has("outreach.edit")).toBe(true);
+    expect(p.has("sales.view")).toBe(false);
+    expect(p.has("costs.view")).toBe(false);
   });
 });

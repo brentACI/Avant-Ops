@@ -10,6 +10,8 @@ import type { Mailer } from "../mail";
 import type { ShopifyClient } from "../shopify";
 import { syncInventory } from "./sync-inventory";
 import { dailyReportJob, weeklyReportJob } from "./report";
+import { trackSamples } from "./sales-samples";
+import { vatDone, vatExportJob } from "./vat-export";
 import type { CsMail } from "../cs/gmail";
 import type { AskJson } from "../cs/claude";
 import type { FileStore } from "../files";
@@ -74,10 +76,20 @@ export const JOBS = {
     schedule: "Every hour",
     text: "Tests every connection (Sheets, Shopify, Claude, Gmail, jobs) and emails the alert address once when one stops working.",
   },
+  "sales-samples": {
+    title: "Sample box tracking",
+    schedule: "Every morning (in the morning run)",
+    text: "Checks each wholesale sample order in Shopify; when one is delivered, the shop's follow-up email comes due on the Sales tab.",
+  },
+  "vat-export": {
+    title: "Monthly VAT export",
+    schedule: "Mornings, until last month's CSV has been emailed",
+    text: "Last month's NL-fulfilled orders with their VAT invoice numbers, as a CSV, emailed to Settings → Monthly VAT export. Run now sends it again.",
+  },
   morning: {
-    title: "Morning run (sync, then daily report)",
+    title: "Morning run (sync, daily report, sample tracking, VAT)",
     schedule: "Used by the scheduler",
-    text: "Runs the sync first so the report's stock numbers are fresh.",
+    text: "Runs the sync first so the report's stock numbers are fresh, then checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
 } as const;
 export type JobName = keyof typeof JOBS;
@@ -110,6 +122,10 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       return weeklyReportJob(deps.db, deps.shopify(), deps.mailer);
     case "connection-check":
       return connectionCheck(deps);
+    case "sales-samples":
+      return trackSamples(deps.db, deps.shopify());
+    case "vat-export":
+      return vatExportJob(deps.db, deps.shopify(), deps.mailer);
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
@@ -126,7 +142,9 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
   try {
     if (name === "morning") {
       const parts: string[] = [];
-      for (const step of ["sync-inventory", "daily-report"] as const) {
+      const steps: Exclude<JobName, "morning">[] = ["sync-inventory", "daily-report", "sales-samples"];
+      if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
+      for (const step of steps) {
         try {
           parts.push(await runOnce(step, deps));
         } catch (e) {

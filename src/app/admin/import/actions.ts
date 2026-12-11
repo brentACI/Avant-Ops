@@ -6,7 +6,9 @@ import { getCurrentUser } from "@/lib/user";
 import { planImport } from "@/lib/migrate";
 import { readLegacy, writeImport } from "@/lib/legacy-import";
 import { todayIso } from "@/lib/forms";
-import { DB_TABLES, marketingWeekly } from "@/schema/db";
+import { DB_TABLES, marketingWeekly, shops } from "@/schema/db";
+import { parseShopImport } from "@/lib/sales";
+import { slugify } from "@/lib/migrate";
 import { createRecords } from "@/lib/records";
 import { parseMarketingImport } from "@/lib/marketing";
 import { addTickets, parseTicketImport } from "@/lib/cs/store";
@@ -134,6 +136,35 @@ export async function importMarketing(_prev: ImportResult | null, form: FormData
     refresh();
     const skipped = rows.length - add.length;
     return { ok: true, message: `Added ${add.length} week${add.length === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
+  } catch (e) {
+    return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/** Adds shops from the old outreach sheet (.json). Shops whose name is already in the list are skipped. */
+export async function importShops(_prev: ImportResult | null, form: FormData): Promise<ImportResult> {
+  const user = await getCurrentUser("import");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose a .json file first." };
+  try {
+    const rows = parseShopImport(JSON.parse(await file.text()), slugify);
+    const db = getDb();
+    await db.ensureTables([shops]);
+    const existing = await db.readTable(shops);
+    const names = new Set(existing.map((r) => String(r.values.name ?? "").trim().toLowerCase()));
+    const ids = new Set(existing.map((r) => String(r.values.id)));
+    const add = rows.filter((r) => !names.has(String(r.name).trim().toLowerCase()));
+    for (const r of add) {
+      let id = String(r.id);
+      for (let k = 2; ids.has(id); k++) id = `${r.id}-${k}`;
+      ids.add(id);
+      Object.assign(r, { id, updatedAt: new Date().toISOString().slice(0, 10), updatedBy: user.email });
+    }
+    if (add.length) await createRecords(db, user.email, shops, add);
+    refresh();
+    const skipped = rows.length - add.length;
+    return { ok: true, message: `Added ${add.length} shop${add.length === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
   } catch (e) {
     return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
   }

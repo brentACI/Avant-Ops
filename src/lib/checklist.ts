@@ -4,6 +4,7 @@
  * sheet shows who ticked it and when. A monthly checklist counts only this month's ticks, so it
  * starts over on the 1st without any job touching the sheet.
  */
+import { canonicalRole } from "@/schema/db";
 
 export interface ChecklistItem {
   line: number;
@@ -69,7 +70,7 @@ export function setItem(body: string, line: number, text: string, done: boolean,
 }
 
 /** Notes for these roles come first; a note with no role is for everyone. */
-export const forRoles = (assigned: unknown, roles: readonly string[]) => !assigned || roles.includes(String(assigned));
+export const forRoles = (assigned: unknown, roles: readonly string[]) => !assigned || roles.includes(canonicalRole(assigned) ?? String(assigned));
 
 /** A checklist body ("- [ ] step" lines) from plain steps, one per line; lines already in "- [ ]" form are kept. */
 export function checklistFromSteps(steps: string): string {

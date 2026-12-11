@@ -22,7 +22,9 @@ import {
   TARGET_PCT,
   TARGET_ROAS,
   weekLabel,
+  type MonthTotal,
   type RetailWeek,
+  weekMonth,
 } from "@/lib/marketing";
 import { SheetError } from "@/components/SheetError";
 import { reopenWeek, saveWeek } from "./actions";
@@ -82,49 +84,28 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
       {sp.ok ? <p className="ok card">{String(sp.ok)}</p> : null}
       {sp.error ? <p className="error">{String(sp.error)}</p> : null}
 
+      {pending.map((w) => (
+        <WeekForm key={w} weekStart={w} row={rows.find((r) => r.weekStart === w)} settings={settings} overdue={isOverdue(w, now, tz)} mdNow={mdNow} />
+      ))}
+
+      {months[0] && <MonthSummary m={months[0]} />}
+
       {links.length > 0 && (
         <div className="mk-links">
+          <span className="muted small">Tools:</span>
           {links.map((l) => (
-            <a key={l.url} className="button secondary" href={l.url} target="_blank" rel="noopener noreferrer">
+            <a key={l.url} className="button secondary small-btn" href={l.url} target="_blank" rel="noopener noreferrer">
               {l.label} ↗
             </a>
           ))}
         </div>
       )}
 
-      {pending.map((w) => (
-        <WeekForm key={w} weekStart={w} row={rows.find((r) => r.weekStart === w)} settings={settings} overdue={isOverdue(w, now, tz)} mdNow={mdNow} />
-      ))}
-
-      <h2>Monthly efficiency bonus</h2>
-      <p className="muted">1% of (month retail sales − month marketing cost). A week counts toward the month its Thursday falls in.</p>
-      {months.length === 0 ? (
-        <p className="muted">No weeks yet.</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="grid narrow">
-            <thead>
-              <tr><th>Month</th><th className="num">Weeks</th><th className="num">Retail sales</th><th className="num">Marketing cost</th><th className="num">Sales less marketing</th><th className="num">Bonus</th></tr>
-            </thead>
-            <tbody>
-              {months.slice(0, 12).map((m) => (
-                <tr key={m.month}>
-                  <td>{monthLabel(m.month)}{m.complete ? "" : <span className="muted"> (in progress)</span>}</td>
-                  <td className="num">{m.weeks}</td>
-                  <td className="num">{usd(m.sales)}</td>
-                  <td className="num">{usd(m.cost)}</td>
-                  <td className="num">{usd(m.sales - m.cost)}</td>
-                  <td className="num"><strong>{usd(m.bonus)}</strong></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <h2>Weekly history</h2>
-      <p className="muted">
-        Targets: ROAS {TARGET_ROAS}+, marketing cost under {TARGET_PCT * 100}% of retail sales, CAC under ${TARGET_CAC}. Misses are in red.
+      <h2>Weekly results</h2>
+      <p className="muted small">
+        What matters: marketing cost under <strong>{TARGET_PCT * 100}% of retail sales</strong>, cost per new customer (CAC) under{" "}
+        <strong>${TARGET_CAC}</strong>, ad ROAS {TARGET_ROAS}+. Green is on target, red is a miss. Each month&apos;s bonus is 1% of
+        (month retail sales − month marketing cost); a week counts in the month its Thursday falls in.
       </p>
       {rows.length === 0 ? (
         <p className="muted">No weeks yet.</p>
@@ -132,22 +113,73 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
         <div className="table-wrap">
           <table className="grid compact mk-history">
             <thead>
+              <tr className="mk-groups">
+                <th />
+                <th colSpan={4} className="mk-key">Results</th>
+                <th colSpan={3}>Customers</th>
+                <th colSpan={5}>Content</th>
+                <th colSpan={5}>Spend</th>
+                <th />
+              </tr>
               <tr>
-                <th>Week</th><th className="num">Retail sales</th><th className="num">1st-time customers</th><th className="num">AOV</th>
+                <th>Week</th>
+                <th className="num mk-key">Retail sales</th><th className="num mk-key">Marketing cost</th><th className="num mk-key">% of sales</th><th className="num mk-key">CAC</th>
+                <th className="num">1st-time</th><th className="num">Orders</th><th className="num">AOV</th>
                 <th className="num">Reels</th><th className="num">Photos</th><th className="num">Emails</th><th className="num">FB reach</th><th className="num">IG reach</th>
-                <th className="num">Ad spend</th><th className="num">ROAS</th><th className="num">MD cost</th><th className="num">Hardware</th><th className="num">Talent & other</th>
-                <th className="num">Total cost</th><th className="num">% of sales</th><th className="num">CAC</th><th>Status</th>
+                <th className="num">Ad spend</th><th className="num">ROAS</th><th className="num">MD</th><th className="num">Hardware</th><th className="num">Talent & other</th>
+                <th>Status</th>
               </tr>
             </thead>
-            <tbody>
-              {rows.map((r) => (
-                <HistoryRow key={String(r.weekStart)} r={r} mdNow={mdNow} isAdmin={isAdmin} />
-              ))}
-            </tbody>
+            {months.map((m) => (
+              <tbody key={m.month}>
+                <tr className="mk-month">
+                  <td>
+                    <strong>{monthLabel(m.month)}</strong>
+                    {m.complete ? null : <span className="muted small"> · in progress</span>}
+                  </td>
+                  <td className="num">{usd(m.sales)}</td>
+                  <td className="num">{usd(m.cost)}</td>
+                  <td className={`num ${m.sales && m.cost / m.sales >= TARGET_PCT ? "mk-miss" : "mk-hit"}`}>{m.sales ? `${((m.cost / m.sales) * 100).toFixed(1)}%` : "–"}</td>
+                  <td colSpan={15}>
+                    <span className="mk-bonus">{usd(m.bonus)}</span> <span className="muted small">bonus{m.complete ? "" : " so far"}</span>
+                  </td>
+                </tr>
+                {rows
+                  .filter((r) => weekMonth(String(r.weekStart)) === m.month)
+                  .map((r) => (
+                    <HistoryRow key={String(r.weekStart)} r={r} mdNow={mdNow} isAdmin={isAdmin} />
+                  ))}
+              </tbody>
+            ))}
           </table>
         </div>
       )}
     </>
+  );
+}
+
+/** The current month at a glance: bonus so far, and the two targets that drive it. */
+function MonthSummary({ m }: { m: MonthTotal }) {
+  const pct = m.sales ? m.cost / m.sales : null;
+  return (
+    <div className="mk-summary card">
+      <div>
+        <span>{monthLabel(m.month)} bonus{m.complete ? "" : " so far"}</span>
+        <strong className="mk-bonus big">{usd(m.bonus)}</strong>
+      </div>
+      <div>
+        <span>Retail sales</span>
+        <strong>{usd(m.sales)}</strong>
+      </div>
+      <div>
+        <span>Marketing cost</span>
+        <strong>{usd(m.cost)}</strong>
+      </div>
+      <div>
+        <span>% of sales (target &lt; {TARGET_PCT * 100}%)</span>
+        <strong className={pct !== null && pct >= TARGET_PCT ? "mk-miss-text" : "mk-hit-text"}>{pct === null ? "–" : `${(pct * 100).toFixed(1)}%`}</strong>
+      </div>
+    </div>
   );
 }
 
@@ -159,21 +191,22 @@ function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: 
     <tr>
       <td title={weekLabel(start)}>W{isoWeek(start).week} · {shortDate(start)}</td>
       <td className="num">{money(num(r.retailSales))}</td>
-      <td className="num">{count(r.firstTimeCustomers)}</td>
-      <td className="num">{money(num(r.aov))}</td>
-      <td className="num">{count(r.reels)}</td>
-      <td className="num">{count(r.photos)}</td>
-      <td className="num">{count(r.emails)}</td>
-      <td className="num">{count(r.fbReach)}</td>
-      <td className="num">{count(r.igReach)}</td>
-      <td className="num">{money(num(r.adSpend))}</td>
-      <td className={`num ${roas !== null && roas < TARGET_ROAS ? "mk-miss" : ""}`}>{roas === null ? "–" : roas.toFixed(1)}</td>
-      <td className="num">{money(d.mdCost)}</td>
-      <td className="num">{money(num(r.hardware))}</td>
-      <td className="num">{money(num(r.talent))}</td>
       <td className="num">{money(d.totalCost)}</td>
-      <td className={`num ${d.pctOfSales !== null && d.pctOfSales >= TARGET_PCT ? "mk-miss" : "mk-hit"}`}>{d.pctOfSales === null ? "–" : `${(d.pctOfSales * 100).toFixed(1)}%`}</td>
-      <td className={`num ${d.cac !== null && d.cac >= TARGET_CAC ? "mk-miss" : "mk-hit"}`}>{money(d.cac)}</td>
+      <td className={`num ${d.pctOfSales === null ? "" : d.pctOfSales >= TARGET_PCT ? "mk-miss" : "mk-hit"}`}>{d.pctOfSales === null ? "–" : `${(d.pctOfSales * 100).toFixed(1)}%`}</td>
+      <td className={`num ${d.cac === null ? "" : d.cac >= TARGET_CAC ? "mk-miss" : "mk-hit"}`}>{money(d.cac)}</td>
+      <td className="num muted">{count(r.firstTimeCustomers)}</td>
+      <td className="num muted">{count(r.retailOrders)}</td>
+      <td className="num muted">{money(num(r.aov))}</td>
+      <td className="num muted">{count(r.reels)}</td>
+      <td className="num muted">{count(r.photos)}</td>
+      <td className="num muted">{count(r.emails)}</td>
+      <td className="num muted">{count(r.fbReach)}</td>
+      <td className="num muted">{count(r.igReach)}</td>
+      <td className="num muted">{money(num(r.adSpend))}</td>
+      <td className={`num ${roas !== null && roas < TARGET_ROAS ? "mk-miss" : "muted"}`}>{roas === null ? "–" : roas.toFixed(1)}</td>
+      <td className="num muted">{money(d.mdCost)}</td>
+      <td className="num muted">{money(num(r.hardware))}</td>
+      <td className="num muted">{money(num(r.talent))}</td>
       <td>
         {r.submittedAt ? (
           <span className="mk-status">
@@ -181,7 +214,7 @@ function HistoryRow({ r, mdNow, isAdmin }: { r: Values; mdNow: number; isAdmin: 
             {isAdmin && (
               <form action={reopenWeek}>
                 <input type="hidden" name="weekStart" value={start} />
-                <button type="submit" className="link-button">Reopen</button>
+                <button type="submit">Reopen</button>
               </form>
             )}
           </span>

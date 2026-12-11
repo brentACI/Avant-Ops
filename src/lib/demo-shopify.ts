@@ -91,6 +91,26 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
       let data: unknown = deskDemoAnswer(desk, q, variables);
       if (data !== undefined) {
         // answered by the desk's demo store
+      } else if (q.includes("SalesKitVariants")) {
+        // Every SKU exists in the demo store.
+        const skus = [...String(variables.q ?? "").matchAll(/sku:"([^"]+)"/g)].map((m) => m[1]);
+        data = { productVariants: { nodes: skus.map((sku) => ({ id: `gid://shopify/ProductVariant/demo-${sku}`, sku, title: "Default Title", product: { title: `Demo ${sku}` } })) } };
+      } else if (q.includes("SalesCustomer")) {
+        const email = String(variables.q ?? "").match(/email:"([^"]+)"/)?.[1] ?? "";
+        const known: Record<string, [number, string]> = { "orders@summitgear.example": [12, "8450.00"], "owner@example.com": [3, "0.00"] };
+        data = { customers: { nodes: known[email] ? [{ id: `gid://shopify/Customer/demo-${email.split("@")[0]}`, email, numberOfOrders: String(known[email][0]), amountSpent: { amount: known[email][1] } }] : [] } };
+      } else if (q.includes("SalesSampleOrders")) {
+        // Demo sample boxes arrive the day after they're ordered.
+        data = { nodes: ((variables.ids as string[]) ?? []).map((id) => ({ id, displayFulfillmentStatus: "FULFILLED", cancelledAt: null, fulfillments: [{ displayStatus: "DELIVERED", deliveredAt: new Date(Date.now() - 86_400_000).toISOString() }] })) };
+      } else if (q.includes("VatOrders")) {
+        const ev = (n: string, at: string) => ({ nodes: [{ message: `VAT invoice <a href="#">${n}</a> was generated for this order.`, createdAt: at }] });
+        const o = (name: string, at: string, cur: string, gross: string, tax: string, rate: number, cc: string, inv: string | null) => ({
+          id: `gid://shopify/Order/${name.slice(1)}`, name, createdAt: at, displayFinancialStatus: "PAID", cancelledAt: null, presentmentCurrencyCode: cur,
+          totalPriceSet: { presentmentMoney: { amount: gross } }, totalTaxSet: { presentmentMoney: { amount: tax } }, taxLines: [{ rate }],
+          billingAddress: { countryCodeV2: cc }, shippingAddress: { countryCodeV2: cc }, purchasingEntity: { __typename: "Customer" }, localizedFields: { nodes: [] },
+          events: inv ? ev(inv, at) : { nodes: [] },
+        });
+        data = { orders: page([o("#20101", "2026-11-03T10:00:00Z", "EUR", "142.80", "23.80", 0.2, "AT", "INV-AT-242"), o("#20102", "2026-11-12T15:30:00Z", "EUR", "91.85", "14.67", 0.19, "DE", "INV-DE-456"), o("#20103", "2026-11-20T09:10:00Z", "USD", "40.98", "8.20", 0.25, "NO", null)]) };
       } else if (q.includes("locations(")) {
         data = { locations: { nodes: store.locations } };
       } else if (q.includes("inventoryItems(")) {

@@ -17,8 +17,11 @@ const GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send";
 
 export interface Mail {
   to: string[];
+  cc?: string[];
   subject: string;
   html: string;
+  /** Files sent with the email (e.g. the monthly VAT CSV). */
+  attachments?: { filename: string; mimeType: string; content: string | Buffer }[];
 }
 
 export interface Mailer {
@@ -32,16 +35,36 @@ function encodeHeader(s: string): string {
 
 /** Builds the raw RFC 822 message Gmail expects, base64url encoded. */
 export function rawMessage(from: string, fromName: string, mail: Mail): string {
-  const lines = [
+  const b64 = (b: Buffer) => b.toString("base64").replace(/.{76}/g, "$&\r\n");
+  const head = [
     `From: ${encodeHeader(fromName)} <${from}>`,
     `To: ${mail.to.join(", ")}`,
+    ...(mail.cc?.length ? [`Cc: ${mail.cc.join(", ")}`] : []),
     `Subject: ${encodeHeader(mail.subject)}`,
     "MIME-Version: 1.0",
-    'Content-Type: text/html; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
-    "",
-    Buffer.from(mail.html, "utf8").toString("base64").replace(/.{76}/g, "$&\r\n"),
   ];
+  const html = ['Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(Buffer.from(mail.html, "utf8"))];
+  let lines: string[];
+  if (!mail.attachments?.length) lines = [...head, ...html];
+  else {
+    const boundary = `avant-${Math.random().toString(36).slice(2)}`;
+    lines = [
+      ...head,
+      `Content-Type: multipart/mixed; boundary="${boundary}"`,
+      "",
+      `--${boundary}`,
+      ...html,
+      ...mail.attachments.flatMap((a) => [
+        `--${boundary}`,
+        `Content-Type: ${a.mimeType}; name="${a.filename.replace(/"/g, "")}"`,
+        `Content-Disposition: attachment; filename="${a.filename.replace(/"/g, "")}"`,
+        "Content-Transfer-Encoding: base64",
+        "",
+        b64(typeof a.content === "string" ? Buffer.from(a.content, "utf8") : a.content),
+      ]),
+      `--${boundary}--`,
+    ];
+  }
   return Buffer.from(lines.join("\r\n"), "utf8").toString("base64url");
 }
 
