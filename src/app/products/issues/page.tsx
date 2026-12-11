@@ -88,7 +88,7 @@ async function Board({ searchParams }: { searchParams: PageProps<"/products/issu
                   title: String(v.title),
                   sku: String(v.sku),
                   skuName: names.get(String(v.sku)) ?? "",
-                  meta: `${v.assignedRole ? ` · ${v.assignedRole}` : ""}${v.createdAt ? ` · since ${v.createdAt}` : ""}`,
+                  meta: `${v.createdAt ? ` · since ${v.createdAt}` : ""}`,
                   comments: counts.get(String(v.id)) ?? 0,
                 };
               }),

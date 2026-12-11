@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ISSUE_EDITABLE_FIELDS, productIssues, products } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
-import { fieldDefs } from "@/lib/fields";
+import { fieldDefs, skuLabels } from "@/lib/fields";
 import { RecordForm } from "@/components/RecordForm";
 import { NoteBody } from "@/components/NoteBody";
 import { SheetError } from "@/components/SheetError";
@@ -51,7 +51,7 @@ async function Issue({ params }: { params: PageProps<"/products/issues/[id]">["p
       </div>
       <p className="muted small">
         {id} · <Link className="po-link" href={`/products/${encodeURIComponent(sku)}`}>{sku}</Link> {name ? String(name) : ""} · {String(v.status)}
-        {v.priority ? ` · ${v.priority}` : ""}{v.assignedRole ? ` · ${v.assignedRole}` : ""}
+        {v.priority ? ` · ${v.priority}` : ""}
         {v.createdAt ? ` · opened ${v.createdAt}${v.createdBy ? ` by ${v.createdBy}` : ""}` : ""}{v.closedAt ? ` · closed ${v.closedAt}` : ""}
         {v.source ? <> · <a className="plain-link" href={String(v.source)} target="_blank" rel="noreferrer">Trello card</a></> : null}
       </p>
@@ -86,7 +86,7 @@ async function Issue({ params }: { params: PageProps<"/products/issues/[id]">["p
           id={id}
           rowNumber={issue.rowNumber}
           values={v}
-          fields={fieldDefs(productIssues, ISSUE_EDITABLE_FIELDS, { sku: productRows.map((r) => String(r.values.sku)) })}
+          fields={fieldDefs(productIssues, ISSUE_EDITABLE_FIELDS, { sku: productRows.map((r) => String(r.values.sku)) }, {}, { sku: skuLabels(productRows) })}
           readOnly={!user.can("products.edit")}
         />
       </details>

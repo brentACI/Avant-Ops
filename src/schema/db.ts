@@ -331,7 +331,9 @@ export const productIssues: TableSchema = {
     { key: "source", header: "Source", type: "string" },
   ],
 };
-export const ISSUE_EDITABLE_FIELDS = ["sku", "title", "priority", "status", "assignedRole", "details"] as const;
+// No Assigned Role: every issue is for whoever has Products access (product developers). The old
+// column stays in the sheet, unused.
+export const ISSUE_EDITABLE_FIELDS = ["sku", "title", "priority", "status", "details"] as const;
 
 /** Comments on product issues, oldest first (like a Trello card's activity). Added only, never edited. */
 export const issueComments: TableSchema = {
