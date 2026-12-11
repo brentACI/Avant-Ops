@@ -30,9 +30,8 @@ export function PoReceiveForm({ poNumber, lines }: { poNumber: string; lines: Va
   const key = JSON.stringify(open.map((l) => used.map((w) => l[w.rcv])));
 
   return (
-    <form action={action} ref={form} key={key} className="card po-receive">
+    <form action={action} ref={form} key={key} className="po-receive">
       <input type="hidden" name="poNumber" value={poNumber} />
-      <h2>Receive</h2>
       <p className="muted small">
         Enter the units received so far. A line that&apos;s only partly in stays open, and only its remaining units count as incoming.
         When every unit is in, the line becomes Received.

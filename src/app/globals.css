@@ -572,7 +572,8 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .sales-sample label.block { display: block; margin: 6px 0 10px; }
 
 /* PO receiving */
-.po-receive h2 { margin-top: 0; }
+.po-receive-card h2 { margin-top: 0; }
+.po-receive-card .po-close { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; margin: 16px 0 0; padding: 14px 0 0; }
 .po-receive .rcv-cell { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
 .po-receive .rcv-cell input { width: 84px; text-align: right; }
 .po-receive .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
