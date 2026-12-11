@@ -131,3 +131,19 @@ describe("summary email", () => {
     expect(html.match(/color:#c3091f/g)?.length).toBe(3); // ROAS 3.5 < 4, 19.5% ≥ 15%, CAC $38.98 ≥ $15
   });
 });
+
+describe("marketing submenu", () => {
+  it("lists active SKUs only, without costs or vendors", async () => {
+    const { marketingSkus, parseLinks } = await import("@/lib/marketing");
+    const rows = marketingSkus([
+      { sku: "1010", name: "B", status: "Active", retailPrice: 25, unitCost: 3, primaryVendor: "V" },
+      { sku: "1002", name: "A", status: "Active", retailPrice: "", unitBarcode: "123" },
+      { sku: "1003", name: "Old", status: "Discontinued" },
+    ]);
+    expect(rows).toEqual([
+      { sku: "1002", name: "A", retail: null, barcode: "123" },
+      { sku: "1010", name: "B", retail: 25, barcode: "" },
+    ]);
+    expect(parseLinks("Air | https://app.air.inc\nbad | http://x\nhttps://trello.com")).toEqual([{ label: "Air", url: "https://app.air.inc" }]);
+  });
+});

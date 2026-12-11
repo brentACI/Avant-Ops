@@ -28,6 +28,7 @@ import {
 } from "@/lib/marketing";
 import { SheetError } from "@/components/SheetError";
 import { PendingButton } from "@/components/PendingButton";
+import { MarketingNav } from "@/components/MarketingNav";
 import { reopenWeek, saveWeek } from "./actions";
 
 export const metadata: Metadata = { title: "Marketing" };
@@ -36,6 +37,7 @@ export default function MarketingPage({ searchParams }: PageProps<"/marketing">)
   return (
     <section>
       <h1>Marketing</h1>
+      <MarketingNav active="/marketing" />
       <Suspense fallback={<p className="muted">Loading…</p>}>
         <Marketing searchParams={searchParams} />
       </Suspense>
@@ -47,15 +49,6 @@ type Values = Record<string, CellValue>;
 const num = (v: CellValue | undefined) => (v === null || v === undefined || v === "" ? null : Number(v));
 const count = (v: CellValue | undefined) => (num(v) === null ? "–" : num(v)!.toLocaleString("en-US"));
 const money = (v: number | null) => (v === null || Number.isNaN(v) ? "–" : usd(v));
-
-/** "Label | URL" lines from Settings → quick links. */
-function parseLinks(text: string): { label: string; url: string }[] {
-  return text
-    .split("\n")
-    .map((l) => l.split("|").map((s) => s.trim()))
-    .filter(([, url]) => url && /^https:\/\//.test(url))
-    .map(([label, url]) => ({ label: label || url, url }));
-}
 
 async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing">["searchParams"] }) {
   const user = await getCurrentUser("marketing.view");
@@ -77,7 +70,6 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
   const canEdit = user.can("marketing.edit");
   const isAdmin = user.can("settings.edit");
   const pending = canEdit ? pendingWeeks(rows, today) : [];
-  const links = parseLinks(settings["marketing.links"] ?? "");
   const months = monthlyBonus(rows, mdNow);
 
   return (
@@ -91,16 +83,6 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
 
       {months[0] && <MonthSummary m={months[0]} roas={monthRoas(rows, months[0].month)} />}
 
-      {links.length > 0 && (
-        <div className="mk-links">
-          <span className="muted small">Tools:</span>
-          {links.map((l) => (
-            <a key={l.url} className="button secondary small-btn" href={l.url} target="_blank" rel="noopener noreferrer">
-              {l.label} ↗
-            </a>
-          ))}
-        </div>
-      )}
 
       <h2>Weekly results</h2>
       <p className="muted small">
