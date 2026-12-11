@@ -81,6 +81,9 @@ export function demoStore(now = new Date()): DemoStore {
   };
 }
 
+/** Demo prices, barcodes, tariff codes and weights by SKU (Gaps vs Shopify). */
+const demoInfo: Record<string, { price: string; barcode: string; hs: string; origin: string; lbs: number }> = {};
+
 /** A ShopifyClient backed by a DemoStore. Records unit-cost updates in `store.items`. */
 export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState = deskDemoState()): ShopifyClient & { store: DemoStore; desk: DeskDemoState } {
   return {
@@ -183,9 +186,36 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
       } else if (q.includes("productVariants(")) {
         data = {
           productVariants: page(
-            store.items.map((i) => ({ sku: i.sku, inventoryItem: { id: i.inventoryItemId, unitCost: i.cost === null ? null : { amount: String(i.cost) } } })),
+            store.items.map((i) => {
+              const x = (demoInfo[i.sku] ??= { price: "19.95", barcode: "", hs: "", origin: "", lbs: 0 });
+              return {
+                id: `gid://shopify/ProductVariant/demo-${i.sku}`,
+                product: { id: `gid://shopify/Product/demo-${i.sku}`, onlineStoreUrl: null },
+                sku: i.sku,
+                price: x.price,
+                barcodes: { nodes: x.barcode ? [{ value: x.barcode }] : [] },
+                inventoryItem: {
+                  id: i.inventoryItemId,
+                  unitCost: i.cost === null ? null : { amount: String(i.cost) },
+                  harmonizedSystemCode: x.hs,
+                  countryCodeOfOrigin: x.origin,
+                  measurement: { weight: x.lbs ? { unit: "POUNDS", value: x.lbs } : null },
+                },
+              };
+            }),
           ),
         };
+      } else if (q.includes("productVariantsBulkUpdate")) {
+        type V = { id: string; price?: string; barcodes?: { value: string }[]; inventoryItem?: { harmonizedSystemCode?: string; countryCodeOfOrigin?: string; measurement?: { weight: { value: number } } } };
+        for (const v of variables.variants as V[]) {
+          const x = (demoInfo[v.id.split("demo-")[1]] ??= { price: "19.95", barcode: "", hs: "", origin: "", lbs: 0 });
+          if (v.price) x.price = v.price;
+          if (v.barcodes) x.barcode = v.barcodes[0]?.value ?? "";
+          if (v.inventoryItem?.harmonizedSystemCode) x.hs = v.inventoryItem.harmonizedSystemCode;
+          if (v.inventoryItem?.countryCodeOfOrigin) x.origin = v.inventoryItem.countryCodeOfOrigin;
+          if (v.inventoryItem?.measurement) x.lbs = v.inventoryItem.measurement.weight.value;
+        }
+        data = { productVariantsBulkUpdate: { userErrors: [] } };
       } else if (q.includes("inventoryItemUpdate")) {
         const item = store.items.find((i) => i.inventoryItemId === variables.id);
         if (item) item.cost = Number((variables.input as { cost: number }).cost);
