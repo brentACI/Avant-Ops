@@ -7,7 +7,7 @@
 import { csTickets } from "@/schema/db";
 import { getCurrentUser } from "@/lib/user";
 import { connections, deskDeps, getAsk, getFiles, getShopify } from "@/lib/services";
-import { listBrandAssets, MAX_ATTACH_TOTAL, MAX_FILE_BYTES, safeName, validPath, type StoredFile } from "@/lib/files";
+import { BRAND_KINDS, listBrandAssets, MAX_ATTACH_TOTAL, MAX_FILE_BYTES, safeName, validPath, type StoredFile } from "@/lib/files";
 import { logChanges } from "@/lib/changelog";
 import { approveAll, closeTicket, getTicket, runAction, settleStale, skipAction, undoEdit, unskipAction, type RunMode } from "@/lib/cs/run";
 import { readCsSettings, readTickets, saveCsSettings, saveTicket } from "@/lib/cs/store";
@@ -197,7 +197,8 @@ async function brandAssetList(): Promise<StoredFile[] | null> {
   if (!store) return null;
   try {
     const a = await listBrandAssets(store);
-    return [...a.web, ...a.print];
+    // Every kind (web, print, black & white), so a new kind shows up here without another edit.
+    return BRAND_KINDS.flatMap((k) => a[k]);
   } catch {
     return [];
   }
