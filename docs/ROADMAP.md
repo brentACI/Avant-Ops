@@ -18,6 +18,7 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 7. Shopify + scheduled jobs | Nightly Shopify sync into the DB, daily report on Home and by email, weekly retail email, Scheduled jobs page, Cloud Run job + Cloud Scheduler | Shopify Daily Automations (sync, daily and weekly triggers) | Live; scheduler and the Cloud Build switch in SETUP §8 |
 | 10. Customer Service Desk | Desk at /cs (from the artifact), Claude triage job, guardrailed order changes, permissions change log | Customer Service Desk artifact | In review |
 | 11. Connections + alerts | Settings → Connections: live status dots, write-only API keys in Secret Manager, hourly check that emails admin@ on breakage; renamed Avant HQ | Manual gcloud secret steps | In review |
+| 12. Alert once + menu counts | One email per failure (not hourly); menu badges: open CS tickets, SKUs to order now | Hourly alerts | In review |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
 
 ### Switch-over checklist (Brent)
