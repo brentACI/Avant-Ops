@@ -16,7 +16,7 @@ export function demoSheet(): MemorySheet {
   const p = [
     { sku: "1001", name: "Quick-Fire Cam Release (3 Pack)", status: "Active", caseQty: 50, primaryVendor: "Northwind Webbing Co.", leadTimeDays: 45, unitCost: 1.15, shippingCostEstimate: 0.12, cogs: 1.27, retailPrice: 14.95, unitBarcode: "198168000011" },
     { sku: "1002", name: "Soft-Cinch Backfeed Preventer (5 Pack)", status: "Active", caseQty: 100, primaryVendor: "Northwind Webbing Co.", leadTimeDays: 45, unitCost: 0.82, shippingCostEstimate: 0.08, cogs: 0.9, retailPrice: 12.95 },
-    { sku: "1004", name: "LRS Chest Harness", status: "Active", caseQty: 25, primaryVendor: "Harbor Buckle Ltd.", leadTimeDays: 120, unitCost: 9.4, shippingCostEstimate: 0.6, cogs: 10, retailPrice: 59.95, unitBarcode: "198168000042" },
+    { sku: "1004", name: "LRS Chest Harness", status: "Active", caseQty: 25, primaryVendor: "Harbor Buckle Ltd.", leadTimeDays: 120, unitCost: 9.4, shippingCostEstimate: 0.6, cogs: 10, retailPrice: 59.95, unitBarcode: "198168000042", caseIdBarcode: "10198168000049", countryOfOrigin: "Vietnam" },
     { sku: "1016", name: "Rip Strip Rope Protector", status: "Active", caseQty: 50, primaryVendor: "Summit Sports Products", leadTimeDays: 120, unitCost: 3.1, shippingCostEstimate: 0.25, cogs: 3.35, retailPrice: 24.95 },
     { sku: "1025", name: "Rip-Strip HD Rope Protector", status: "Active", primaryVendor: "Summit Sports Products", leadTimeDays: 120, unitCost: 4.2, retailPrice: 29.95 },
   ];

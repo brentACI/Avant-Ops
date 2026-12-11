@@ -167,3 +167,34 @@ a.kpi:hover { border-color: var(--red-2); }
 .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; }
 .card h3 { margin: 0 0 8px; font-size: 14px; color: var(--red-3); }
 .grid.compact th, .grid.compact td { padding: 4px 8px; font-size: 13px; }
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+
+/* Labels: real-size pages, one label per page when printed */
+.label-sheet { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.label { background: #fff; color: #000; border: 1px solid var(--line); overflow: hidden; position: relative; font-family: Arial, Helvetica, sans-serif; }
+.label p { margin: 0; }
+.label-case { width: 4in; height: 6in; padding: 0.25in 0.3in; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.label-case .label-logo { width: 2in; margin-bottom: 0.2in; }
+.label-case .label-barcode { width: 3.3in; height: 1in; display: flex; justify-content: center; }
+.label-case .label-barcode svg { width: 100%; height: 100%; }
+.label-case .label-code { font-size: 13pt; margin: 0.08in 0 0.22in; }
+.label-case .label-fields { font-size: 13pt; font-weight: 700; line-height: 1.35; }
+.label-case .label-fields.long { font-size: 11.4pt; }
+.label-case .label-origin { margin-top: auto; font-size: 9pt; }
+.label-unit { width: 60mm; height: 25mm; padding: 1mm 2mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.label-unit .unit-name { font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.label-unit .unit-barcode { width: 50mm; flex: 1; min-height: 0; display: flex; justify-content: center; margin: 0.5mm 0; }
+.label-unit .unit-barcode svg { width: 100%; height: 100%; }
+.label-unit .unit-code { line-height: 1.1; }
+.label-unit .unit-origin { font-size: 6.5pt; line-height: 1.1; }
+.label-unit.with-origin .unit-barcode { width: 44mm; }
+.label-unit .unit-logo { position: absolute; right: 1.5mm; bottom: 1mm; width: 12mm; }
+@media print {
+  .label-sheet { display: block; }
+  .label { border: 0; break-after: page; page-break-after: always; }
+  .label:last-child { break-after: auto; page-break-after: auto; }
+}
+.grid th.sortable a { color: inherit; display: inline-block; }
+.grid th.sortable a:hover { color: var(--red-2); }
+.grid th .sort-arrow { color: #b5b3b0; font-size: 10px; }
+.grid th.sorted .sort-arrow { color: var(--red); }

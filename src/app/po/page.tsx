@@ -6,6 +6,8 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import type { SheetRecord } from "@/schema/types";
+import { SortTh } from "@/components/SortTh";
+import { parseSort, sortBy } from "@/lib/sort";
 
 export default function PoLinesPage({ searchParams }: PageProps<"/po">) {
   return (
@@ -45,12 +47,17 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
     return s === status;
   });
 
+  const sort = parseSort(params, PO_SORTS, null);
+  const ordered = sort.key === null ? shown : sortBy(shown, (r) => poSortValue(r, sort.key as PoSort), sort.dir);
+  const th = (label: string, col: PoSort, num?: boolean) => (
+    <SortTh label={label} col={col} path="/po" params={params} sort={sort} num={num} />
+  );
   const filters = ["open", ...PO_STATUSES, "all"];
   return (
     <>
       <nav className="filters" aria-label="Filter by status">
         {filters.map((f) => (
-          <Link key={f} href={`/po?status=${encodeURIComponent(f)}`} className={f === status ? "active" : ""}>
+          <Link key={f} href={`/po?status=${encodeURIComponent(f)}${sort.key ? `&sort=${sort.key}&dir=${sort.dir}` : ""}`} className={f === status ? "active" : ""}>
             {f === "open" ? "Open" : f === "all" ? "All" : f}
           </Link>
         ))}
@@ -59,13 +66,13 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
       <table className="grid">
         <thead>
           <tr>
-            <th>PO #</th><th>SKU</th><th>Product</th><th>Vendor</th><th>Status</th>
-            <th className="num">Units</th><th className="num">Unit cost</th>
-            <th className="num">Landed cost</th><th>Expected</th>
+            {th("PO #", "po")}{th("SKU", "sku")}{th("Product", "product")}{th("Vendor", "vendor")}{th("Status", "status")}
+            {th("Units", "units", true)}{th("Unit cost", "unitCost", true)}
+            {th("Landed cost", "landed", true)}{th("Expected", "expected")}
           </tr>
         </thead>
         <tbody>
-          {shown.map((r) => {
+          {ordered.map((r) => {
             const t = lineTotals(r.values);
             return (
             <tr key={r.rowNumber}>
@@ -85,4 +92,24 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
       </table>
     </>
   );
+}
+
+const PO_SORTS = ["po", "sku", "product", "vendor", "status", "units", "unitCost", "landed", "expected"] as const;
+type PoSort = (typeof PO_SORTS)[number];
+
+function poSortValue(r: SheetRecord, key: PoSort): string | number | null {
+  const v = r.values;
+  const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const t = lineTotals(v);
+  switch (key) {
+    case "po": return String(v.poNumber ?? "");
+    case "sku": return String(v.sku ?? "");
+    case "product": return String(v.productName ?? "");
+    case "vendor": return String(v.vendor ?? "");
+    case "status": return PO_STATUSES.indexOf(String(v.status ?? "") as (typeof PO_STATUSES)[number]);
+    case "units": return n(t.orderQty);
+    case "unitCost": return n(v.unitCost);
+    case "landed": return n(t.landed);
+    case "expected": return t.expectedArrival ?? null;
+  }
 }

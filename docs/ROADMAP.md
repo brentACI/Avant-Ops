@@ -10,7 +10,7 @@ Each phase replaces an Apps Script menu only after the app version has handled r
 | 3. Inventory + Reorder | US/NL inventory dashboard with the old Snapshot ABC logic, home KPIs, suggestions → Draft POs; New PO | Inventory Snapshot tabs, "Create Draft POs" menu | Live |
 | 4. PO/RFQ PDFs | Branded printable PO and RFQ, Save as PDF (costs hidden for RFQ) | PO Automations project | Built |
 | 5. Products & COGS | Edit/create products and vendors, COGS history, per-product History, COGS vs Shopify check and push | Label Generator COGS and "Shopify Sync" menus, COG History onEdit | Built (push needs the Shopify token, SETUP §6) |
-| 6. Labels | Case labels, unit barcodes, OTW upload file, drawn in-app (no outside barcode APIs) | Label Generator label menus | Planned |
+| 6. Labels | Case labels, unit barcodes, OTW upload file, drawn in-app (no outside barcode APIs) | Label Generator label menus | Built: /labels (case 4×6 in, unit 60×25 mm with or without origin) and the ShipHero OTW upload CSV, from the Products list or a product page |
 | 7. Scheduled jobs | Nightly Shopify sync into the DB, daily sales report (home screen + email), weekly retail email, Jobs page, Cloud Run job + Cloud Scheduler | Shopify Daily Automations (sync, daily and weekly triggers) | Built (needs SETUP §6–8) |
 | 8. Remaining scripts | PO PDFs saved to Drive; VAT Order Export, 3PL NL Invoice Import, GMAIL to SHEETS | Those Apps Script projects | Next |
 

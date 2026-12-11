@@ -5,10 +5,12 @@ import { products, vendors } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
+import { SortTh } from "@/components/SortTh";
+import { parseSort, sortBy } from "@/lib/sort";
 
 export const metadata: Metadata = { title: "Vendors" };
 
-export default function VendorsPage() {
+export default function VendorsPage({ searchParams }: PageProps<"/vendors">) {
   return (
     <section>
       <div className="page-head">
@@ -16,13 +18,14 @@ export default function VendorsPage() {
         <Link href="/vendors/new" className="button">New vendor</Link>
       </div>
       <Suspense fallback={<p className="muted">Loading vendors…</p>}>
-        <VendorList />
+        <VendorList searchParams={searchParams} />
       </Suspense>
     </section>
   );
 }
 
-async function VendorList() {
+async function VendorList({ searchParams }: { searchParams: PageProps<"/vendors">["searchParams"] }) {
+  const params = await searchParams;
   const user = await getCurrentUser();
   if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
   let rows, prods;
@@ -33,14 +36,20 @@ async function VendorList() {
     return <SheetError error={e} />;
   }
   const count = (name: unknown) => prods.filter((p) => p.values.primaryVendor === name).length;
+  const cols = { name: "name", contact: "contactName", email: "email", phone: "phone", terms: "paymentTerms" } as const;
+  const sort = parseSort(params, ["name", "contact", "email", "phone", "terms", "products"] as const, "name");
+  const ordered = sortBy(rows, (r) => (sort.key === "products" ? count(r.values.name) : String(r.values[cols[sort.key]] ?? "")), sort.dir);
+  const th = (label: string, col: typeof sort.key, num?: boolean) => (
+    <SortTh label={label} col={col} path="/vendors" params={params} sort={sort} num={num} />
+  );
   return (
     <div className="table-wrap">
       <table className="grid">
         <thead>
-          <tr><th>Vendor</th><th>Contact</th><th>Email</th><th>Phone / WhatsApp</th><th>Payment terms</th><th className="num">Products</th></tr>
+          <tr>{th("Vendor", "name")}{th("Contact", "contact")}{th("Email", "email")}{th("Phone / WhatsApp", "phone")}{th("Payment terms", "terms")}{th("Products", "products", true)}</tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {ordered.map((r) => (
             <tr key={r.rowNumber}>
               <td><Link className="po-link" href={`/vendors/${encodeURIComponent(String(r.values.name))}`}>{r.values.name}</Link></td>
               <td>{r.values.contactName}</td>

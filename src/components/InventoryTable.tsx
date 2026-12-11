@@ -2,6 +2,9 @@
 
 import { useActionState } from "react";
 import { saveInventoryInputs, type InputsResult } from "@/app/inventory/actions";
+import { SortTh } from "@/components/SortTh";
+import type { Dir } from "@/lib/sort";
+import type { InventorySort } from "@/lib/inventory-sorts";
 
 export interface InventoryTableRow {
   sku: string;
@@ -27,7 +30,23 @@ export interface InventoryTableRow {
 const fmt = (x: number) => x.toLocaleString("en-US");
 
 /** One warehouse's inventory table, like the old US/NL Snapshot tabs. Pre-books and order multiples are editable. */
-export function InventoryTable({ region, rows, defaultMultiple }: { region: "us" | "nl"; rows: InventoryTableRow[]; defaultMultiple: number }) {
+export function InventoryTable({
+  region,
+  rows,
+  defaultMultiple,
+  sort,
+  params,
+}: {
+  region: "us" | "nl";
+  rows: InventoryTableRow[];
+  defaultMultiple: number;
+  sort: { key: string | null; dir: Dir };
+  params: Record<string, string>;
+}) {
+  // Days columns open shortest first (most urgent); other number columns open largest first.
+  const th = (label: string, col: InventorySort, num?: boolean) => (
+    <SortTh label={label} col={col} path="/inventory" params={params} sort={sort} num={num} firstDir={col.startsWith("days") ? "asc" : undefined} />
+  );
   const [state, action, pending] = useActionState<InputsResult | null, FormData>(saveInventoryInputs, null);
   return (
     <form action={action} key={JSON.stringify(rows.map((r) => [r.sku, r.preBooks, r.orderMultiple]))}>
@@ -36,14 +55,14 @@ export function InventoryTable({ region, rows, defaultMultiple }: { region: "us"
         <table className="grid inventory">
           <thead>
             <tr>
-              <th>SKU</th><th>Name</th><th>Vendor</th><th className="num">Lead (days)</th><th>ABC</th>
-              <th className="num">Suggested order</th>
-              <th className="num">Days until I need to order</th>
-              <th className="num">Days of inventory (with open POs)</th>
-              <th className="num">Days to stockout (without open POs)</th>
-              <th className="num">Available units</th><th className="num">Current inventory</th>
-              <th className="num">Open POs</th><th className="num">Pre-books committed</th>
-              <th className="num">Sold, trailing 90 days</th><th className="num">Order multiple</th>
+              {th("SKU", "sku")}{th("Name", "name")}{th("Vendor", "vendor")}{th("Lead (days)", "lead", true)}{th("ABC", "tier")}
+              {th("Suggested order", "suggested", true)}
+              {th("Days until I need to order", "daysUntilOrder", true)}
+              {th("Days of inventory (with open POs)", "daysOfInventory", true)}
+              {th("Days to stockout (without open POs)", "daysToStockout", true)}
+              {th("Available units", "available", true)}{th("Current inventory", "current", true)}
+              {th("Open POs", "openPo", true)}<th className="num">Pre-books committed</th>
+              {th("Sold, trailing 90 days", "sales90", true)}<th className="num">Order multiple</th>
             </tr>
           </thead>
           <tbody>
