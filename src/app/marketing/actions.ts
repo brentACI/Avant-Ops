@@ -19,8 +19,8 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /**
  * Saves Marketing's numbers for a week ("Save draft"), or saves and submits it ("Submit week").
  * Submitting fetches the Shopify numbers fresh, freezes the MD cost, locks the row, and emails
- * the summary to Settings → Marketing → recipients. A submitted week can't be changed until an
- * admin reopens it.
+ * the summary to Settings → Marketing → recipients. A submitted week is changed with Edit in the
+ * history table.
  */
 export async function saveWeek(form: FormData): Promise<void> {
   const user = await getCurrentUser("marketing.edit");
@@ -49,7 +49,7 @@ export async function saveWeek(form: FormData): Promise<void> {
     await db.ensureTables([marketingWeekly]);
     const { rows, settings } = await loadMarketing(db);
     const existing = rows.find((r) => r.values.weekStart === weekStart);
-    if (existing?.values.submittedAt) return back(`${weekLabel(weekStart)} is already submitted. Reopen it from the history table first.`, "error");
+    if (existing?.values.submittedAt) return back(`${weekLabel(weekStart)} is already submitted. Use Edit in the history table to change it.`, "error");
     try {
       Object.assign(changes, await shopifyWeek(weekStart, settings));
     } catch (e) {
@@ -96,13 +96,13 @@ export interface EditResult {
 }
 
 /**
- * Admins fix a submitted week in place, from a pop-up on the history table (Brent, 2026-12-11:
- * reopening was unclear; it should be a quick edit). The week stays submitted, the frozen MD cost
+ * Marketing editors fix a submitted week in place, from a pop-up on the history table, after an
+ * "Are you sure?" step (Brent, 2026-12-11: Edit replaces Reopen, which was redundant and confusing). The week stays submitted, the frozen MD cost
  * stays, no email goes out, and every change is in the Change Log.
  */
 export async function editWeek(_prev: EditResult | null, form: FormData): Promise<EditResult> {
-  const user = await getCurrentUser("settings.edit");
-  if (!user) return { ok: false, message: "Only admins can edit a submitted week." };
+  const user = await getCurrentUser("marketing.edit");
+  if (!user) return { ok: false, message: "You don't have access to change marketing weeks." };
   const weekStart = String(form.get("weekStart") ?? "");
   const changes: Record<string, CellValue> = {};
   for (const f of ENTERED_FIELDS) {
@@ -125,27 +125,4 @@ export async function editWeek(_prev: EditResult | null, form: FormData): Promis
   }
   refresh();
   return { ok: true, message: `Saved ${weekLabel(weekStart)}.` };
-}
-
-/**
- * Reopens a submitted week (Brent, 2026-12-11: Marketing may reopen, with a warning). The week goes
- * back to Draft so it can be corrected and submitted again; the old submission stays in the Change Log.
- */
-export async function reopenWeek(_prev: EditResult | null, form: FormData): Promise<EditResult> {
-  const user = await getCurrentUser("marketing.edit");
-  if (!user) return { ok: false, message: "You don't have access to change marketing weeks." };
-  if (form.get("confirm") !== "yes") return { ok: false, message: "Confirm first." };
-  const weekStart = String(form.get("weekStart") ?? "");
-  const db = getDb();
-  try {
-    const { rows } = await loadMarketing(db);
-    const existing = rows.find((r) => r.values.weekStart === weekStart);
-    if (!existing) return { ok: false, message: "That week isn't in the list." };
-    if (!existing.values.submittedAt) return { ok: true, message: "That week is already open." };
-    await saveRecord(db, user.email, marketingWeekly, existing, { submittedAt: null, submittedBy: null });
-  } catch (e) {
-    return { ok: false, message: msg(e) };
-  }
-  refresh();
-  return { ok: true, message: `${weekLabel(weekStart)} is open again. Fix it above and submit it again.` };
 }

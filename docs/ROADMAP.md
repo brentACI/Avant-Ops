@@ -115,7 +115,7 @@ Open: are the product stage names right? Finances checklist Admin-only? (Trello 
 ### 14. Marketing (new role and tab)
 
 - Submenu (2026-12-11): Dashboard (weekly metrics), Active SKUs (SKU, name, retail, barcode; no costs or vendors), Quick links (Settings → Marketing).
-- Polish (2026-12-11): headline bar = rolling 4 submitted weeks (labeled with dates) plus the month bonus line; Active SKUs link to each product page on the store (Shopify onlineStoreUrl, search fallback), tighter table; quick-link icons; admins fix a submitted week in an Edit pop-up (stays submitted, logged) instead of Reopen; week numbers are ISO 8601.
+- Polish (2026-12-11): headline bar = rolling 4 submitted weeks (labeled with dates) plus the month bonus line; Active SKUs link to each product page on the store (Shopify onlineStoreUrl, search fallback), tighter table; quick-link icons; Marketing fixes a submitted week with Edit (an "Are you sure?" step, then a pop-up; stays submitted, logged); Reopen removed; week numbers are ISO 8601.
 
 A **Marketing** role and a **Marketing** tab in the top menu. Content creation stays in Trello and media
 stays in Air for now; the tab links out to them and replaces the "Avant Weekly Metrics Tracker" sheet
