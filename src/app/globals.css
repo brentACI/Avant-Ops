@@ -133,7 +133,7 @@ textarea { font: inherit; width: 100%; resize: vertical; }
 
 /* KPIs */
 .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 12px 0 16px; }
-.kpi { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--charcoal); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; color: inherit; }
+.kpi { background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--charcoal); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; color: inherit; }
 a.kpi:hover { border-color: var(--red-2); }
 .kpi.alert { border-left-color: var(--red); }
 .kpi.good { border-left-color: #2e7d4f; }
