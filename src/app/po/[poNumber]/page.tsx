@@ -9,6 +9,9 @@ import { LineEditor } from "@/components/LineEditor";
 import { PoStatusForm } from "@/components/PoStatusForm";
 import { PoDetailsForm } from "@/components/PoDetailsForm";
 import { PoReceiveAllButton } from "@/components/PoReceiveAllButton";
+import { PoShipheroButton } from "@/components/PoShipheroButton";
+import { usLines } from "@/lib/shiphero-po";
+import { shipheroReady } from "@/lib/services";
 import { PoCloseForm, PoReceiveForm } from "@/components/PoReceiveForm";
 import type { SheetRecord } from "@/schema/types";
 
@@ -55,6 +58,7 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
   const vendors = [...new Set(lines.map((r) => String(r.values.vendor ?? "")))].join(", ");
   const statuses = [...new Set(lines.map((r) => String(r.values.status ?? "")))];
   const totals = sumTotals(lines.map((r) => r.values));
+  const us = usLines(lines.map((l) => l.values));
 
   return (
     <>
@@ -79,6 +83,11 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         calculated={calculated}
         choices={shippingMethods}
       />
+      {user.can("po.edit") && us.length > 0 && (
+        <Suspense fallback={null}>
+          <ShipheroSend poNumber={poNumber} lines={lines.map((l) => l.values)} />
+        </Suspense>
+      )}
       {openLines.some((l) => l.values.status === "Ordered" || receivedQty(l.values) > 0) && (
         <PoReceiveAllButton poNumber={poNumber} units={openLines.reduce((s, l) => s + outstanding(l.values).total, 0)} />
       )}
@@ -99,5 +108,21 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         <LineEditor key={line.rowNumber} rowNumber={line.rowNumber} values={line.values} productLead={leadBySku.has(String(line.values.sku)) ? leadBySku.get(String(line.values.sku))! : null} />
       ))}
     </>
+  );
+}
+
+/** Send to ShipHero (US warehouse lines only), or where it already went. */
+async function ShipheroSend({ poNumber, lines }: { poNumber: string; lines: SheetRecord["values"][] }) {
+  const us = usLines(lines);
+  const sentId = lines.map((l) => String(l.shipheroPo ?? "")).find(Boolean) ?? "";
+  const configured = sentId ? true : await shipheroReady().catch(() => false);
+  return (
+    <PoShipheroButton
+      poNumber={poNumber}
+      skus={new Set(us.map((l) => String(l.sku))).size}
+      units={us.reduce((s, l) => s + (Number(l.usQty) || 0), 0)}
+      sentId={sentId}
+      configured={configured}
+    />
   );
 }

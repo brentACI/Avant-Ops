@@ -9,6 +9,9 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { diffForm, todayIso } from "@/lib/forms";
 import { logChanges } from "@/lib/changelog";
+import { readSettings } from "@/lib/records";
+import { getShipheroGql } from "@/lib/services";
+import { sendPoToShiphero, usLines } from "@/lib/shiphero-po";
 import type { CellValue, SheetRecord } from "@/schema/types";
 
 export interface ActionResult {
@@ -412,4 +415,46 @@ export async function setPoDetails(_prev: ActionResult | null, form: FormData): 
   refresh();
   if (problems.length) return { ok: false, message: `Problems: ${problems.join(" ")}` };
   return { ok: true, message: changed ? `Saved for the whole PO (${changed} line${changed === 1 ? "" : "s"}).` : "No changes to save." };
+}
+
+/**
+ * Sends the PO's US warehouse lines to ShipHero as a purchase order (roadmap 20). Creates the PO
+ * only: no product or vendor data is written there (Brent, 2026-12-11). Needs the confirm box, and
+ * refuses a PO that was already sent. The ShipHero PO id is saved on each line sent.
+ */
+export async function sendToShiphero(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  if (form.get("confirm") !== "yes") return { ok: false, message: "Confirm first." };
+  const db = getDb();
+  let lines: SheetRecord[];
+  let weightBySku: Map<string, number | null>;
+  let warehouseSetting: string;
+  try {
+    const [all, prods, settings] = await Promise.all([db.readTable(poLines), db.readTable(products), readSettings(db)]);
+    lines = all.filter((r) => r.values.poNumber === poNumber);
+    weightBySku = new Map(prods.map((p) => [String(p.values.sku), typeof p.values.weightLbs === "number" ? p.values.weightLbs : null]));
+    warehouseSetting = settings.values["shiphero.warehouse"] ?? "";
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
+  const already = lines.map((l) => String(l.values.shipheroPo ?? "")).find(Boolean);
+  if (already) return { ok: false, message: `PO ${poNumber} is already in ShipHero (${already}). Change it there.` };
+  const sending = new Set(usLines(lines.map((l) => l.values)).map((v) => String(v.lineId)));
+  let made;
+  try {
+    made = await sendPoToShiphero(poNumber, lines.map((l) => l.values), { warehouseSetting, weightBySku }, getShipheroGql());
+  } catch (e) {
+    return { ok: false, message: `ShipHero didn't take PO ${poNumber}: ${errorMessage(e)}` };
+  }
+  let warning: string | null = null;
+  try {
+    warning = await saveLines(user.email, lines.filter((l) => sending.has(String(l.values.lineId))).map((record) => ({ record, changes: { shipheroPo: made.id } })));
+  } catch (e) {
+    warning = `It's in ShipHero, but saving that here failed (${errorMessage(e)}). Don't send it again.`;
+  }
+  refresh();
+  const vendorNote = made.vendorMatched ? "" : " No ShipHero vendor matched the PO's vendor, so it was left blank there.";
+  return { ok: !warning, message: `PO ${made.poNumber} is in ShipHero (${made.warehouse}): ${made.lines} SKU${made.lines === 1 ? "" : "s"}, ${made.units.toLocaleString("en-US")} units.${vendorNote}${warning ? ` ${warning}` : ""}` };
 }

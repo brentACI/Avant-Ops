@@ -112,6 +112,8 @@ export const poLines: TableSchema = {
     { key: "nlReceived", header: "NL Received Qty", type: "number", addedLater: true },
     { key: "officeReceived", header: "Design Office Received Qty", type: "number", addedLater: true },
     { key: "receivedDate", header: "Last Received Date", type: "date", addedLater: true },
+    // The ShipHero purchase order these US warehouse units were sent to (roadmap 20). Set once; blocks a second send.
+    { key: "shipheroPo", header: "ShipHero PO", type: "string", addedLater: true },
   ],
 };
 
@@ -192,6 +194,7 @@ export const SETTING_DEFS = [
   { key: "warehouse.office", group: "shipTo", label: "US design office", default: "" },
   { key: "po.terms", group: "po", label: "Notes to vendor", default: "" },
   { key: "po.requirements", group: "po", label: "PO Requirements (page 2)", default: "" },
+  { key: "shiphero.warehouse", group: "po", label: "ShipHero warehouse for POs (name or ID; blank uses the only one)", default: "" },
   { key: "inventory.cycleA", group: "inventory", label: "Days of stock to order for A-tier SKUs", default: "60" },
   { key: "inventory.cycleB", group: "inventory", label: "Days of stock to order for B-tier SKUs", default: "90" },
   { key: "inventory.cycleC", group: "inventory", label: "Days of stock to order for C-tier SKUs", default: "180" },
