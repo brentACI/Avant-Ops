@@ -249,3 +249,45 @@ gcloud run jobs update avant-ops-jobs --region us-west1 --update-env-vars FILES_
 ```
 
 Until `FILES_BUCKET` is set, Brand assets and the desk's Attach buttons say storage isn't set up; nothing else changes.
+
+## 12. Claude connector (talk through desk tickets in Claude)
+
+Claude reaches the desk through a remote MCP server at `/api/mcp`. Claude's servers can't get through IAP,
+so the connector runs as a **second Cloud Run service from the same image** (`avant-hq-connector`) with
+`MCP_ONLY=1`: there, every page of the app is a 404 and only the connector's sign-in and `/api/mcp` answer.
+People sign in to it with their Avant Google account; the Users tab decides what they can do (View reads
+tickets, Edit also changes and runs them), checked again on every call. Everything they do is signed with
+their email, the same as on the desk screen.
+
+One time (about 10 minutes, Avant account):
+
+1. **Google sign-in client.** Google Cloud console → APIs & Services → Credentials → Create credentials →
+   OAuth client ID → *Web application*, name "Avant HQ connector". Authorized redirect URI:
+   `https://avant-hq-connector-1099317411441.us-west1.run.app/oauth/google`. Copy the client ID and secret.
+   (The OAuth consent screen is already set to Internal, so only avantclimbing.com accounts can sign in.)
+2. **Keys.** In Avant HQ → Settings → Connections, paste the client secret under *Google sign-in client
+   secret*, and a long random password (40+ characters, from a password generator) under *Claude connector
+   signing key*.
+3. **The service** (Cloud Shell; replace CLIENT_ID):
+
+```bash
+REGION=us-west1
+IMAGE=$(gcloud run services describe avant-ops --region $REGION --format='value(spec.template.spec.containers[0].image)')
+ENV=$(gcloud run services describe avant-ops --region $REGION --format=json | python3 -c "import json,sys; e=json.load(sys.stdin)['spec']['template']['spec']['containers'][0].get('env',[]); print(','.join(f\"{x['name']}={x['value']}\" for x in e if 'value' in x))")
+gcloud run deploy avant-hq-connector --image $IMAGE --region $REGION \
+  --service-account avant-ops-app@avant-ops.iam.gserviceaccount.com \
+  --no-invoker-iam-check --min-instances 0 --max-instances 3 \
+  --set-env-vars "$ENV,MCP_ONLY=1,MCP_BASE_URL=https://avant-hq-connector-1099317411441.us-west1.run.app,GOOGLE_OAUTH_CLIENT_ID=CLIENT_ID" \
+  --set-secrets SHOPIFY_ACCESS_TOKEN=shopify-admin-token:latest
+curl -s https://avant-hq-connector-1099317411441.us-west1.run.app/.well-known/oauth-authorization-server   # should print JSON
+```
+
+   `--no-invoker-iam-check` lets Claude reach the service without making it public in IAM (it works with
+   the org's domain-restricted sharing policy). The app's own sign-in protects it. Every merge to main
+   updates this service too (cloudbuild.yaml).
+4. **In Claude** (claude.ai → Settings → Connectors → Add custom connector): name "Avant HQ", URL
+   `https://avant-hq-connector-1099317411441.us-west1.run.app/api/mcp`, then Connect and sign in with your
+   Avant account. It then shows up in the Claude apps on your phone and computer too.
+
+To cut someone off, change their role under Users (takes effect on their next call). To sign everyone
+out, paste a new signing key.

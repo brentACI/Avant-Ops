@@ -4,18 +4,14 @@
  * works on the ticket as it is in the sheet now, and returns the saved ticket for the screen.
  */
 import { refresh } from "next/cache";
-import { csTickets } from "@/schema/db";
 import { getCurrentUser } from "@/lib/user";
-import { connections, deskDeps, getAsk, getFiles, getShopify } from "@/lib/services";
+import { connections, deskDeps, getAsk, getFiles } from "@/lib/services";
 import { BRAND_KINDS, listBrandAssets, MAX_ATTACH_TOTAL, MAX_FILE_BYTES, safeName, validPath, type StoredFile } from "@/lib/files";
-import { logChanges } from "@/lib/changelog";
-import { approveAll, closeTicket, getTicket, runAction, settleStale, skipAction, undoEdit, unskipAction, type RunMode } from "@/lib/cs/run";
+import { approveAll, getTicket, runAction, settleStale, skipAction, undoEdit, unskipAction, type RunMode } from "@/lib/cs/run";
+import { replanTicket, saveAnswers, saveDraft, setStatus } from "@/lib/cs/desk-ops";
 import { readCsSettings, readTickets, saveCsSettings, saveTicket } from "@/lib/cs/store";
-import { BadPlanError, replan } from "@/lib/cs/plan";
-import { catalog } from "@/lib/cs/shopify-ops";
 import { isHidden } from "@/lib/cs/triage";
 import { renderSignature, signerFor } from "@/lib/cs/signature";
-import { ClaudeNotConfiguredError } from "@/lib/cs/claude";
 import type { CsSettings, Ticket, TicketDraft } from "@/lib/cs/types";
 
 export interface DeskData {
@@ -130,54 +126,25 @@ export async function approveAllDesk(id: string): Promise<DeskResult> {
 
 /** Draft edits (To, Cc, Subject, body), saved when a field loses focus. */
 export async function saveDeskDraft(id: string, draft: TicketDraft): Promise<DeskResult> {
-  return wrap(async (email) => {
-    const { db } = deskDeps();
-    const t = await getTicket(db, id);
-    const clean = (s: unknown, max: number) => (typeof s === "string" ? s.slice(0, max) : undefined);
-    const d = t.draft ?? {};
-    const next: TicketDraft = { ...d, to: clean(draft.to, 500) ?? d.to, cc: clean(draft.cc, 500) ?? d.cc, subject: clean(draft.subject, 300) ?? d.subject, body: clean(draft.body, 20000) ?? d.body };
-    return { ticket: await saveTicket(db, id, { draft: next }, email) };
-  });
+  return wrap(async (email) => ({ ticket: await saveDraft(deskDeps().db, id, draft, email) }));
 }
 
 /** Answers to Claude's questions and the free note, saved when a box loses focus. */
 export async function saveDeskAnswers(id: string, answers: string[], note: string): Promise<DeskResult> {
-  return wrap(async (email) => {
-    const { db } = deskDeps();
-    return { ticket: await saveTicket(db, id, { answers: answers.slice(0, 10).map((a) => String(a).slice(0, 4000)), brentNote: String(note).slice(0, 4000) }, email) };
-  });
+  return wrap(async (email) => ({ ticket: await saveAnswers(deskDeps().db, id, answers, note, email) }));
 }
 
 export async function setDeskStatus(id: string, status: "open" | "done"): Promise<DeskResult> {
   return wrap(async (email) => {
-    const deps = deskDeps();
-    const { db } = deps;
-    const t = await getTicket(db, id);
-    if (t.status === status) return { ticket: t };
-    // Done also archives the Gmail thread and marks it read.
-    const saved = status === "done" ? await closeTicket(deps, id, email) : await saveTicket(db, id, { status }, email);
-    await logChanges(db, email, csTickets, id, { status: t.status }, { status }).catch(() => undefined);
+    const ticket = await setStatus(deskDeps(), id, status, email);
     refresh(); // the open-ticket count on the top menu
-    return { ticket: saved };
+    return { ticket };
   });
 }
 
 /** "Update the plan": Claude rewrites the reply and the open actions from the answers and note. */
 export async function replanDesk(id: string, answers: string[], note: string): Promise<DeskResult> {
-  return wrap(async (email) => {
-    const deps = deskDeps();
-    const t = await getTicket(deps.db, id);
-    const qa = (t.questions ?? []).map((q, qi) => ({ question: q, answer: String(answers[qi] ?? "").trim() })).filter((x) => x.answer);
-    const settings = await readCsSettings(deps.db);
-    try {
-      const patch = await replan(getAsk(), { ticket: t, answers: qa, note: note.trim(), catalog: await catalog(getShopify()), signature: settings.signature });
-      return { ticket: await saveTicket(deps.db, id, patch, email) };
-    } catch (e) {
-      if (e instanceof BadPlanError) return { error: e.message === "Write an answer or a note first." ? e.message : `${e.message} Nothing was changed; try rewording.`, warn: true };
-      if (e instanceof ClaudeNotConfiguredError) return { error: e.message, warn: true };
-      return { error: `Couldn't update the plan (${msg(e).slice(0, 160)}). Nothing was changed. Try again.`, warn: true };
-    }
-  });
+  return wrap(async (email) => replanTicket(deskDeps(), getAsk(), id, answers, note, email));
 }
 
 /** The guardrails panel. Admins only (Settings access), since it controls automatic order changes. */

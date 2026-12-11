@@ -24,6 +24,20 @@ export const KEYS = {
     hint: "Starts with sk-ant-. console.anthropic.com → Settings → API keys. Billed separately from a Claude plan.",
     pattern: /^sk-ant-[A-Za-z0-9_-]{20,}$/,
   },
+  googleOAuth: {
+    secret: "google-oauth-client-secret",
+    env: "GOOGLE_OAUTH_CLIENT_SECRET",
+    label: "Google sign-in client secret (Claude connector)",
+    hint: "Starts with GOCSPX-. Google Cloud → APIs & Services → Credentials → the \"Avant HQ connector\" OAuth client (docs/SETUP.md §12).",
+    pattern: /^GOCSPX-[A-Za-z0-9_-]{20,}$/,
+  },
+  mcpSigning: {
+    secret: "mcp-signing-key",
+    env: "MCP_SIGNING_KEY",
+    label: "Claude connector signing key",
+    hint: "Any long random text (40+ characters), e.g. from a password generator. Changing it signs everyone out of the connector.",
+    pattern: /^.{40,}$/,
+  },
 } as const;
 export type KeyId = keyof typeof KEYS;
 export const isKeyId = (s: string): s is KeyId => s in KEYS;
