@@ -170,7 +170,17 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
                     <td>{v.lastTouch}</td>
                     <td className="wrap small">{v.nextAction}</td>
                     <td>{v.followUp}{late && <span className="pill pill-overdue">Due</span>}</td>
-                    <td>{v.sampleSent ?? (v.sampleOrder ? "Sent" : "")}{v.sampleStatus && <div className="muted small">{v.sampleStatus}</div>}</td>
+                    <td>
+                      {v.sampleSent ?? (v.sampleOrder ? "Sent" : "")}
+                      {(v.sampleStatus || v.sampleDelivered) && (
+                        <div className={v.sampleDelivered ? "small sample-delivered" : "muted small"}>
+                          {v.sampleDelivered ? `Delivered ${v.sampleDelivered}` : v.sampleStatus}
+                        </div>
+                      )}
+                      {v.sampleTracking && (/^https?:\/\//.test(String(v.sampleTracking))
+                        ? <div className="small"><a className="po-link" href={String(v.sampleTracking)} target="_blank" rel="noreferrer">Tracking</a></div>
+                        : <div className="muted small">{v.sampleTracking}</div>)}
+                    </td>
                   </tr>
                 );
               })}

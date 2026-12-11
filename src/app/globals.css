@@ -732,3 +732,4 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .undo-toast.fail { background: #8a1c1c; }
 @media print { .undo-toast { display: none; } }
 .home-sub { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 0; font-weight: 600; }
+.sample-delivered { color: #1e6b31; }

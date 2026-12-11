@@ -287,6 +287,33 @@ the table schemas: add a Postgres version of that layer, copy each table over, r
 for a week comparing, then switch. Nightly backups come with Cloud SQL. It adds a monthly Cloud SQL cost
 and Brent would no longer edit data in the sheet directly (only in the app, or in the export copy).
 
+**Status (2026-12-11):** DECIDED. Cloud SQL instance `avant-hq-db` (PostgreSQL 18, us-west1, database
+`avant_hq`) is created, with IAM sign-in for the app's service account only (no passwords in the app),
+private connector access, 7-day point-in-time recovery, 14 daily backups and deletion protection. Next:
+the connection layer, migrations in git, then table-by-table moves.
+
+### 23. PO email workflow (added 2026-12-11)
+
+Move vendor communication for POs from Alibaba chat to email, where the app can follow it:
+1. **Send PO:** emails the PO PDF to the vendor from Brent's address, with a reply-back checklist:
+   confirm quantities and price, ready date, payment terms.
+2. **Read replies:** like the desk, the app reads vendor replies and Claude pulls out the confirmation,
+   ready date and tracking number, then proposes the PO line updates for approval.
+3. **PO timeline:** Sent, Confirmed, Deposit paid, Ready, Balance paid, Shipped (tracking), Received.
+4. **Nudges:** reminders when a step is late (no confirmation after 3 days, no tracking after the ready
+   date), to the vendor or to Brent.
+
+Alibaba has no buyer API for orders, messages or payments, so Alibaba chats stay manual. Keep Trade
+Assurance for new or risky vendors. WeChat: personal accounts can't be read by apps; WeCom can, with
+setup and a paid archive. Email stays the channel for commitments (prices, dates, tracking).
+
+### 24. Finance tab and role (added 2026-12-11)
+
+- A **Finance** role and tab: the monthly finance checklist, PO payments due, VAT export, costs.
+- **Paying POs with Wise:** the app queues each PO's deposit and balance as a Wise transfer (CNY to
+  Chinese businesses works; batch payments) for Brent to approve and release in Wise. The app never
+  sends money by itself. Paid amounts and fees land on the PO for landed cost.
+
 ### Later
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags
