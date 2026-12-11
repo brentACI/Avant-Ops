@@ -22,8 +22,8 @@ export default function NewPoPage({ searchParams }: PageProps<"/po/new">) {
 }
 
 async function NewPo({ searchParams }: { searchParams: PageProps<"/po/new">["searchParams"] }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("po.edit");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   const params = await searchParams;
   const po = typeof params.po === "string" ? params.po : "";
   let vendor = typeof params.vendor === "string" ? params.vendor : "";

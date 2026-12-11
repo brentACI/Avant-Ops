@@ -10,6 +10,7 @@ export function SortTh({
   sort,
   num,
   firstDir,
+  title,
 }: {
   label: string;
   col: string;
@@ -18,13 +19,16 @@ export function SortTh({
   sort: { key: string | null; dir: Dir };
   num?: boolean;
   firstDir?: Dir;
+  /** Longer explanation, shown on hover. */
+  title?: string;
 }) {
   const active = sort.key === col;
   return (
-    <th className={`${num ? "num " : ""}sortable${active ? " sorted" : ""}`} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
+    <th title={title} className={`${num ? "num " : ""}sortable${active ? " sorted" : ""}`} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}>
       <Link href={sortHref(path, params, col, sort, firstDir ?? (num ? "desc" : "asc"))}>
         {label}
-        <span className="sort-arrow">{active ? (sort.dir === "asc" ? " ▲" : " ▼") : " ↕"}</span>
+        {/* No-break space keeps the arrow on the same line as the last word. */}
+        <span className="sort-arrow">{"\u00a0"}{active ? (sort.dir === "asc" ? "▲" : "▼") : "⇅"}</span>
       </Link>
     </th>
   );

@@ -193,6 +193,44 @@ export const SETTING_DEFS = [
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
 
+export const ROLES = ["Admin", "Purchasing", "Product developer", "Customer service"] as const;
+export type Role = (typeof ROLES)[number];
+
+/**
+ * People who may use the app and their roles (see src/lib/access.ts). Edited on the Users page.
+ * While this tab has no active Admin, everyone with an Avant account is treated as an admin
+ * (so the app can't lock everyone out); ADMIN_EMAILS are always admins.
+ */
+export const users: TableSchema = {
+  name: "Users",
+  spreadsheet: "db",
+  tab: "Users",
+  headerRow: 1,
+  identity: ["email"],
+  columns: [
+    { key: "email", header: "Email", type: "string", required: true },
+    { key: "name", header: "Name", type: "string" },
+    { key: "roles", header: "Roles", type: "string" },
+    { key: "active", header: "Active", type: "enum", options: ["Yes", "No"], required: true },
+    { key: "addedBy", header: "Added By", type: "string" },
+    { key: "addedAt", header: "Added At", type: "string" },
+  ],
+};
+
+/** Admin-edited access matrix: one row per role and area that differs from the defaults in src/lib/access.ts. */
+export const roleAccess: TableSchema = {
+  name: "Role Access",
+  spreadsheet: "db",
+  tab: "Role Access",
+  headerRow: 1,
+  identity: ["role", "area"],
+  columns: [
+    { key: "role", header: "Role", type: "string", required: true },
+    { key: "area", header: "Area", type: "string", required: true },
+    { key: "access", header: "Access", type: "enum", options: ["None", "View", "Edit"], required: true },
+  ],
+};
+
 /** Every change made through the app: who, when, what, before and after. Append only. */
 export const changeLog: TableSchema = {
   name: "Change Log",
@@ -320,6 +358,8 @@ export const jobRuns: TableSchema = {
 
 /** Every DB table, in tab order. */
 export const DB_TABLES = [
+  users,
+  roleAccess,
   products,
   vendors,
   poLines,

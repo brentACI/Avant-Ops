@@ -30,8 +30,8 @@ export default function ProductsPage({ searchParams }: PageProps<"/products">) {
 }
 
 async function ProductList({ searchParams }: { searchParams: PageProps<"/products">["searchParams"] }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("products.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().toLowerCase() : "";
   const status = typeof params.status === "string" ? params.status : "Active";
@@ -71,11 +71,15 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
       <form method="get" action="/labels">
       <div className="bulk-bar">
         <span className="muted">{shown.length} products · tick some, then:</span>
-        <button type="submit" name="type" value="case" className="secondary">Case labels</button>
-        <button type="submit" name="type" value="unit" className="secondary">Unit barcodes</button>
-        <button type="submit" name="type" value="unit-origin" className="secondary">Unit barcodes with origin</button>
-        <button type="submit" formAction="/products/otw-upload" className="secondary">OTW upload file</button>
-        <button type="submit" formAction="/products/bulk-edit" className="secondary">Bulk edit…</button>
+        {user.can("labels.edit") && (
+          <>
+            <button type="submit" name="type" value="case" className="secondary">Case labels</button>
+            <button type="submit" name="type" value="unit" className="secondary">Unit barcodes</button>
+            <button type="submit" name="type" value="unit-origin" className="secondary">Unit barcodes with origin</button>
+            <button type="submit" formAction="/products/otw-upload" className="secondary">OTW upload file</button>
+          </>
+        )}
+        {user.can("products.edit") && <button type="submit" formAction="/products/bulk-edit" className="secondary">Bulk edit…</button>}
       </div>
       <div className="table-wrap">
         <table className="grid">

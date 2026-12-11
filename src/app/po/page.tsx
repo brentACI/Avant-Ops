@@ -27,8 +27,8 @@ export default function PoLinesPage({ searchParams }: PageProps<"/po">) {
 }
 
 async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["searchParams"] }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("po.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
 
   const params = await searchParams;
   const status = typeof params.status === "string" ? params.status : "open";
@@ -63,7 +63,8 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
         ))}
       </nav>
       <p className="muted">{shown.length} lines</p>
-      <table className="grid">
+      <div className="table-wrap">
+<table className="grid">
         <thead>
           <tr>
             {th("PO #", "po")}{th("SKU", "sku")}{th("Product", "product")}{th("Vendor", "vendor")}{th("Status", "status")}
@@ -90,6 +91,7 @@ async function PoLinesTable({ searchParams }: { searchParams: PageProps<"/po">["
           })}
         </tbody>
       </table>
+</div>
     </>
   );
 }

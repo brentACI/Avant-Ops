@@ -25,8 +25,8 @@ export default function LabelsPage({ searchParams }: PageProps<"/labels">) {
 const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []);
 
 async function Labels({ searchParams }: { searchParams: PageProps<"/labels">["searchParams"] }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("labels.edit");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   const params = await searchParams;
   const type: LabelType = isLabelType(params.type) ? params.type : "case";
   const skus = list(params.sku);

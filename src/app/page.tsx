@@ -2,7 +2,8 @@ import { io } from "next/cache";
 import { Suspense } from "react";
 import Link from "next/link";
 import { getDb } from "@/lib/sheets";
-import { getCurrentUser } from "@/lib/user";
+import { getAppUser, getCurrentUser } from "@/lib/user";
+import type { Permission } from "@/lib/access";
 import { loadInventory } from "@/lib/inventory-data";
 import { latestDailyReport } from "@/lib/jobs/report";
 import { lowCoverAlerts, usd, type LowCover } from "@/lib/reports";
@@ -13,29 +14,63 @@ import { SheetError } from "@/components/SheetError";
 
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
 
-const MODULES = [
-  { href: "/inventory", title: "Inventory", text: "US and EU stock, ABC tiers, days of inventory and suggested orders, like the old Snapshot tabs." },
-  { href: "/po", title: "Purchase orders", text: "Every PO line by status. Open a PO to edit it, add lines, or print the PO or RFQ." },
-  { href: "/po/new", title: "New PO", text: "Pick a vendor, enter quantities, and get a Draft PO with current costs." },
-  { href: "/products", title: "Products", text: "Costs, barcodes, vendors and specs. COGS changes are logged automatically." },
-  { href: "/vendors", title: "Vendors", text: "Contacts, addresses and payment terms used on POs." },
-  { href: "/notes", title: "App Notes", text: "Brand standards, how-tos and reference info, searchable, in one place." },
-  { href: "/settings", title: "Settings", text: "Company details, ship-to addresses, PO terms, inventory rules and report recipients." },
-  { href: "/admin/jobs", title: "Scheduled jobs", text: "The nightly Shopify sync and the daily and weekly report emails. Run any of them now." },
+const MODULES: { href: string; title: string; text: string; perm: Permission }[] = [
+  { href: "/inventory", title: "Inventory", text: "US and EU stock, ABC tiers, days of inventory and suggested orders, like the old Snapshot tabs.", perm: "inventory.view" },
+  { href: "/po", title: "Purchase orders", text: "Every PO line by status. Open a PO to edit it, add lines, or print the PO or RFQ.", perm: "po.view" },
+  { href: "/po/new", title: "New PO", text: "Pick a vendor, enter quantities, and get a Draft PO with current costs.", perm: "po.edit" },
+  { href: "/products", title: "Products", text: "Costs, barcodes, vendors and specs. COGS changes are logged automatically.", perm: "products.view" },
+  { href: "/vendors", title: "Vendors", text: "Contacts, addresses and payment terms used on POs.", perm: "vendors.view" },
+  { href: "/notes", title: "App Notes", text: "Brand standards, how-tos and reference info, searchable, in one place.", perm: "notes.view" },
+  { href: "/settings", title: "Settings", text: "Company details, ship-to addresses, PO terms, inventory rules and report recipients.", perm: "settings.edit" },
+  { href: "/admin/jobs", title: "Scheduled jobs", text: "The nightly Shopify sync and the daily and weekly report emails. Run any of them now.", perm: "jobs.view" },
+  { href: "/admin/users", title: "Users & access", text: "Add people, give them roles, and choose what each role can see and change.", perm: "users" },
 ];
 
 export default function Home() {
   return (
     <section>
-      <Suspense fallback={<p className="muted">Loading the daily report…</p>}>
-        <DailyReportView />
+      <Suspense fallback={<p className="muted">Loading…</p>}>
+        <HomeFor />
       </Suspense>
-      <h2 className="home-h">Inventory &amp; POs</h2>
-      <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
-        <HomeKpis />
-      </Suspense>
+    </section>
+  );
+}
+
+/** Home shows only what this person's roles allow. */
+async function HomeFor() {
+  const user = await getAppUser();
+  if (!user) return <p className="error">Sign in with your Avant Climbing Google account.</p>;
+  if (!user.roles.length) {
+    return (
+      <div className="card">
+        <h1>Welcome to Avant Ops</h1>
+        <p>You&apos;re signed in as {user.email}, but you don&apos;t have a role yet. Ask an Avant Ops admin to add you on the Users page.</p>
+      </div>
+    );
+  }
+  return (
+    <>
+      {user.setupMode && (
+        <p className="notice">
+          Roles aren&apos;t switched on yet, so everyone with an Avant account can do everything.{" "}
+          <Link className="po-link" href="/admin/users">Add yourself as Admin</Link> to switch them on.
+        </p>
+      )}
+      {user.can("sales.view") && (
+        <Suspense fallback={<p className="muted">Loading the daily report…</p>}>
+          <DailyReportView />
+        </Suspense>
+      )}
+      {user.can("inventory.view") && (
+        <>
+          <h2 className="home-h">Inventory &amp; POs</h2>
+          <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
+            <HomeKpis />
+          </Suspense>
+        </>
+      )}
       <ul className="cards">
-        {MODULES.map((m) => (
+        {MODULES.filter((m) => user.can(m.perm)).map((m) => (
           <li key={m.href}>
             <Link href={m.href}>
               <strong>{m.title}</strong>
@@ -44,12 +79,12 @@ export default function Home() {
           </li>
         ))}
       </ul>
-    </section>
+    </>
   );
 }
 
 async function HomeKpis() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser("inventory.view");
   if (!user) return null;
   await io(); // reads today's date below
   let k, syncedAt;
@@ -137,7 +172,7 @@ function LowCoverList({ title, items, threshold }: { title: string; items: LowCo
 
 /** The daily email, on screen: same sections, same order. */
 async function DailyReportView() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser("sales.view");
   if (!user) return null;
   let report, low, threshold;
   try {

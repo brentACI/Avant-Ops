@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { saveSettingsAction, type ActionResult } from "@/app/products/actions";
 
@@ -21,13 +22,25 @@ function rows(key: string): number {
   return 3;
 }
 
-export function SettingsForm({ groups, values }: { groups: Group[]; values: Record<string, string> }) {
+export function SettingsForm({
+  groups,
+  values,
+  pages = [],
+}: {
+  groups: Group[];
+  values: Record<string, string>;
+  /** Related pages shown with the category buttons (Scheduled jobs, Users & access). */
+  pages?: { href: string; title: string }[];
+}) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(saveSettingsAction, null);
   return (
     <form action={action} key={JSON.stringify(values)}>
       <nav className="settings-toc">
         {groups.map((g) => (
           <a key={g.id} href={`#${g.id}`}>{g.title}</a>
+        ))}
+        {pages.map((p) => (
+          <Link key={p.href} href={p.href} className="toc-page">{p.title} →</Link>
         ))}
       </nav>
       {groups.map((g) => (

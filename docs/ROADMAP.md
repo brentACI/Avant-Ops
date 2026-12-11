@@ -29,26 +29,34 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 
 ## Next
 
-### 8. People and roles (next build)
+### 8. People and roles (in review)
 
 So employees can use the app with only what their job needs.
 
 - **Who can sign in:** anyone with an @avantclimbing.com Google account passes IAP (grant
-  `domain:avantclimbing.com` the IAP role once). The app then checks a new **Users** tab: people
+  `domain:avantclimbing.com` the IAP role once). The app then checks the **Users** tab: people
   not on it see "Ask an admin to add you", and nothing else.
-- **Roles** (a person can have more than one):
+- **Roles:** Admin, Purchasing, Product developer, Customer service. A person can have several and gets
+  the most access any of them gives.
+- **Access matrix** (Users & access page, admins only): areas down the side, roles across the top,
+  None / View / Edit in each cell. Areas: Sales report, POs, Inventory, Products, Push COGS to Shopify,
+  Labels & OTW file, Vendors, App Notes, Settings, Scheduled jobs. Admins always have full access;
+  Users & access and Import are admin-only. Saved in the "Role Access" tab, every change in the Change Log.
+- **Enforced on the server:** each page checks View and every save checks Edit; the menu and Home
+  only show what the person can open; forms are read-only without Edit.
+- **No lockout:** until the first Admin is added ("setup mode") everyone is an admin, as before.
+  `ADMIN_EMAILS` (env var) are always admins.
 
-  | Role | Can see | Can change |
-  | --- | --- | --- |
-  | Admin | Everything | Everything, plus Settings, Users, Scheduled jobs, Import |
-  | Purchasing | Home, POs, Inventory, Products, Vendors, Notes | POs (create, edit, send), pre-books and order multiples, vendors, product costs and lead times, labels |
-  | Product developer | Home, Products, Vendors, Notes, Inventory (read) | Products (all spec fields), vendors, labels, OTW upload, notes |
-  | Customer service | Home, Products and Inventory (read), Notes, Customer service desk link | Notes |
+Rollout checklist:
 
-- **Users page** (admins): add a person by email, pick roles, deactivate. Every change goes to the Change Log.
-- **Enforced on the server:** each page and every server action checks the role, not just the menu.
-  The menu only shows what the person can open.
-- **Bootstrap:** `ADMIN_EMAILS` (env var) are always admins, so Brent can't lock himself out.
+- [ ] Merge the roles PR, open Users & access, add yourself as Admin (this switches roles on)
+- [ ] Add the team with their roles; adjust the matrix
+- [ ] In IAP, give `domain:avantclimbing.com` access (so new people don't need a Cloud console change)
+- [ ] Share the Customer Service Desk artifact with the team (it's private to Brent today)
+- [ ] **Custom domain** (for example ops.avantclimbing.com) so the team gets a clean address instead of
+      the run.app URL: a DNS record at the domain host plus a Cloud Run domain mapping or load balancer
+      that works with IAP
+- [ ] Verify the signed IAP JWT (`x-goog-iap-jwt-assertion`) instead of trusting the email header
 
 ### 9. Remaining scripts
 
@@ -62,24 +70,24 @@ So employees can use the app with only what their job needs.
   bigger, separate step.
 - **GMAIL to SHEETS:** Mantas's personal inbox logger. Not planned for the app; it can keep running as is.
 
-### 10. Customer Service Desk
+### 10. Customer Service Desk (after roles)
 
-The Avant Customer Service Desk is a separate Claude artifact (tickets in its own database, Shopify
-through the connector), built in its own project. The app links to it from the menu today.
+The Avant Customer Service Desk is a Claude artifact today (tickets in its own database, Shopify
+through the connector); the app's "Customer service ↗" menu opens it. Decided 2026-12-11: after roles
+ship, build the desk into this app.
 
-- **Now:** keep it separate. The app's "Customer service ↗" link opens the desk.
-- **Later, when roles are live:** give the Customer service role a Home tile with open ticket counts
-  and a deep link, and a product's page a link to its tickets.
-- **Option to decide later:** move tickets into the app (a Tickets tab in the DB, the same roles and
-  Change Log) once the desk's workflow has settled. Order changes, refunds and replies stay in the desk
-  until then. Nothing in the desk changes from this project.
+- Tickets in the DB (a Tickets tab), the Customer service role and its matrix row, Change Log on every change.
+- Email: replies sent from **support@avantclimbing.com**, signed with the agent's name. support@ must
+  become a real Workspace user (it's a group alias today); the app sends as it the same way it sends the
+  reports, and reads its inbox to create tickets (needs Gmail read access for that one mailbox).
+- Carry over the desk's guardrails: separate edit and cancel windows (default 2 hours), cancel refund
+  cap $75, no address or shipping changes, reply stays open until sent.
+- Move the artifact's open tickets in, then retire the artifact.
 
 ### Later
 
 - Product fields that live only in the app (dimensions, customs data), with an optional push to Shopify per field.
 - Refine ABC tiers (a dominant lone seller can land in C).
-- Custom address (for example ops.avantclimbing.com). Needs a DNS record and a check that custom domains work with IAP.
-- Verify the signed IAP JWT (`x-goog-iap-jwt-assertion`) instead of trusting the email header (do this with phase 8).
 - Transfer ownership of the three old sheets from the personal Gmail account to Workspace, then archive them.
 
 ## Data cleanup (parallel, in the sheets)

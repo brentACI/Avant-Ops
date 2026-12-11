@@ -31,6 +31,7 @@ export function RecordForm({
   rowNumber,
   fields,
   values,
+  readOnly,
 }: {
   mode: "edit" | "create";
   table: "products" | "vendors" | "notes";
@@ -38,6 +39,8 @@ export function RecordForm({
   rowNumber?: number;
   fields: FieldDef[];
   values: Record<string, CellValue>;
+  /** Show the values without letting this person save (their role can't edit this table). */
+  readOnly?: boolean;
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(
     mode === "edit" ? saveRecordAction : createRecordAction,
@@ -52,7 +55,7 @@ export function RecordForm({
           <input type="hidden" name="rowNumber" value={rowNumber} />
         </>
       )}
-      <div className="fields">
+      <fieldset className="fields" disabled={readOnly}>
         {fields.map((f) => (
           <label key={f.key} className={f.wide ? "wide" : undefined}>
             {f.label}
@@ -80,13 +83,17 @@ export function RecordForm({
             )}
           </label>
         ))}
-      </div>
+      </fieldset>
+      {readOnly ? (
+        <p className="muted small">View only: your role can&apos;t edit this.</p>
+      ) : (
       <div className="line-actions">
         <button type="submit" disabled={pending}>
           {pending ? "Saving…" : mode === "edit" ? "Save changes" : "Create"}
         </button>
         {state && <span className={state.ok ? "ok" : "fail"} role="status">{state.message}</span>}
       </div>
+      )}
     </form>
   );
 }

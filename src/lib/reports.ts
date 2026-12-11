@@ -296,15 +296,36 @@ export function weekChange(p: WeeklyProduct): { text: string; color: string } {
   return { text: `${c > 0 ? "+" : ""}${c.toFixed(1)}% vs last wk`, color: c > 0 ? "#16a34a" : c < 0 ? "#dc2626" : "#6b7280" };
 }
 
+const SPLIT_US = "#c3091f";
+const SPLIT_EU = "#3d3e42";
+const SPLIT_OTHER = "#d9d9d6";
+
+/**
+ * US / EU share of units as a horizontal bar. Built from table cells with bgcolor so it shows in
+ * every mail app (Gmail and Outlook ignore most CSS); the rest of the bar is units not yet fulfilled.
+ */
+export function splitBar(us: number, eu: number, total: number): string {
+  if (!(total > 0)) return "";
+  const w = (n: number) => Math.max(0, Math.round((n / total) * 100));
+  const usW = Math.min(100, w(us));
+  const euW = Math.min(100 - usW, w(eu));
+  const rest = 100 - usW - euW;
+  const cell = (width: number, color: string) => (width > 0 ? `<td width="${width}%" bgcolor="${color}" style="background:${color};height:10px;line-height:10px;font-size:0">&nbsp;</td>` : "");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;border-radius:3px"><tr>${cell(usW, SPLIT_US)}${cell(euW, SPLIT_EU)}${cell(rest, SPLIT_OTHER)}</tr></table>`;
+}
+
 export function weeklyEmailHtml(r: WeeklyReport, appUrl?: string): string {
   const td = 'style="padding:8px;border-bottom:1px solid #eee;vertical-align:top"';
   const rows = r.top.length
     ? r.top
         .map((p, i) => {
           const ch = weekChange(p);
-          return `<tr><td ${td}>${i + 1}</td><td ${td}><strong>${escapeHtml(p.name)}</strong></td>
-<td ${td}><strong>${usd(p.totalSales)}</strong><br><span style="color:#6b7280">${p.totalQty} units</span><br><span style="color:${ch.color}">${ch.text}</span></td>
-<td ${td}><strong>${pct(p.usQty, p.totalQty)}</strong></td><td ${td}><strong>${pct(p.euQty, p.totalQty)}</strong></td></tr>`;
+          const first = `style="padding:8px;border-bottom:1px solid #eee;vertical-align:top" rowspan="2"`;
+          const top = 'style="padding:8px 8px 2px;vertical-align:top"';
+          return `<tr><td ${first}>${i + 1}</td><td ${first}><strong>${escapeHtml(p.name)}</strong></td>
+<td ${first}><strong>${usd(p.totalSales)}</strong><br><span style="color:#6b7280">${p.totalQty} units</span><br><span style="color:${ch.color}">${ch.text}</span></td>
+<td ${top}><strong>${pct(p.usQty, p.totalQty)}</strong></td><td ${top}><strong>${pct(p.euQty, p.totalQty)}</strong></td></tr>
+<tr><td colspan="2" style="padding:0 8px 10px;border-bottom:1px solid #eee;vertical-align:top">${splitBar(p.usQty, p.euQty, p.totalQty)}</td></tr>`;
         })
         .join("")
     : `<tr><td colspan="5" ${td}>No retail sales found for this period.</td></tr>`;
@@ -314,6 +335,7 @@ export function weeklyEmailHtml(r: WeeklyReport, appUrl?: string): string {
 <p>Reporting Period (Mon–Sun): <strong>${r.start}</strong> to <strong>${r.end}</strong></p>
 <hr style="border:0;border-top:1px solid #ccc;margin:20px 0">
 <h3 ${H3}>Top 10 best sellers (ranked by total sales dollars)</h3>
+<p style="margin:0 0 8px;font-size:12px;color:#6b7280">Bar: <span style="color:${SPLIT_US}">■</span> US &nbsp;<span style="color:${SPLIT_EU}">■</span> EU &nbsp;<span style="color:${SPLIT_OTHER}">■</span> not yet fulfilled / other</p>
 <table style="border-collapse:collapse;width:100%"><thead><tr><th ${th}>#</th><th ${th}>Product</th><th ${th}>Total Sales</th><th ${th}>US Split</th><th ${th}>EU Split</th></tr></thead>
 <tbody>${rows}</tbody></table>
 <hr style="border:0;border-top:1px solid #ccc;margin:20px 0">

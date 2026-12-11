@@ -20,8 +20,8 @@ export default function ProductPage({ params }: PageProps<"/products/[sku]">) {
 }
 
 async function Product({ params }: { params: PageProps<"/products/[sku]">["params"] }) {
-  const user = await getCurrentUser();
-  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const user = await getCurrentUser("products.view");
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
   const sku = decodeURIComponent((await params).sku);
 
   let all, vendorRows, history, log;
@@ -51,12 +51,12 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
     <>
       <div className="page-head">
         <h1>{sku} · {String(product.values.name ?? "")}</h1>
-        <span className="head-actions">
+        {user.can("labels.edit") && <span className="head-actions">
           <Link className="button secondary" href={`/labels?type=case&sku=${encodeURIComponent(sku)}`}>Case label</Link>
           <Link className="button secondary" href={`/labels?type=unit&sku=${encodeURIComponent(sku)}`}>Unit barcode</Link>
           <Link className="button secondary" href={`/labels?type=unit-origin&sku=${encodeURIComponent(sku)}`}>With origin</Link>
           <Link className="button secondary" href={`/products/otw-upload?sku=${encodeURIComponent(sku)}`}>OTW upload</Link>
-        </span>
+        </span>}
       </div>
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
@@ -66,6 +66,7 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
         rowNumber={product.rowNumber}
         values={product.values}
         fields={fieldDefs(products, PRODUCT_EDITABLE_FIELDS, { primaryVendor: vendorNames })}
+        readOnly={!user.can("products.edit")}
       />
       <h2>COGS history</h2>
       {cogs.length ? (
