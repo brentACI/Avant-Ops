@@ -289,8 +289,16 @@ and Brent would no longer edit data in the sheet directly (only in the app, or i
 
 **Status (2026-12-11):** DECIDED. Cloud SQL instance `avant-hq-db` (PostgreSQL 18, us-west1, database
 `avant_hq`) is created, with IAM sign-in for the app's service account only (no passwords in the app),
-private connector access, 7-day point-in-time recovery, 14 daily backups and deletion protection. Next:
-the connection layer, migrations in git, then table-by-table moves.
+private connector access, 7-day point-in-time recovery, 14 daily backups and deletion protection.
+
+Steps:
+1. **Done:** connection layer (`src/lib/pg.ts`, Cloud SQL Node connector, IAM sign-in), migrations in
+   git (`src/db/migrations.ts`, recorded in `schema_migrations`; a test fails when a schema column has
+   no migration), and a full copy of every table from the Sheet each morning ("Copy to the database"
+   job; Settings → Database shows row counts side by side).
+2. Next: compare values, not just counts, then switch reads table by table (small tables first), with
+   writes going to both for a week.
+3. Then writes go to the database only, and the Sheet becomes the nightly read-only export.
 
 ### 23. PO email workflow (added 2026-12-11)
 
