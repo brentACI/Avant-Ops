@@ -4,7 +4,7 @@ import { getAppUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
 import { getDb } from "@/lib/sheets";
 import { readTickets } from "@/lib/cs/store";
-import { isHidden } from "@/lib/cs/triage";
+import { openTickets } from "@/lib/cs/triage";
 import { loadInventory } from "@/lib/inventory-data";
 import { computeKpis } from "@/lib/kpis";
 import { todayIso } from "@/lib/forms";
@@ -26,8 +26,9 @@ const BADGE_TITLE = { tickets: "open customer service tickets", toOrder: "SKUs t
 async function counts(can: (p: Permission) => boolean): Promise<Partial<Record<"tickets" | "toOrder", number>>> {
   const db = getDb();
   const [tickets, toOrder] = await Promise.all([
-    can("cs.view") ? readTickets(db).then((ts) => ts.filter((t) => t.status !== "done" && !isHidden(t)).length).catch(() => undefined) : undefined,
-    can("inventory.view")
+    can("cs.view") ? readTickets(db).then((ts) => openTickets(ts).length).catch(() => undefined) : undefined,
+    // Ordering is purchasing work, so the count goes to people who can see POs too.
+    can("inventory.view") && can("po.view")
       ? (async () => {
           await io(); // today's date
           const d = await loadInventory(db);

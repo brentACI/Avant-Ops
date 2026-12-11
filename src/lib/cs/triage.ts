@@ -305,4 +305,6 @@ export async function triage(deps: TriageDeps): Promise<string> {
 
 /** Hidden from the queue: mail triage decided isn't customer service. */
 export const isHidden = (t: Ticket) => t.category === NOT_CS;
+/** Tickets still waiting on someone: not done, and not filed as "not CS". */
+export const openTickets = (ts: Ticket[]) => ts.filter((t) => t.status !== "done" && !isHidden(t));
 
