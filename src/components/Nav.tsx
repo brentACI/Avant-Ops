@@ -1,5 +1,4 @@
 import { io } from "next/cache";
-import Link from "next/link";
 import { getAppUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
 import { getDb } from "@/lib/sheets";
@@ -12,11 +11,41 @@ import { marketingWeekly, shops } from "@/schema/db";
 import { isFollowUpDue } from "@/lib/sales";
 import { pendingWeeks } from "@/lib/marketing";
 import { reportTimeZone } from "@/lib/reports";
-import { NavMenu } from "@/components/NavMenu";
+import { NavMenu, type NavEntry } from "@/components/NavMenu";
 
 type Badge = "tickets" | "toOrder" | "marketingDue" | "followUps";
 
 // Vendors lives under Products as a tab. Someone who can see vendors but not products still gets the menu item, pointing at Vendors.
+type Sub = { href: string; label: string; perm: Permission };
+const PRODUCTS_SUBS: Sub[] = [
+  { href: "/products", label: "Products", perm: "products.view" },
+  { href: "/products/issues", label: "Issues", perm: "products.view" },
+  { href: "/products/notes", label: "Product Developer Notes", perm: "products.view" },
+  { href: "/products/shopify-costs", label: "Gaps vs Shopify", perm: "products.view" },
+  { href: "/vendors", label: "Vendors", perm: "vendors.view" },
+];
+// The sidebar shows the open section's pages under it (the pages keep their own tabs too).
+const SUBS: Record<string, Sub[]> = {
+  "/products": PRODUCTS_SUBS,
+  "/marketing": [
+    { href: "/marketing", label: "Dashboard", perm: "marketing.view" },
+    { href: "/marketing/skus", label: "Active SKUs", perm: "marketing.view" },
+    { href: "/marketing/links", label: "Quick links", perm: "marketing.view" },
+  ],
+  "/finance": [
+    { href: "/finance", label: "Overview", perm: "finance.view" },
+    { href: "/finance/invoices", label: "Invoices & payments", perm: "finance.view" },
+  ],
+  "/settings": [
+    { href: "/settings", label: "General", perm: "settings.edit" },
+    { href: "/settings/connections", label: "Connections", perm: "settings.edit" },
+    { href: "/admin/jobs", label: "Scheduled jobs", perm: "jobs.view" },
+    { href: "/admin/database", label: "Database", perm: "settings.edit" },
+    { href: "/feedback", label: "Feedback", perm: "users" },
+    { href: "/admin/import", label: "Import data", perm: "import" },
+  ],
+};
+
 const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge; orPerm?: Permission; orHref?: string }[] = [
   { href: "/customerservice", label: "Customer service", perm: "cs.view", badge: "tickets" },
   { href: "/po", label: "POs", perm: "po.view" },
@@ -65,31 +94,22 @@ async function counts(can: (p: Permission) => boolean): Promise<Partial<Record<B
   return { tickets, toOrder, marketingDue, followUps };
 }
 
-/** Top menu: only the areas this person's roles can open, with counts on Customer service and Inventory. */
+/** Main menu (a sidebar on computers, a Menu button on phones): only the areas this person's roles can open, with counts on Customer service and Inventory. */
 export async function Nav() {
   const user = await getAppUser().catch(() => null);
   if (!user) return <nav />;
   const n = await counts(user.can);
   const items = ITEMS.filter((i) => user.can(i.perm) || (i.orPerm && user.can(i.orPerm)));
   const total = items.reduce((sum, i) => sum + ((i.badge && n[i.badge]) || 0), 0);
-  return (
-    <NavMenu total={total}>
-    <nav id="main-nav">
-      {items.map((i) => {
-        const c = i.badge ? n[i.badge] : undefined;
-        const href = user.can(i.perm) ? i.href : (i.orHref ?? i.href);
-        return (
-          <Link key={i.href} href={href} className={c ? "has-badge" : undefined}>
-            {i.label}
-            {c ? (
-              <span className="nav-badge" title={`${c} ${BADGE_TITLE[i.badge!]}`} aria-label={`${c} ${BADGE_TITLE[i.badge!]}`}>
-                {c > 99 ? "99+" : c}
-              </span>
-            ) : null}
-          </Link>
-        );
-      })}
-    </nav>
-    </NavMenu>
-  );
+  const entries: NavEntry[] = items.map((i) => {
+    const c = i.badge ? n[i.badge] : undefined;
+    return {
+      href: user.can(i.perm) ? i.href : (i.orHref ?? i.href),
+      label: i.label,
+      count: c || undefined,
+      countTitle: c ? `${c} ${BADGE_TITLE[i.badge!]}` : undefined,
+      subs: (SUBS[i.href] ?? []).filter((x) => user.can(x.perm)).map(({ href, label }) => ({ href, label })),
+    };
+  });
+  return <NavMenu total={total} items={entries} />;
 }
