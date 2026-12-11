@@ -69,7 +69,7 @@ export function OtwImportForm() {
           <p className="small muted">Green cells are blank in the app and will be filled. Yellow cells differ: tick one to replace the app&apos;s value.</p>
           <div className="line-actions">
             {plan.items.length > 0 && <button type="submit" name="intent" value="apply" disabled={pending}>{pending ? "Saving…" : "Apply"}</button>}
-            <a className="button secondary" href="/products/otw-import">Start over</a>
+            <button type="button" className="secondary" onClick={() => window.location.assign("/products/otw-import")}>Start over</button>
           </div>
         </>
       )}
