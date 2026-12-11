@@ -400,6 +400,7 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 - Runs with cs-triage (every 15 min) and Check inbox now. CS desk threads are skipped.
 - Auto-archive of Filtered mail (label "HQ filtered") is off by default: Settings → My Gmail.
 - Laid out like the Customer Service Desk: queue tabs (Needs you, FYI, Filtered, Done), the email with what's going on, an editable draft with the signature shown, and proposed actions as rows (Send reply / Save as draft, Archive, move to another list, clear from here). Replies are signed with the sender's signature from Users.
+- Remind me later (1 day, 1 week, 1 month): archives the thread in Gmail with the label "HQ snoozed" and puts it back in the inbox at 7 AM Pacific that day (the 15-minute check). A Later tab lists snoozed mail with Bring back now. New mail in the thread, or moving it back by hand in Gmail, ends the snooze early.
 
 ### Later
 

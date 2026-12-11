@@ -7,7 +7,7 @@ import { getAsk, getDeskMail, isDemo } from "@/lib/services";
 import { GmailDesk, type CsMail } from "@/lib/cs/gmail";
 import { signerFor, signReply } from "@/lib/cs/signature";
 import { readCsSettings } from "@/lib/cs/store";
-import { BUCKETS, changedInGmail, readMyGmail, type Bucket } from "@/lib/my-gmail";
+import { BUCKETS, SNOOZED_LABEL, SNOOZE_DAYS, changedInGmail, readMyGmail, remindAtFor, type Bucket } from "@/lib/my-gmail";
 import { runMyGmail } from "@/lib/my-gmail-run";
 import { myGmailOwner } from "@/lib/my-gmail-owner";
 
@@ -61,6 +61,45 @@ export async function archiveMyGmailAction(_prev: ActionResult | null, form: For
     return { ok: true, message: "Archived." };
   } catch (e) {
     return { ok: false, message: `Couldn't archive: ${msg(e)}` };
+  }
+}
+
+/** Remind me later: archive in Gmail (labeled "HQ snoozed") and bring it back to the inbox in 1, 7 or 30 days. */
+export async function snoozeMyGmailAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await myGmailOwner();
+  if (!user) return NOT_YOURS;
+  const days = Number(form.get("days"));
+  if (!(SNOOZE_DAYS as readonly number[]).includes(days)) return { ok: false, message: "Pick 1 day, 1 week or 1 month." };
+  try {
+    const { db, it, record } = await item(String(form.get("threadId") ?? ""));
+    const mail = getDeskMail();
+    const why = await changedInGmail(mail, it);
+    if (why) return { ok: false, message: why };
+    const remindAt = remindAtFor(new Date(), days);
+    await mail.label(it.threadId, SNOOZED_LABEL);
+    await mail.archive(it.threadId);
+    const when = new Date(remindAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric" });
+    await db.updateFields(myGmail, record, { status: "snoozed", remindAt, doneNote: `Remind me ${when}`, updatedAt: new Date().toISOString() });
+    refresh();
+    return { ok: true, message: `Archived. It comes back to your inbox ${when}, 7 AM.` };
+  } catch (e) {
+    return { ok: false, message: `Couldn't snooze: ${msg(e)}` };
+  }
+}
+
+/** End a snooze now: back in the Gmail inbox and open here. */
+export async function unsnoozeMyGmailAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await myGmailOwner();
+  if (!user) return NOT_YOURS;
+  try {
+    const { db, it, record } = await item(String(form.get("threadId") ?? ""));
+    if (it.status !== "snoozed") return { ok: false, message: "It isn't snoozed." };
+    await getDeskMail().unarchive(it.threadId);
+    await db.updateFields(myGmail, record, { status: "open", remindAt: "", doneNote: "", updatedAt: new Date().toISOString() });
+    refresh();
+    return { ok: true, message: "Back in your inbox." };
+  } catch (e) {
+    return { ok: false, message: msg(e) };
   }
 }
 

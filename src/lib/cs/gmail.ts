@@ -43,6 +43,8 @@ export interface CsMail {
   archive(threadId: string): Promise<void>;
   /** "Not spam": moves the thread from Spam to the inbox (Gmail learns from it). Safe to call twice. */
   unspam(threadId: string): Promise<void>;
+  /** Puts an archived thread back in the inbox (a "Remind me later" coming due). */
+  unarchive(threadId: string): Promise<void>;
   label(threadId: string, labelName: string): Promise<void>;
   search(query: string, max: number): Promise<string[]>;
   thread(threadId: string): Promise<ThreadMessage[]>;
@@ -192,6 +194,10 @@ export class GmailDesk implements CsMail {
     await this.call(`threads/${threadId}/modify`, { method: "POST", body: { removeLabelIds: ["INBOX", "UNREAD"] } });
   }
 
+  async unarchive(threadId: string) {
+    await this.call(`threads/${threadId}/modify`, { method: "POST", body: { addLabelIds: ["INBOX"] } });
+  }
+
   async unspam(threadId: string) {
     await this.call(`threads/${threadId}/modify`, { method: "POST", body: { removeLabelIds: ["SPAM"], addLabelIds: ["INBOX"] } });
   }
@@ -252,6 +258,13 @@ export class MemoryDesk implements CsMail {
   }
   async archive(threadId: string) {
     if (!this.archived.includes(threadId)) this.archived.push(threadId);
+  }
+  async unarchive(threadId: string) {
+    this.archived = this.archived.filter((t) => t !== threadId);
+    // An archived thread from a search may carry no INBOX label at all: give the last message one.
+    const msgs = this.threads[threadId];
+    const last = msgs?.at(-1);
+    if (last && !msgs.some((m) => m.labels.includes("INBOX"))) last.labels = [...last.labels, "INBOX"];
   }
   unspammed: string[] = [];
   async unspam(threadId: string) {

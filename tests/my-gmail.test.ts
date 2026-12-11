@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
 import { MemorySheet } from "@/lib/memory-sheet";
 import { MemoryDesk, type ThreadMessage } from "@/lib/cs/gmail";
-import { changedInGmail, parseVerdict, readMyGmail, syncMyGmail, FILTERED_LABEL } from "@/lib/my-gmail";
+import { changedInGmail, parseVerdict, readMyGmail, remindAtFor, syncMyGmail, FILTERED_LABEL } from "@/lib/my-gmail";
+import { myGmail } from "@/schema/db";
 import type { AskJson } from "@/lib/cs/claude";
 
 beforeEach(() => {
@@ -82,5 +83,25 @@ describe("My Gmail", () => {
   it("reads Claude's answer defensively", () => {
     expect(parseVerdict({ bucket: "Spam?" }).bucket).toBe("Needs you");
     expect(parseVerdict({ bucket: "FYI", draft: "x" }).draft).toBe("");
+  });
+
+  it("Remind me later: stays archived until it's due, then comes back to the inbox and opens", async () => {
+    const { db, mail, ask } = setup();
+    await syncMyGmail({ db, mail, ask, csThreads: new Set(["cs"]), autoArchive: false });
+    const quote = (await readMyGmail(db)).find((i) => i.threadId === "quote")!;
+    // What the Remind me later button does: archive, mark snoozed until a time.
+    await mail.archive("quote");
+    await db.updateFields(myGmail, quote.record!, { status: "snoozed", remindAt: "2026-12-12T15:00:00.000Z" });
+    await syncMyGmail({ db, mail, ask, csThreads: new Set(["cs"]), autoArchive: false, now: new Date("2026-12-12T10:00:00Z") });
+    expect((await readMyGmail(db)).find((i) => i.threadId === "quote")!.status).toBe("snoozed"); // not "Archived in Gmail"
+    const s = await syncMyGmail({ db, mail, ask, csThreads: new Set(["cs"]), autoArchive: false, now: new Date("2026-12-12T15:05:00Z") });
+    expect(s).toContain("1 reminder back in the inbox");
+    expect(mail.archived).not.toContain("quote");
+    expect((await readMyGmail(db)).find((i) => i.threadId === "quote")).toMatchObject({ status: "open", remindAt: "" });
+  });
+
+  it("Remind me later is due at 7 AM Pacific", () => {
+    expect(remindAtFor(new Date("2026-12-11T23:30:00Z"), 1)).toBe("2026-12-12T15:00:00.000Z"); // Fri 3:30 PM PT → Sat 7 AM PST
+    expect(remindAtFor(new Date("2026-06-01T18:00:00Z"), 7)).toBe("2026-06-08T14:00:00.000Z"); // PDT
   });
 });

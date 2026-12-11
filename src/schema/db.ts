@@ -505,7 +505,7 @@ export const myGmail: TableSchema = {
   identity: ["threadId"],
   columns: [
     { key: "threadId", header: "Gmail Thread", type: "string", required: true },
-    { key: "status", header: "Status", type: "enum", options: ["open", "done"], required: true },
+    { key: "status", header: "Status", type: "enum", options: ["open", "done", "snoozed"], required: true },
     { key: "bucket", header: "Bucket", type: "enum", options: ["Needs you", "FYI", "Filtered"] },
     { key: "from", header: "From", type: "string" },
     { key: "subject", header: "Subject", type: "string" },
@@ -516,6 +516,8 @@ export const myGmail: TableSchema = {
     { key: "lastMessageId", header: "Last Message", type: "string" },
     { key: "doneNote", header: "Done How", type: "string" },
     { key: "updatedAt", header: "Updated At", type: "string" },
+    /** Snoozed ("Remind me later"): when it comes back to the inbox. */
+    { key: "remindAt", header: "Remind At", type: "string", addedLater: true },
   ],
 };
 
