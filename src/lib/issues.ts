@@ -108,3 +108,23 @@ export async function addIssues(db: SheetsDb, rows: Row[]): Promise<{ added: num
   if (fresh.length) await db.appendRows(productIssues, fresh);
   return { added: fresh.length, skipped: rows.length - fresh.length };
 }
+
+export interface OpenIssue {
+  id: string;
+  title: string;
+  priority: string | null;
+}
+
+/** Open issues per SKU, worst first. Empty when the tab can't be read (a PO must never be blocked by it). */
+export async function openIssuesBySku(db: SheetsDb): Promise<Record<string, OpenIssue[]>> {
+  const order = ["Fix ASAP", "Fix Soon", "Monitor"];
+  const rank = (p: string | null) => (p && order.includes(p) ? order.indexOf(p) : order.length);
+  const rows = await db.readTableIfExists(productIssues).catch(() => []);
+  const out: Record<string, OpenIssue[]> = {};
+  for (const r of rows) {
+    if (r.values.status === "Done") continue;
+    (out[String(r.values.sku)] ??= []).push({ id: String(r.values.id), title: String(r.values.title ?? ""), priority: r.values.priority ? String(r.values.priority) : null });
+  }
+  for (const list of Object.values(out)) list.sort((a, b) => rank(a.priority) - rank(b.priority));
+  return out;
+}
