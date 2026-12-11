@@ -27,7 +27,7 @@ const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [
 
 async function Upload({ searchParams }: { searchParams: PageProps<"/products/otw-upload">["searchParams"] }) {
   const user = await getCurrentUser("labels.edit");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const skus = list((await searchParams).sku);
   if (!skus.length) return <p className="error">No products chosen. Tick products on the Products page first.</p>;
   let rows;

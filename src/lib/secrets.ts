@@ -1,0 +1,135 @@
+/**
+ * API keys the app needs, kept in Google Secret Manager (project avant-ops), never in the sheets or code.
+ *
+ * Admins paste a key once on Settings → Connections; the app stores it as a new secret version and
+ * never shows it again. The app reads the latest version (cached 5 minutes), so a new key takes effect
+ * within minutes, with no redeploy. The env var (Cloud Run --update-secrets, or local dev) is the fallback.
+ *
+ * One-time permission (docs/SETUP.md §10): the app's service account needs Secret Manager Admin.
+ */
+import { GoogleAuth } from "google-auth-library";
+
+export const KEYS = {
+  shopify: {
+    secret: "shopify-admin-token",
+    env: "SHOPIFY_ACCESS_TOKEN",
+    label: "Shopify Admin API token",
+    hint: "Starts with shpat_. Shopify admin → Settings → Apps → Develop apps → your app → API credentials.",
+    pattern: /^shp(at|ca|pa)_[A-Za-z0-9]{16,}$/,
+  },
+  anthropic: {
+    secret: "anthropic-api-key",
+    env: "ANTHROPIC_API_KEY",
+    label: "Claude API key",
+    hint: "Starts with sk-ant-. console.anthropic.com → Settings → API keys. Billed separately from a Claude plan.",
+    pattern: /^sk-ant-[A-Za-z0-9_-]{20,}$/,
+  },
+} as const;
+export type KeyId = keyof typeof KEYS;
+export const isKeyId = (s: string): s is KeyId => s in KEYS;
+
+const CACHE_MS = 5 * 60_000;
+const cache = new Map<KeyId, { at: number; value: string | null }>();
+const secretManagerOn = () => process.env.NODE_ENV === "production" || process.env.SECRET_MANAGER === "1";
+
+const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
+const SM = "https://secretmanager.googleapis.com/v1";
+
+export async function projectId(): Promise<string> {
+  return process.env.GOOGLE_CLOUD_PROJECT || (await auth.getProjectId());
+}
+
+async function sm<T>(path: string, init: { method?: string; data?: unknown } = {}): Promise<T> {
+  const client = await auth.getClient();
+  const r = await client.request<T>({ url: `${SM}/${path}`, method: (init.method ?? "GET") as "GET" | "POST", data: init.data });
+  return r.data;
+}
+
+const status = (e: unknown) => (e as { status?: number; response?: { status?: number } })?.response?.status ?? (e as { status?: number })?.status;
+
+/** The key's current value: Secret Manager's latest version, else the env var, else null. */
+export async function getSecret(id: KeyId): Promise<string | null> {
+  const hit = cache.get(id);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  let value: string | null = null;
+  if (secretManagerOn()) {
+    try {
+      const p = await projectId();
+      const r = await sm<{ payload: { data: string } }>(`projects/${p}/secrets/${KEYS[id].secret}/versions/latest:access`);
+      value = Buffer.from(r.payload.data, "base64").toString("utf8").trim() || null;
+    } catch {
+      value = null; // not created yet, or no access: fall back to the env var
+    }
+  }
+  value ??= process.env[KEYS[id].env]?.trim() || null;
+  cache.set(id, { at: Date.now(), value });
+  return value;
+}
+
+/** Forget cached values (after saving a new key). */
+export function clearSecretCache(id?: KeyId) {
+  if (id) cache.delete(id);
+  else cache.clear();
+}
+
+/** When the key was last set, without reading it. */
+export async function secretInfo(id: KeyId): Promise<{ set: boolean; updatedAt: string | null; source: "secret manager" | "env" | null }> {
+  if (secretManagerOn()) {
+    try {
+      const p = await projectId();
+      const v = await sm<{ createTime: string; state: string }>(`projects/${p}/secrets/${KEYS[id].secret}/versions/latest`);
+      if (v.state === "ENABLED") return { set: true, updatedAt: v.createTime, source: "secret manager" };
+    } catch {
+      // fall through
+    }
+  }
+  return process.env[KEYS[id].env] ? { set: true, updatedAt: null, source: "env" } : { set: false, updatedAt: null, source: null };
+}
+
+/** Stores a new version of the key (creating the secret the first time) and disables the older versions. */
+export async function setSecret(id: KeyId, value: string): Promise<void> {
+  if (!secretManagerOn()) {
+    // Local dev and demo: keep it in memory for this process only.
+    process.env[KEYS[id].env] = value;
+    clearSecretCache(id);
+    return;
+  }
+  const p = await projectId();
+  const name = KEYS[id].secret;
+  try {
+    await sm(`projects/${p}/secrets?secretId=${name}`, { method: "POST", data: { replication: { automatic: {} }, labels: { app: "avant-ops" } } });
+  } catch (e) {
+    if (status(e) !== 409) throw permissionHint(e); // 409 = already exists
+  }
+  let added: { name: string };
+  try {
+    added = await sm<{ name: string }>(`projects/${p}/secrets/${name}:addVersion`, { method: "POST", data: { payload: { data: Buffer.from(value, "utf8").toString("base64") } } });
+  } catch (e) {
+    throw permissionHint(e);
+  }
+  try {
+    const { versions = [] } = await sm<{ versions?: { name: string; state: string }[] }>(`projects/${p}/secrets/${name}/versions?filter=state:ENABLED`);
+    for (const v of versions) if (v.name !== added.name) await sm(`${v.name}:disable`, { method: "POST", data: {} });
+  } catch {
+    // Old versions stay enabled; the app reads "latest", so this is only tidiness.
+  }
+  clearSecretCache(id);
+}
+
+function permissionHint(e: unknown): Error {
+  const s = status(e);
+  if (s === 403) return new Error("The app isn't allowed to store keys yet. Run the one-time command shown under Key storage (docs/SETUP.md §10).");
+  return e instanceof Error ? e : new Error(String(e));
+}
+
+/** Whether the app may create secrets and add versions (for the Key storage status row). */
+export async function canStoreSecrets(): Promise<boolean> {
+  const p = await projectId();
+  const client = await auth.getClient();
+  const r = await client.request<{ permissions?: string[] }>({
+    url: `https://cloudresourcemanager.googleapis.com/v1/projects/${p}:testIamPermissions`,
+    method: "POST",
+    data: { permissions: ["secretmanager.secrets.create", "secretmanager.versions.add", "secretmanager.versions.access"] },
+  });
+  return (r.data.permissions ?? []).length === 3;
+}

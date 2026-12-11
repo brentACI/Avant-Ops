@@ -52,7 +52,7 @@ async function saveLine(
 /** Saves the changed fields of one PO line. */
 export async function updatePoLine(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const user = await getCurrentUser("po.edit");
-  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
 
   const record: SheetRecord = {
     rowNumber: Number(form.get("rowNumber")),
@@ -77,7 +77,7 @@ export async function updatePoLine(_prev: ActionResult | null, form: FormData): 
 /** Sets the status of every line on one PO. */
 export async function setPoStatus(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const user = await getCurrentUser("po.edit");
-  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
 
   const poNumber = String(form.get("poNumber") ?? "");
   const status = String(form.get("status") ?? "");
@@ -118,7 +118,7 @@ export async function setPoStatus(_prev: ActionResult | null, form: FormData): P
  */
 export async function createPoLinesAction(_prev: CreateResult | null, form: FormData): Promise<CreateResult> {
   const user = await getCurrentUser("po.edit");
-  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
 
   const useSelection = form.get("useSelection") === "1";
   const fixedVendor = String(form.get("vendor") ?? "").trim();

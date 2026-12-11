@@ -13,7 +13,7 @@ export interface JobResult {
 /** "Run now" on the Jobs page. Same code the scheduler runs. */
 export async function runJobAction(_prev: JobResult | null, form: FormData): Promise<JobResult> {
   const user = await getCurrentUser("jobs.edit");
-  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant Ops admin." };
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
   const name = String(form.get("job"));
   if (!isJobName(name)) return { ok: false, message: "Unknown job." };
   const { ok, summary } = await runJob(name, jobDeps(form.get("email") === "on"), `manual (${user.email})`);

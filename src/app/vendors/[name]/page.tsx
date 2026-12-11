@@ -22,7 +22,7 @@ export default function VendorPage({ params }: PageProps<"/vendors/[name]">) {
 
 async function Vendor({ params }: { params: PageProps<"/vendors/[name]">["params"] }) {
   const user = await getCurrentUser("vendors.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const name = decodeURIComponent((await params).name);
   let all, prods;
   try {

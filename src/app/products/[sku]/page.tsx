@@ -23,7 +23,7 @@ export default function ProductPage({ params }: PageProps<"/products/[sku]">) {
 
 async function Product({ params }: { params: PageProps<"/products/[sku]">["params"] }) {
   const user = await getCurrentUser("products.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const sku = decodeURIComponent((await params).sku);
 
   let all, vendorRows, history, log;

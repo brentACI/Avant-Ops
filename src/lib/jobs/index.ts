@@ -12,6 +12,29 @@ import { syncInventory } from "./sync-inventory";
 import { dailyReportJob, weeklyReportJob } from "./report";
 import type { CsMail } from "../cs/gmail";
 import type { AskJson } from "../cs/claude";
+import { alertJobFailed, alertOnChange, failingFromSummary, runChecks, summarize, type CheckDeps } from "../connections";
+import { readSettings } from "../records";
+
+const alertTo = async (db: SheetsDb) =>
+  String((await readSettings(db)).values["alerts.to"] ?? "")
+    .split(/[,;\s]+/)
+    .map((e) => e.trim())
+    .filter((e) => e.includes("@"));
+
+async function connectionCheck(deps: JobDeps): Promise<string> {
+  if (!deps.checks) throw new Error("Connection check isn't set up in this runner.");
+  const results = await runChecks(deps.checks());
+  const runs = await deps.db.readTableIfExists(jobRuns);
+  const prev = runs.filter((r) => r.values.job === "connection-check").sort((a, b) => String(b.values.startedAt).localeCompare(String(a.values.startedAt)))[0];
+  let note = "";
+  try {
+    const sent = await alertOnChange(results, failingFromSummary(String(prev?.values.summary ?? "")), deps.alertMailer ?? deps.mailer, await alertTo(deps.db), process.env.APP_URL);
+    if (sent === "sent") note = " Alert emailed.";
+  } catch (e) {
+    note = ` Couldn't email the alert: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  return summarize(results) + note;
+}
 
 export const JOBS = {
   "sync-inventory": {
@@ -34,6 +57,11 @@ export const JOBS = {
     schedule: "Every 15 minutes, 6 AM to 10 PM",
     text: "New customer emails (Support, Orders@, spam) become desk tickets with a draft reply and proposed actions. Nothing is sent.",
   },
+  "connection-check": {
+    title: "Connection check",
+    schedule: "Every hour",
+    text: "Tests every connection (Sheets, Shopify, Claude, Gmail, jobs) and emails the alert address when one breaks or recovers.",
+  },
   morning: {
     title: "Morning run (sync, then daily report)",
     schedule: "Used by the scheduler",
@@ -53,6 +81,9 @@ export interface JobDeps {
   /** The desk's mailbox and Claude, for cs-triage. */
   deskMail?: () => CsMail;
   ask?: AskJson;
+  /** Sends error alerts (always on, even when a manual run skips the report email). */
+  alertMailer?: Mailer | null;
+  checks?: () => CheckDeps;
 }
 
 async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promise<string> {
@@ -63,6 +94,8 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       return dailyReportJob(deps.db, deps.shopify(), deps.mailer);
     case "weekly-report":
       return weeklyReportJob(deps.db, deps.shopify(), deps.mailer);
+    case "connection-check":
+      return connectionCheck(deps);
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
@@ -94,6 +127,13 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
   } catch (e) {
     ok = false;
     summary = e instanceof Error ? e.message : String(e);
+  }
+  if (!ok && name !== "connection-check") {
+    try {
+      await alertJobFailed(name, summary, deps.alertMailer ?? deps.mailer, await alertTo(deps.db), process.env.APP_URL);
+    } catch (e) {
+      summary += ` (Alert email failed: ${e instanceof Error ? e.message : String(e)})`;
+    }
   }
   try {
     await deps.db.ensureTables([jobRuns]);

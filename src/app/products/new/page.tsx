@@ -24,7 +24,7 @@ export default function NewProductPage() {
 
 async function NewProduct() {
   const user = await getCurrentUser("products.edit");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   let vendorRows;
   try {
     vendorRows = await getDb().readTable(vendors);

@@ -1,0 +1,206 @@
+/**
+ * Live checks of everything the app connects to, for Settings → Connections (green dots) and the
+ * hourly "connection-check" job, which emails the alert address (default admin@avantclimbing.com)
+ * when something breaks or recovers.
+ */
+import { jobRuns, settings } from "@/schema/db";
+import type { SheetsDb } from "./sheets";
+import type { ShopifyClient } from "./shopify";
+import type { Mailer } from "./mail";
+
+export type CheckState = "ok" | "warn" | "fail" | "off";
+
+export interface CheckResult {
+  id: string;
+  name: string;
+  state: CheckState;
+  /** What the check found, in a sentence. */
+  detail: string;
+  /** What to do about it, when it isn't ok. */
+  fix?: string;
+}
+
+export const SHOPIFY_SCOPES = [
+  "read_products",
+  "read_inventory",
+  "write_inventory",
+  "read_locations",
+  "read_orders",
+  "read_all_orders",
+  "read_customers",
+  "write_draft_orders",
+  "write_order_edits",
+  "write_orders",
+];
+
+export const DESK_LABELS = ["Support", "Orders@"];
+
+export interface CheckDeps {
+  db: SheetsDb;
+  shopify: () => ShopifyClient;
+  shopifyKeySet: () => Promise<boolean>;
+  claudeKeySet: () => Promise<boolean>;
+  claudePing: () => Promise<void>;
+  /** Gets a Gmail token for the mailbox with the scope; returns the label names when listing labels. */
+  gmail: (mailbox: string, scope: "send" | "modify") => Promise<string[] | void>;
+  canStoreSecrets: () => Promise<boolean>;
+  mailFrom: string | undefined;
+  deskMailbox: string | undefined;
+  now?: Date;
+}
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
+
+async function check(id: string, name: string, fn: () => Promise<Omit<CheckResult, "id" | "name">>): Promise<CheckResult> {
+  try {
+    return { id, name, ...(await fn()) };
+  } catch (e) {
+    return { id, name, state: "fail", detail: msg(e) };
+  }
+}
+
+/** Last run per job from the Job Runs tab. */
+function lastRuns(rows: Record<string, unknown>[]) {
+  const last: Record<string, { at: number; ok: boolean; summary: string }> = {};
+  for (const r of rows) {
+    const at = Date.parse(String(r.startedAt ?? ""));
+    const job = String(r.job ?? "");
+    if (!job || isNaN(at)) continue;
+    if (!last[job] || at > last[job].at) last[job] = { at, ok: r.status === "OK", summary: String(r.summary ?? "") };
+  }
+  return last;
+}
+
+/** How often each scheduled job should run (hours), to spot a schedule that stopped. */
+export const EXPECTED_EVERY_H: Record<string, number> = { morning: 26, "sync-inventory": 26, "daily-report": 26, "weekly-report": 24 * 8, "cs-triage": 10 };
+
+export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
+  const now = (d.now ?? new Date()).getTime();
+  const out: CheckResult[] = [];
+
+  out.push(
+    await check("sheets", "Database (Google Sheets)", async () => {
+      await d.db.readTable(settings);
+      return { state: "ok", detail: "The Avant Ops Database sheet reads fine." };
+    }),
+  );
+
+  out.push(
+    await check("keys", "Key storage (Secret Manager)", async () =>
+      (await d.canStoreSecrets())
+        ? { state: "ok", detail: "The app can store new keys." }
+        : {
+            state: "warn",
+            detail: "The app can't store keys yet, so the boxes below won't save.",
+            fix: "One time, in Cloud Shell: gcloud projects add-iam-policy-binding avant-ops --member=serviceAccount:avant-ops-app@avant-ops.iam.gserviceaccount.com --role=roles/secretmanager.admin",
+          },
+    ),
+  );
+
+  out.push(
+    await check("shopify", "Shopify", async () => {
+      if (!(await d.shopifyKeySet())) return { state: "off", detail: "No Shopify token yet.", fix: "Paste the Shopify Admin API token below." };
+      const r = await d.shopify().graphql<{ shop: { name: string }; currentAppInstallation: { accessScopes: { handle: string }[] } }>(
+        `query ConnectionCheck { shop { name } currentAppInstallation { accessScopes { handle } } }`,
+      );
+      const have = new Set(r.currentAppInstallation.accessScopes.map((s) => s.handle));
+      // write_x implies read_x in Shopify.
+      const missing = SHOPIFY_SCOPES.filter((s) => !have.has(s) && !(s.startsWith("read_") && have.has(s.replace("read_", "write_"))));
+      return missing.length
+        ? { state: "warn", detail: `Connected to ${r.shop.name}, but the token is missing: ${missing.join(", ")}.`, fix: "In Shopify, add those scopes to the app, reinstall it, and paste the new token below if it changed." }
+        : { state: "ok", detail: `Connected to ${r.shop.name}, with every scope the app uses.` };
+    }),
+  );
+
+  out.push(
+    await check("claude", "Claude (customer service drafts)", async () => {
+      if (!(await d.claudeKeySet())) return { state: "off", detail: "No Claude API key yet.", fix: "Paste a key from console.anthropic.com below." };
+      await d.claudePing();
+      return { state: "ok", detail: "The key works." };
+    }),
+  );
+
+  out.push(
+    await check("gmail-send", "Email sending (reports, alerts)", async () => {
+      if (!d.mailFrom) return { state: "off", detail: "No sending mailbox set (MAIL_FROM).", fix: "See docs/SETUP.md §7." };
+      await d.gmail(d.mailFrom, "send");
+      return { state: "ok", detail: `Sends as ${d.mailFrom}.` };
+    }),
+  );
+
+  out.push(
+    await check("gmail-desk", "Customer service inbox", async () => {
+      if (!d.deskMailbox) return { state: "off", detail: "No desk mailbox set (CS_MAILBOX or MAIL_FROM).", fix: "See docs/SETUP.md §9." };
+      let labels: string[];
+      try {
+        labels = (await d.gmail(d.deskMailbox, "modify")) ?? [];
+      } catch (e) {
+        return { state: "fail", detail: msg(e), fix: "Workspace admin console → Security → API controls → Domain-wide delegation: add https://www.googleapis.com/auth/gmail.modify to the app's entry." };
+      }
+      const missing = DESK_LABELS.filter((l) => !labels.includes(l));
+      return missing.length
+        ? { state: "warn", detail: `Reads ${d.deskMailbox}, but it has no ${missing.join(" or ")} label, so triage finds nothing there.` }
+        : { state: "ok", detail: `Reads and replies from ${d.deskMailbox}.` };
+    }),
+  );
+
+  out.push(
+    await check("jobs", "Scheduled jobs", async () => {
+      const last = lastRuns((await d.db.readTableIfExists(jobRuns)).map((r) => r.values));
+      const failed = Object.entries(last).filter(([, r]) => !r.ok).map(([j]) => j);
+      const stale = Object.entries(last)
+        .filter(([j, r]) => r.ok && EXPECTED_EVERY_H[j] && now - r.at > EXPECTED_EVERY_H[j] * 3600_000)
+        .map(([j]) => j);
+      if (!Object.keys(last).length) return { state: "off", detail: "No job has run yet.", fix: "Set up the scheduler (docs/SETUP.md §8)." };
+      if (failed.length) return { state: "fail", detail: `Last run failed: ${failed.join(", ")}. ${last[failed[0]].summary.slice(0, 200)}`, fix: "Open Scheduled jobs for details." };
+      if (stale.length) return { state: "warn", detail: `Hasn't run lately: ${stale.join(", ")}.`, fix: "Check Cloud Scheduler (docs/SETUP.md §8)." };
+      return { state: "ok", detail: "Every job's last run went fine." };
+    }),
+  );
+
+  return out;
+}
+
+/** The ids of checks that are failing (off and warn don't alert). */
+export const failing = (rs: CheckResult[]) => rs.filter((r) => r.state === "fail").map((r) => r.id);
+
+/** Reads the failing ids out of a previous connection-check summary ("Failing: a, b."). */
+export function failingFromSummary(summary: string | undefined): string[] {
+  const m = String(summary ?? "").match(/Failing: ([^.]*)\./);
+  return m ? m[1].split(",").map((s) => s.trim()).filter(Boolean) : [];
+}
+
+export function summarize(rs: CheckResult[]): string {
+  const f = failing(rs);
+  const ok = rs.filter((r) => r.state === "ok").length;
+  return `${ok} of ${rs.length} connections OK. ${f.length ? `Failing: ${f.join(", ")}.` : "Nothing failing."}`;
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/** Emails the alert address when the set of failing connections changed since the last check. */
+export async function alertOnChange(rs: CheckResult[], previous: string[], mailer: Mailer | null, to: string[], appUrl?: string): Promise<"sent" | "none" | "no-mailer"> {
+  const now = failing(rs);
+  const broke = now.filter((id) => !previous.includes(id));
+  const fixed = previous.filter((id) => !now.includes(id));
+  if (!broke.length && !fixed.length) return "none";
+  if (!mailer || !to.length) return "no-mailer";
+  const name = (id: string) => rs.find((r) => r.id === id)?.name ?? id;
+  const subject = broke.length ? `Avant HQ: ${broke.map(name).join(", ")} stopped working` : `Avant HQ: ${fixed.map(name).join(", ")} working again`;
+  const rows = rs
+    .map((r) => `<tr><td>${r.state === "ok" ? "🟢" : r.state === "fail" ? "🔴" : r.state === "warn" ? "🟡" : "⚪"}</td><td><b>${esc(r.name)}</b><br>${esc(r.detail)}${r.fix ? `<br><i>${esc(r.fix)}</i>` : ""}</td></tr>`)
+    .join("");
+  const html = `<p>${broke.length ? "A connection the app needs stopped working." : "Everything that was failing works again."}</p><table cellpadding="6">${rows}</table>${appUrl ? `<p><a href="${esc(appUrl)}/settings/connections">Open Settings → Connections</a></p>` : ""}`;
+  await mailer.send({ to, subject, html });
+  return "sent";
+}
+
+/** Email for a failed scheduled job. */
+export async function alertJobFailed(job: string, summary: string, mailer: Mailer | null, to: string[], appUrl?: string): Promise<void> {
+  if (!mailer || !to.length) return;
+  await mailer.send({
+    to,
+    subject: `Avant HQ: job "${job}" failed`,
+    html: `<p>The scheduled job <b>${esc(job)}</b> failed.</p><p>${esc(summary.slice(0, 1500))}</p>${appUrl ? `<p><a href="${esc(appUrl)}/admin/jobs">Open Scheduled jobs</a></p>` : ""}`,
+  });
+}

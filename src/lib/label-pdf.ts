@@ -161,7 +161,7 @@ async function unitPdf(doc: PDFDocument, l: Label, withOrigin: boolean) {
 export async function labelPdf(type: LabelType, l: Label): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(labelFileName(type, l).replace(/\.pdf$/, ""));
-  doc.setCreator("Avant Ops");
+  doc.setCreator("Avant HQ");
   if (type === "case") await casePdf(doc, l);
   else await unitPdf(doc, l, type === "unit-origin");
   return doc.save();

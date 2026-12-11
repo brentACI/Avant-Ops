@@ -29,7 +29,7 @@ export default function VendorsPage({ searchParams }: PageProps<"/vendors">) {
 async function VendorList({ searchParams }: { searchParams: PageProps<"/vendors">["searchParams"] }) {
   const params = await searchParams;
   const user = await getCurrentUser("vendors.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   let rows, prods;
   try {
     const db = getDb();

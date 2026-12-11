@@ -28,8 +28,8 @@ export default function JobsPage() {
 
 async function Jobs() {
   const user = await getCurrentUser("jobs.view");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
-  const c = connections();
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
+  const c = await connections();
   let runs;
   try {
     runs = (await getDb().readTableIfExists(jobRuns)).slice(-25).reverse();

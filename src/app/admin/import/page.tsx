@@ -33,7 +33,7 @@ export default function ImportPage() {
 
 async function Preview() {
   const user = await getCurrentUser("import");
-  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
+  if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   await io(); // reads today's date below
 
   let plan;

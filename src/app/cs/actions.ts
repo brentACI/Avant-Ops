@@ -32,16 +32,16 @@ export interface DeskResult {
   warn?: boolean;
 }
 
-const NO_ACCESS = "Your role doesn't allow this. Ask an Avant Ops admin.";
+const NO_ACCESS = "Your role doesn't allow this. Ask an Avant HQ admin.";
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function loadDesk(): Promise<DeskData | { error: string }> {
   const user = await getCurrentUser("cs.view");
-  if (!user) return { error: "You don't have access to the customer service desk. Ask an Avant Ops admin." };
+  if (!user) return { error: "You don't have access to the customer service desk. Ask an Avant HQ admin." };
   try {
     const { db } = deskDeps();
     const [tickets, s] = await Promise.all([readTickets(db), readCsSettings(db)]);
-    const c = connections();
+    const c = await connections();
     const { signature: _sig, ...settings } = s;
     void _sig;
     return {
@@ -146,7 +146,7 @@ export async function replanDesk(id: string, answers: string[], note: string): P
 /** The guardrails panel. Admins only (Settings access), since it controls automatic order changes. */
 export async function saveDeskSettings(s: Omit<CsSettings, "signature">): Promise<DeskResult> {
   const user = await getCurrentUser("settings.edit");
-  if (!user) return { error: "Only Avant Ops admins can change the order-change guardrails." };
+  if (!user) return { error: "Only Avant HQ admins can change the order-change guardrails." };
   const n = (v: number | null, fallback: number | null) => (v === null ? null : Number.isFinite(v) && v >= 0 ? v : fallback);
   try {
     await saveCsSettings(deskDeps().db, user.email, {

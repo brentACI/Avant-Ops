@@ -27,7 +27,7 @@ function stamps(table: TableSchema, email: string): Record<string, CellValue> {
 /** Who may change each editable table. */
 const EDIT_PERMISSION = { products: "products.edit", vendors: "vendors.edit", notes: "notes.edit" } as const satisfies Record<keyof typeof EDITABLE_TABLES, Permission>;
 
-const NO_USER = { ok: false, message: "Your role doesn't allow this change. Ask an Avant Ops admin." };
+const NO_USER = { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Saves the changed fields of one product or vendor. */

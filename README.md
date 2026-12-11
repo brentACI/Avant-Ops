@@ -1,6 +1,8 @@
-# Avant Ops
+# Avant HQ
 
-Avant Climbing's internal operations app: purchase orders, reorder planning, product data and labels.
+Avant Climbing's internal team app (called Avant Ops until December 2026; the repository, Cloud Run service
+and database sheet keep the old name): purchase orders, inventory, products and labels, the customer service
+desk, reports, and who can do what.
 
 **Google Sheets is the database.** All data lives in one clean spreadsheet, the **Avant Ops Database**
 (owned by the avantclimbing.com Workspace): one tab per table, headers in row 1, plain values, no

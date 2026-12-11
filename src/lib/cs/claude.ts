@@ -1,9 +1,10 @@
 /**
- * Calls Claude for the desk (triage and "Update the plan"). Needs ANTHROPIC_API_KEY
- * (Secret Manager → Cloud Run env, docs/SETUP.md §9). Model: Claude Opus 5.5, with server-side
+ * Calls Claude for the desk (triage and "Update the plan"). The API key is set on
+ * Settings → Connections (Secret Manager "anthropic-api-key"; ANTHROPIC_API_KEY env as fallback). Model: Claude Opus 5.5, with server-side
  * fallbacks so a refusal is retried on another model instead of failing.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { getSecret } from "../secrets";
 
 export const DESK_MODEL = "claude-opus-5-5";
 
@@ -11,12 +12,12 @@ export type AskJson = (system: string, prompt: string) => Promise<unknown>;
 
 export class ClaudeNotConfiguredError extends Error {
   constructor() {
-    super("Claude isn't connected yet: ANTHROPIC_API_KEY is not set. See docs/SETUP.md §9.");
+    super("Claude isn't connected yet: add the Claude API key on Settings → Connections.");
   }
 }
 
-export function claudeConfigured() {
-  return !!process.env.ANTHROPIC_API_KEY;
+export async function claudeConfigured() {
+  return !!(await getSecret("anthropic"));
 }
 
 /** Pulls the first JSON object out of a reply (tolerates a ```json fence or a sentence around it). */
@@ -47,12 +48,18 @@ export function extractJson(t: string): unknown {
   return null;
 }
 
-let client: Anthropic | undefined;
+let client: { key: string; c: Anthropic } | undefined;
+
+export async function claudeClient(key?: string): Promise<Anthropic> {
+  const k = key ?? (await getSecret("anthropic"));
+  if (!k) throw new ClaudeNotConfiguredError();
+  if (!client || client.key !== k) client = { key: k, c: new Anthropic({ apiKey: k }) };
+  return client.c;
+}
 
 export const askClaudeJson: AskJson = async (system, prompt) => {
-  if (!claudeConfigured()) throw new ClaudeNotConfiguredError();
-  client ??= new Anthropic();
-  const stream = client.beta.messages.stream({
+  const c = await claudeClient();
+  const stream = c.beta.messages.stream({
     model: DESK_MODEL,
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
