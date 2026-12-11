@@ -1,3 +1,4 @@
+import { SettingsTabs } from "@/components/SettingsTabs";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -14,7 +15,9 @@ export const metadata: Metadata = { title: "Jobs" };
 export default function JobsPage() {
   return (
     <section>
-      <h1>Scheduled jobs</h1>
+      <h1>Settings</h1>
+      <SettingsTabs current="jobs" />
+      <h2>Scheduled jobs</h2>
       <p className="muted">
         These replace the old Apps Script triggers. They run on their own on the schedule below (Pacific time); &quot;Run now&quot;
         runs the same code immediately. Every run is recorded in the Job Runs tab.

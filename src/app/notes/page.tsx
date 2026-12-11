@@ -33,13 +33,19 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
   const sp = await searchParams;
   const q = String(sp.q ?? "").trim().toLowerCase();
   const deleted = typeof sp.deleted === "string" ? sp.deleted : "";
+  const justArchived = typeof sp.archived === "string" ? sp.archived : "";
+  const showArchived = sp.show === "archived";
   let rows;
   try {
     rows = await getDb().readTable(notes);
   } catch (e) {
     return <SheetError error={e} />;
   }
-  const shown = rows.filter((r) => !q || `${r.values.title} ${r.values.body}`.toLowerCase().includes(q));
+  const matching = rows.filter((r) => !q || `${r.values.title} ${r.values.body}`.toLowerCase().includes(q));
+  // Archived notes stay out of the list until "Show archived" at the bottom.
+  const shown = matching.filter((r) => !r.values.archivedAt);
+  const archived = matching.filter((r) => r.values.archivedAt);
+  const toggleHref = (show: boolean) => `/notes?${new URLSearchParams({ ...(q ? { q } : {}), ...(show ? { show: "archived" } : {}) })}`;
   await connection(); // checklist progress depends on today's month
   const today = todayIso();
   const mine = shown.filter((r) => r.values.assignedRole && (user.roles as readonly string[]).includes(canonicalRole(r.values.assignedRole) ?? ""));
@@ -64,6 +70,7 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
   };
   return (
     <>
+      {justArchived && <p className="ok card">Note archived. Find it under &ldquo;Show archived&rdquo; at the bottom.</p>}
       {deleted && <p className="ok card">Note deleted. Its text is still in the Change Log if you need it back.</p>}
       {/* Brand assets: logos for donations, sponsors, shops and print. */}
       <Link href="/notes/brand" className="card brand-card">
@@ -91,6 +98,15 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
           </div>
         );
       })}
+      {showArchived && (
+        <div className="archived-notes">
+          <h2>Archived ({archived.length})</h2>
+          {archived.length ? <ul className="cards">{archived.map(card)}</ul> : <p className="muted">No archived notes{q ? " match that search" : ""}.</p>}
+        </div>
+      )}
+      <p className="show-archived">
+        <Link href={toggleHref(!showArchived)} className="muted small">{showArchived ? "Hide archived" : `Show archived (${archived.length})`}</Link>
+      </p>
     </>
   );
 }

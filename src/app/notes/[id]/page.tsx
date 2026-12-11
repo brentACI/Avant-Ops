@@ -11,6 +11,8 @@ import { periodOf, progress } from "@/lib/checklist";
 import { todayIso } from "@/lib/forms";
 import { SheetError } from "@/components/SheetError";
 import { DeleteNoteButton } from "@/components/DeleteNoteButton";
+import { setNoteArchived } from "@/app/notes/actions";
+import { PendingButton } from "@/components/PendingButton";
 
 export default function NotePage({ params }: PageProps<"/notes/[id]">) {
   return (
@@ -48,6 +50,12 @@ async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) 
       <p className="muted small">
         {v.category}{v.assignedRole ? ` · for ${v.assignedRole}` : " · for all"}{v.updatedAt ? ` · updated ${v.updatedAt}` : ""}{v.updatedBy ? ` by ${v.updatedBy}` : ""}
       </p>
+      {v.archivedAt && (
+        <form action={setNoteArchived} className="archived-banner">
+          <span>Archived {String(v.archivedAt)}. It&apos;s hidden from the Team Notes list.</span>
+          {user.can("notes.edit") && (<><input type="hidden" name="id" value={id} /><input type="hidden" name="archive" value="no" /><PendingButton className="secondary" pendingText="Restoring…">Unarchive</PendingButton></>)}
+        </form>
+      )}
       {p.total > 0 && (
         <p className={`checklist-progress ${p.done === p.total ? "ok" : ""}`}>
           {month ? `Monthly checklist · ${month}: ` : "Checklist: "}<strong>{p.done} of {p.total}</strong> done{month ? ". It starts over on the 1st." : "."}
@@ -57,6 +65,13 @@ async function Note({ params }: { params: PageProps<"/notes/[id]">["params"] }) 
       <details className="edit-note">
         <summary className="button secondary">Edit note</summary>
         <RecordForm mode="edit" table="notes" id={id} rowNumber={note.rowNumber} values={v} fields={fieldDefs(notes, NOTE_EDITABLE_FIELDS)} readOnly={!user.can("notes.edit")} />
+        {user.can("notes.edit") && !v.archivedAt && (
+          <form action={setNoteArchived} className="archive-note">
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="archive" value="yes" />
+            <PendingButton className="secondary" pendingText="Archiving…">Archive note</PendingButton>
+          </form>
+        )}
         {user.can("notes.edit") && <DeleteNoteButton id={id} title={String(v.title ?? "")} />}
       </details>
     </>

@@ -60,3 +60,23 @@ export async function deleteNote(_prev: TickResult | null, form: FormData): Prom
   refresh();
   redirect(`/notes?deleted=${encodeURIComponent(id)}`);
 }
+
+/**
+ * Archives or unarchives a note (Brent, 2026-12-11: "Archive note" button, archived notes hidden
+ * from the list until "Show archived"). Needs Edit on Team Notes. Stores the date in Archived.
+ */
+export async function setNoteArchived(form: FormData): Promise<void> {
+  const user = await getCurrentUser("notes.edit");
+  if (!user) return;
+  const id = String(form.get("id") ?? "");
+  const archive = form.get("archive") === "yes";
+  const db = getDb();
+  const record = (await db.readTable(notes)).find((r) => r.values.id === id);
+  if (!record) return;
+  const was = record.values.archivedAt ?? null;
+  const next = archive ? todayIso() : null;
+  if (Boolean(was) === archive) return;
+  await saveRecord(db, user.email, notes, record, { archivedAt: next }, { archivedAt: was });
+  refresh();
+  if (archive) redirect(`/notes?archived=${encodeURIComponent(id)}`);
+}
