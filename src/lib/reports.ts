@@ -349,3 +349,15 @@ export function parseRecipients(s: string): string[] {
     .map((x) => x.trim())
     .filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
 }
+
+/**
+ * Days each open order has waited, and whether it's past the 2-business-day mark, longest wait
+ * first. Home, the daily email and the Unfulfilled orders page all count "late" with this, so
+ * the numbers always agree.
+ */
+export function ageUnfulfilled<T extends { createdAt: string }>(orders: T[], tz: string, now: Date): (T & { days: number; late: boolean })[] {
+  const lateBefore = subtractBusinessDays(dateInZone(now, tz), 2);
+  return orders
+    .map((o) => ({ ...o, days: Math.floor((now.getTime() - Date.parse(o.createdAt)) / 86_400_000), late: dateInZone(new Date(o.createdAt), tz) < lateBefore }))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}

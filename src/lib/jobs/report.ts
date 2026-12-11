@@ -17,10 +17,11 @@ import {
   salesSummary,
   shiftDate,
   subtractBusinessDays,
+  ageUnfulfilled,
   weeklyEmailHtml,
   weeklySummary,
 } from "../reports";
-import { countUnfulfilledBefore, fetchCustomerIdsWithTag, fetchOrders, type ShopifyClient } from "../shopify";
+import { listUnfulfilled, fetchCustomerIdsWithTag, fetchOrders, type ShopifyClient } from "../shopify";
 
 const appUrl = () => process.env.APP_URL;
 
@@ -41,7 +42,7 @@ export async function buildDailyReport(db: SheetsDb, shopify: ShopifyClient, now
   const [wholesaleIds, orders, unfulfilledLate, { stock }, lines, inv] = await Promise.all([
     fetchCustomerIdsWithTag(shopify, s["shopify.wholesaleTag"]),
     fetchOrders(shopify, weekStart, yesterday),
-    countUnfulfilledBefore(shopify, subtractBusinessDays(today, 2)),
+    listUnfulfilled(shopify).then((list) => ageUnfulfilled(list, tz, now).filter((o) => o.late).length),
     readStock(db),
     db.readTable(poLinesTable),
     loadInventory(db),
