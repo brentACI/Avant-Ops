@@ -1,3 +1,4 @@
+import { defaultShopOrder } from "@/lib/sales";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -62,9 +63,10 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
       if (q && ![v.name, v.destination, v.city, v.buyer, v.email].some((x) => String(x ?? "").toLowerCase().includes(q))) return false;
       return true;
     });
-  // Brent, 2026-12-11: sortable columns; biggest spenders first by default.
-  const sort = parseSort(p, SHOP_SORTS, "spent", "desc");
-  const ordered = sortBy(shown, (r) => shopSortValue(r.values, sort.key), sort.dir);
+  // Brent, 2026-12-11: sortable columns. Until a column is picked: active accounts first, biggest
+  // spenders on top, then leads by tier, then name.
+  const sort = parseSort(p, SHOP_SORTS, null);
+  const ordered = sort.key ? sortBy(shown, (r) => shopSortValue(r.values, sort.key!), sort.dir) : [...shown].sort((a, b) => defaultShopOrder(a.values, b.values));
   const lastSync = rows.map((r) => String(r.values.shopifyCheckedAt ?? "")).filter(Boolean).sort().pop() ?? null;
   const th = (label: string, col: ShopSort, num?: boolean) => <SortTh label={label} col={col} path="/wholesale" params={p} sort={sort} num={num} />;
 
@@ -80,8 +82,8 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
   return (
     <>
       <div className="sales-funnel">
-        {SHOP_STATUSES.map((s) => (
-          <Link key={s} href={link({ status: status === s ? "" : s, view: "" })} className={`funnel-step ${status === s ? "active" : ""}`}>
+        {SHOP_STATUSES.filter((s) => s !== "Closed").map((s) => (
+          <Link key={s} href={link({ status: status === s ? "" : s, view: "" })} className={`funnel-step ${s === "Active Account" ? "funnel-won " : ""}${status === s ? "active" : ""}`}>
             <strong>{count(s)}</strong>
             <span>{s}</span>
           </Link>
