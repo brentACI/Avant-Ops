@@ -170,6 +170,53 @@ export function monthlyBonus(rows: Values[], mdCostNow: number): MonthTotal[] {
     .sort((a, b) => b.month.localeCompare(a.month));
 }
 
+export interface Rolling {
+  /** Monday of the oldest week and Sunday of the newest. */
+  from: string;
+  to: string;
+  weeks: number;
+  sales: number;
+  cost: number;
+  firstTime: number;
+  pctOfSales: number | null;
+  cac: number | null;
+  /** Ad ROAS weighted by ad spend (a plain average when there was no spend). */
+  roas: number | null;
+}
+
+/**
+ * The headline numbers over a rolling 4 weeks: the 4 most recent SUBMITTED weeks (a draft week's
+ * spend may still be missing, so it would flatter the numbers). Null before any week is submitted.
+ */
+export function rollingWeeks(rows: Values[], mdCostNow: number, n = 4): Rolling | null {
+  const done = rows
+    .filter((r) => r.submittedAt && /^\d{4}-\d{2}-\d{2}$/.test(String(r.weekStart ?? "")))
+    .sort((a, b) => String(b.weekStart).localeCompare(String(a.weekStart)))
+    .slice(0, n);
+  if (!done.length) return null;
+  const sales = round2(done.reduce((t, r) => t + num(r.retailSales), 0));
+  const cost = round2(done.reduce((t, r) => t + derive(r, mdCostNow).totalCost, 0));
+  const firstTime = done.reduce((t, r) => t + num(r.firstTimeCustomers), 0);
+  const withRoas = done.filter((r) => r.roas != null && r.roas !== "");
+  const spend = withRoas.reduce((t, r) => t + num(r.adSpend), 0);
+  const roas = !withRoas.length
+    ? null
+    : spend > 0
+      ? withRoas.reduce((t, r) => t + num(r.roas) * num(r.adSpend), 0) / spend
+      : withRoas.reduce((t, r) => t + num(r.roas), 0) / withRoas.length;
+  return {
+    from: String(done[done.length - 1].weekStart),
+    to: weekEnd(String(done[0].weekStart)),
+    weeks: done.length,
+    sales,
+    cost,
+    firstTime,
+    pctOfSales: sales ? cost / sales : null,
+    cac: firstTime ? round2(cost / firstTime) : null,
+    roas,
+  };
+}
+
 /** Weeks Marketing still has to submit: last week plus any older week saved but never submitted. Oldest first. */
 export function pendingWeeks(rows: Values[], today: string): string[] {
   const last = currentEntryWeek(today);
@@ -264,6 +311,35 @@ export function parseLinks(text: string): { label: string; url: string }[] {
     .map((l) => l.split("|").map((s) => s.trim()))
     .filter(([, url]) => url && /^https:\/\//.test(url))
     .map(([label, url]) => ({ label: label || url, url }));
+}
+
+/** An icon for a quick link, picked from its address (🔗 when nothing fits). */
+export function linkIcon(url: string): string {
+  let host = "";
+  let path = "";
+  try {
+    const u = new URL(url);
+    host = u.hostname.replace(/^www\./, "");
+    path = u.pathname;
+  } catch {
+    return "🔗";
+  }
+  const rules: [RegExp, string][] = [
+    [/(^|\.)air\.inc$/, "🖼️"],
+    [/^ads\.google\.com$/, "📈"],
+    [/(^|\.)(facebook|meta)\.com$/, "📣"],
+    [/(^|\.)instagram\.com$/, "📸"],
+    [/(^|\.)trello\.com$/, "📋"],
+    [/(^|\.)(shopify|myshopify)\.com$/, "🛍️"],
+    [/(^|\.)canva\.com$/, "🎨"],
+    [/(^|\.)(youtube\.com|youtu\.be)$/, "▶️"],
+    [/(^|\.)analytics\.google\.com$/, "📊"],
+  ];
+  for (const [re, icon] of rules) if (re.test(host)) return icon;
+  if (host === "docs.google.com") return path.startsWith("/spreadsheets") ? "📊" : path.startsWith("/presentation") ? "📽️" : "📝";
+  if (host === "drive.google.com") return "📁";
+  if (host === "avantclimbing.com") return "🧗";
+  return "🔗";
 }
 
 /**

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
 import { DB_TABLES, changeLog, jobRuns, poLines, products, reports, settings, shopifyInventory } from "@/schema/db";
-import { bucketFulfilledSales, createShopifyClient, fetchVariantCosts, type Fetch } from "@/lib/shopify";
+import { bucketFulfilledSales, createShopifyClient, fetchVariantCosts, storeUrlMap, type Fetch } from "@/lib/shopify";
 import { demoShopify, demoStore } from "@/lib/demo-shopify";
 import { compareSkus, syncInventory } from "@/lib/jobs/sync-inventory";
 import { runJob } from "@/lib/jobs";
@@ -299,5 +299,19 @@ describe("replaceRows", () => {
     await db.replaceRows(shopifyInventory, [{ sku: "1", usAvailable: 3 }]);
     expect(await db.readTable(poLines)).toHaveLength(1);
     expect(await db.readTable(changeLog)).toHaveLength(0);
+  });
+});
+
+describe("storeUrlMap", () => {
+  it("links each SKU to its product page with the variant picked", () => {
+    const m = storeUrlMap([
+      { sku: "1013", id: "gid://shopify/ProductVariant/111", product: { onlineStoreUrl: "https://avantclimbing.com/products/stick-clip" } },
+      { sku: "1013", id: "gid://shopify/ProductVariant/222", product: { onlineStoreUrl: "https://avantclimbing.com/products/other" } },
+      { sku: "1016", id: "gid://shopify/ProductVariant/333", product: { onlineStoreUrl: null } },
+      { sku: null, id: "gid://shopify/ProductVariant/444", product: { onlineStoreUrl: "https://avantclimbing.com/products/x" } },
+    ]);
+    expect(m.get("1013")).toBe("https://avantclimbing.com/products/stick-clip?variant=111");
+    expect(m.has("1016")).toBe(false);
+    expect(m.size).toBe(1);
   });
 });

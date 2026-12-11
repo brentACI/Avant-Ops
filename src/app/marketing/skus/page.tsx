@@ -7,6 +7,8 @@ import { marketingSkus } from "@/lib/marketing";
 import { usd } from "@/lib/reports";
 import { SheetError } from "@/components/SheetError";
 import { MarketingNav } from "@/components/MarketingNav";
+import { getShopify } from "@/lib/services";
+import { fetchStoreUrls } from "@/lib/shopify";
 
 export const metadata: Metadata = { title: "Active SKUs · Marketing" };
 
@@ -32,6 +34,13 @@ async function Skus({ searchParams }: { searchParams: PageProps<"/marketing/skus
   } catch (e) {
     return <SheetError error={e} />;
   }
+  // Direct product links from Shopify; if Shopify can't be read, fall back to a store search.
+  let urls = new Map<string, string>();
+  try {
+    urls = await fetchStoreUrls(getShopify());
+  } catch {
+    /* search links below */
+  }
   const shown = q ? all.filter((s) => `${s.sku} ${s.name}`.toLowerCase().includes(q)) : all;
   return (
     <>
@@ -42,8 +51,8 @@ async function Skus({ searchParams }: { searchParams: PageProps<"/marketing/skus
           Search
         </button>
       </form>
-      <div className="table-wrap">
-        <table className="grid">
+      <div className="table-wrap fit">
+        <table className="grid compact mk-skus">
           <thead>
             <tr>
               <th>SKU</th>
@@ -61,9 +70,11 @@ async function Skus({ searchParams }: { searchParams: PageProps<"/marketing/skus
                 <td className="num">{s.retail === null ? "–" : usd(s.retail)}</td>
                 <td>{s.barcode}</td>
                 <td>
-                  <a className="plain-link" href={`https://avantclimbing.com/search?q=${encodeURIComponent(s.sku)}`} target="_blank" rel="noopener noreferrer">
-                    Find ↗
-                  </a>
+                  {urls.get(s.sku) ? (
+                    <a className="plain-link" href={urls.get(s.sku)} target="_blank" rel="noopener noreferrer">View ↗</a>
+                  ) : (
+                    <a className="plain-link muted" href={`https://avantclimbing.com/search?q=${encodeURIComponent(s.sku)}`} target="_blank" rel="noopener noreferrer" title="Not on the online store, or Shopify couldn't be reached">Search ↗</a>
+                  )}
                 </td>
               </tr>
             ))}

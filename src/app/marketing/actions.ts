@@ -90,21 +90,39 @@ export async function saveWeek(form: FormData): Promise<void> {
   back(`${submit ? "Submitted" : "Saved"} ${weekLabel(weekStart)}.${warning}`, warning ? "error" : "ok");
 }
 
-/** Admins reopen a submitted week so Marketing can fix it. The frozen MD cost stays. */
-export async function reopenWeek(form: FormData): Promise<void> {
+export interface EditResult {
+  ok: boolean;
+  message: string;
+}
+
+/**
+ * Admins fix a submitted week in place, from a pop-up on the history table (Brent, 2026-12-11:
+ * reopening was unclear; it should be a quick edit). The week stays submitted, the frozen MD cost
+ * stays, no email goes out, and every change is in the Change Log.
+ */
+export async function editWeek(_prev: EditResult | null, form: FormData): Promise<EditResult> {
   const user = await getCurrentUser("settings.edit");
-  if (!user) return back("Only admins can reopen a week.", "error");
+  if (!user) return { ok: false, message: "Only admins can edit a submitted week." };
   const weekStart = String(form.get("weekStart") ?? "");
+  const changes: Record<string, CellValue> = {};
+  for (const f of ENTERED_FIELDS) {
+    const v = parseInput("number", String(form.get(f.key) ?? ""));
+    if (v === INVALID) return { ok: false, message: `${f.label} must be a number.` };
+    if (v === null) return { ok: false, message: `${f.label} can't be blank on a submitted week (0 is fine).` };
+    changes[f.key] = v;
+  }
+  changes.notes = String(form.get("notes") ?? "").trim() || null;
   const db = getDb();
   try {
     const { rows } = await loadMarketing(db);
     const row = rows.find((r) => r.values.weekStart === weekStart);
-    if (!row?.values.submittedAt) return back("That week isn't submitted.", "error");
-    await saveRecord(db, user.email, marketingWeekly, row, { submittedAt: null, submittedBy: null });
+    if (!row) return { ok: false, message: "That week isn't in the sheet anymore." };
+    const changed = Object.fromEntries(Object.entries(changes).filter(([k, v]) => (row.values[k] ?? null) !== v));
+    if (!Object.keys(changed).length) return { ok: true, message: "No changes." };
+    await saveRecord(db, user.email, marketingWeekly, row, changed);
   } catch (e) {
-    return back(`Couldn't reopen: ${msg(e)}`, "error");
+    return { ok: false, message: `Couldn't save: ${msg(e)}` };
   }
   refresh();
-  // Straight to the reopened week's form at the top of the page (the Reopen button is far below it).
-  redirect(`/marketing?ok=${encodeURIComponent(`Reopened ${weekLabel(weekStart)}. Edit it below, then submit again.`)}#week-${weekStart}`);
+  return { ok: true, message: `Saved ${weekLabel(weekStart)}.` };
 }
