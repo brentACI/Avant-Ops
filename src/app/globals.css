@@ -260,3 +260,27 @@ fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .plain-link:hover { color: var(--red-2); }
 .grid td.cell-warn, .cell-warn { background: #fff3c4; }
 .warn-line { padding: 6px 10px; border-radius: 6px; border: 1px solid #f0d98a; display: inline-block; margin: 0 0 8px; }
+
+/* Column widths follow content: headers may wrap onto two lines (the sort arrow stays with the last
+   word), text wraps anywhere it must, and only numbers, SKUs and inputs stay on one line. This keeps
+   the table's minimum width small, so it only scrolls when the numbers genuinely don't fit. */
+.grid th { white-space: normal; min-width: 3.5em; line-height: 1.25; }
+.grid td { overflow-wrap: anywhere; }
+.grid td.num, .grid td:first-child { overflow-wrap: normal; }
+
+/* Scheduled jobs card at the top of Settings. */
+.jobs-card { margin: 12px 0 4px; border-left-color: var(--red, #c3091f); }
+.jobs-card strong { font-size: 17px; color: var(--red, #c3091f); }
+.job-status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.job-status .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #eee; color: #444; }
+.job-status .pill.ok { background: #e3f3e6; color: #1e6b31; }
+.job-status .pill.bad { background: #fbe3e5; color: #930519; }
+.settings-toc a.toc-page { border-style: solid; background: var(--charcoal, #3d3e42); color: #fff; border-color: var(--charcoal, #3d3e42); }
+.settings-toc a.toc-page:hover { background: var(--red, #c3091f); border-color: var(--red, #c3091f); color: #fff; }
+
+/* Multi-select chips (subvendors). */
+.multi-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.multi-pick .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line, #ddd); background: #fff; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.multi-pick .chip.on { background: var(--charcoal, #3d3e42); border-color: var(--charcoal, #3d3e42); color: #fff; }
+.multi-pick .chip:disabled { cursor: default; opacity: .7; }
+.jobs-card .muted { font-size: 14px; }

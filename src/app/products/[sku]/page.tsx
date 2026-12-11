@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { splitVendors } from "@/lib/subvendors";
 import { changeLog, cogsHistory, PRODUCT_EDITABLE_FIELDS, products, vendors } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -68,7 +69,7 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
         id={sku}
         rowNumber={product.rowNumber}
         values={product.values}
-        fields={fieldDefs(products, PRODUCT_EDITABLE_FIELDS, { primaryVendor: vendorNames })}
+        fields={fieldDefs(products, PRODUCT_EDITABLE_FIELDS, { primaryVendor: vendorNames }, { subvendors: vendorNames })}
         readOnly={!user.can("products.edit")}
       />
       <h2>COGS history</h2>
@@ -116,7 +117,7 @@ async function Product({ params }: { params: PageProps<"/products/[sku]">["param
 /** The product's vendors, each linking to its vendor page (the reverse of the vendor page's product list). */
 function VendorLinks({ primary, subs, known, canView }: { primary: unknown; subs: unknown; known: string[]; canView: boolean }) {
   const p = String(primary ?? "").trim();
-  const others = String(subs ?? "").split(/[,;\n]/).map((s) => s.trim()).filter((s) => s && s !== p);
+  const others = splitVendors(subs).filter((s) => s !== p);
   if (!p && !others.length) return <p className="muted small">No vendor yet.</p>;
   const link = (name: string) =>
     canView && known.includes(name) ? (

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { SETTING_DEFS, SETTING_GROUPS } from "@/schema/db";
+import { jobRuns, SETTING_DEFS, SETTING_GROUPS } from "@/schema/db";
+import { JOBS } from "@/lib/jobs";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { readSettings } from "@/lib/records";
@@ -25,9 +26,10 @@ export default function SettingsPage() {
 async function Settings() {
   const user = await getCurrentUser("settings.edit");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant Ops admin to give you a role that includes it.</p>;
-  let values;
+  let values, runs;
   try {
-    ({ values } = await readSettings(getDb()));
+    const db = getDb();
+    [{ values }, runs] = await Promise.all([readSettings(db), user.can("jobs.view") ? db.readTableIfExists(jobRuns) : []]);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -43,6 +45,7 @@ async function Settings() {
   }));
   return (
     <>
+      {user.can("jobs.view") && <JobsCard runs={runs.map((r) => r.values)} />}
       <SettingsForm
         groups={groups}
         values={values}
@@ -51,13 +54,32 @@ async function Settings() {
           ...(user.can("users") ? [{ href: "/admin/users", title: "Users & access" }] : []),
         ]}
       />
-      <Link href="/admin/jobs" className="settings-banner">
-        <span>
-          <strong>Scheduled jobs</strong>
-          <span className="muted">Nightly Shopify sync, daily and weekly report emails: last runs, and Run now.</span>
-        </span>
-        <span aria-hidden="true">→</span>
-      </Link>
     </>
+  );
+}
+
+const SHOWN_JOBS = ["sync-inventory", "daily-report", "weekly-report"] as const;
+
+/** Scheduled jobs live on their own page (run history, Run now); this card makes them easy to find. */
+function JobsCard({ runs }: { runs: Record<string, unknown>[] }) {
+  const last = (job: string) => runs.filter((r) => r.job === job || (r.job === "morning" && job !== "weekly-report")).at(-1);
+  return (
+    <Link href="/admin/jobs" className="settings-banner jobs-card">
+      <span>
+        <strong>Scheduled jobs →</strong>
+        <span className="muted">Nightly Shopify sync and the report emails. Open for run history and Run now.</span>
+        <span className="job-status">
+          {SHOWN_JOBS.map((j) => {
+            const r = last(j);
+            const cls = !r ? "pill" : r.status === "OK" ? "pill ok" : "pill bad";
+            return (
+              <span key={j} className={cls}>
+                {JOBS[j].title}: {r ? `${String(r.status)} · ${String(r.startedAt).replace("T", " ").slice(0, 16)}` : "no runs yet"}
+              </span>
+            );
+          })}
+        </span>
+      </span>
+    </Link>
   );
 }
