@@ -74,7 +74,7 @@ async function Report({ searchParams }: { searchParams: PageProps<"/finance/mont
             <div>
               <h2>{monthLabel(month)} report</h2>
               <p className="muted small">
-                Retail (webstore) sales, wholesale excluded. {row.status === "Final" ? `Final, ${row.finalizedBy} on ${row.finalizedAt.slice(0, 10)}${row.emailedTo ? `, emailed to ${row.emailedTo}` : ""}.` : `Draft, numbers from ${row.builtAt.slice(0, 16).replace("T", " ")} UTC.`}
+                Retail (webstore) and wholesale sales. {row.status === "Final" ? `Final, ${row.finalizedBy} on ${row.finalizedAt.slice(0, 10)}${row.emailedTo ? `, emailed to ${row.emailedTo}` : ""}.` : `Draft, numbers from ${row.builtAt.slice(0, 16).replace("T", " ")} UTC.`}
               </p>
             </div>
             <span className={`pill ${row.status === "Final" ? "pill-closed" : "pill-draft"} no-print`}>{row.status}</span>
@@ -108,21 +108,26 @@ function Takeaways({ text, className }: { text: string; className?: string }) {
 }
 
 function Numbers({ data }: { data: MonthlyData }) {
-  const prev = data.byMonth.at(-2);
-  const ly = data.byMonth.at(-1)?.lastYear;
   const { us, eu, other } = data.regions;
-  const total = data.retail.sales || 1;
+  const total = data.total.sales || 1;
+  const vs = (rows: MonthlyData["byMonth"], now: number) => {
+    const prev = rows.at(-2);
+    const ly = rows.at(-1)?.lastYear;
+    return `${change(now, prev?.sales)} vs last month · ${ly == null ? "no data last year" : `${change(now, ly)} vs last year`}`;
+  };
   return (
     <>
       <div className="kpis">
-        <div className="kpi"><span className="kpi-label">Retail sales</span><strong className="kpi-value">{usd(data.retail.sales)}</strong><span className="kpi-note">{data.retail.orders} orders, {data.retail.units} units</span></div>
-        <div className="kpi"><span className="kpi-label">vs last month</span><strong className="kpi-value">{change(data.retail.sales, prev?.sales)}</strong><span className="kpi-note">{prev ? usd(prev.sales) : "–"}</span></div>
-        <div className="kpi"><span className="kpi-label">vs last year</span><strong className="kpi-value">{change(data.retail.sales, ly)}</strong><span className="kpi-note">{ly == null ? "No data yet" : usd(ly)}</span></div>
-        <div className="kpi"><span className="kpi-label">Gross profit</span><strong className="kpi-value">{usd(data.retail.gp)}</strong><span className="kpi-note">{pct(data.retail.gp / total)} margin</span></div>
-        <div className="kpi"><span className="kpi-label">Wholesale (not included)</span><strong className="kpi-value">{usd(data.wholesaleSales)}</strong></div>
+        <div className="kpi"><span className="kpi-label">Retail sales</span><strong className="kpi-value">{usd(data.retail.sales)}</strong><span className="kpi-note">{data.retail.orders} order{data.retail.orders === 1 ? "" : "s"} · {vs(data.byMonth, data.retail.sales)}</span></div>
+        <div className="kpi"><span className="kpi-label">Wholesale sales</span><strong className="kpi-value">{usd(data.wholesale.sales)}</strong><span className="kpi-note">{data.wholesale.orders} order{data.wholesale.orders === 1 ? "" : "s"} · {vs(data.wholesaleByMonth, data.wholesale.sales)}</span></div>
+        <div className="kpi"><span className="kpi-label">Total sales</span><strong className="kpi-value">{usd(data.total.sales)}</strong><span className="kpi-note">{data.total.units} units</span></div>
+        <div className="kpi"><span className="kpi-label">Gross profit</span><strong className="kpi-value">{usd(data.total.gp)}</strong><span className="kpi-note">{pct(data.total.gp / total)} margin, retail and wholesale</span></div>
       </div>
       <h3>Retail sales by month</h3>
-      <MonthChart data={data} />
+      <MonthChart rows={data.byMonth} label="Retail sales by month, this year vs last year" />
+      <h3>Wholesale sales by month</h3>
+      <MonthChart rows={data.wholesaleByMonth} label="Wholesale sales by month, this year vs last year" />
+      <p className="muted small">Below: retail and wholesale together.</p>
       <div className="monthly-cols">
         <div>
           <h3>US vs EU</h3>
@@ -157,16 +162,16 @@ function Numbers({ data }: { data: MonthlyData }) {
 }
 
 /** Server-rendered bars: this year (red) and the same month last year (grey). */
-function MonthChart({ data }: { data: MonthlyData }) {
-  const W = 720, H = 220, pad = 36, base = H - 28;
-  const max = Math.max(1, ...data.byMonth.flatMap((b) => [b.sales, b.lastYear ?? 0]));
-  const slot = (W - pad) / data.byMonth.length;
+function MonthChart({ rows, label }: { rows: MonthlyData["byMonth"]; label: string }) {
+  const W = 720, H = 220, pad = 52, base = H - 28;
+  const max = Math.max(1, ...rows.flatMap((b) => [b.sales, b.lastYear ?? 0]));
+  const slot = (W - pad) / rows.length;
   const bw = Math.max(4, slot / 2 - 4);
   const y = (v: number) => base - (v / max) * (base - 12);
   const k = (v: number) => (v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${Math.round(v)}`);
   return (
     <figure className="month-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Retail sales by month, this year vs last year">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
         {[0.5, 1].map((f) => (
           <g key={f}>
             <line x1={pad} x2={W} y1={y(max * f)} y2={y(max * f)} className="gridline" />
@@ -174,12 +179,12 @@ function MonthChart({ data }: { data: MonthlyData }) {
           </g>
         ))}
         <line x1={pad} x2={W} y1={base} y2={base} className="baseline" />
-        {data.byMonth.map((b, i) => {
+        {rows.map((b, i) => {
           const x = pad + i * slot + 4;
           return (
             <g key={b.month}>
               {b.lastYear != null && <rect x={x} y={y(b.lastYear)} width={bw} height={base - y(b.lastYear)} className="ly"><title>{`${monthLabel(shiftMonth(b.month, -12), "short")}: ${usd(b.lastYear)}`}</title></rect>}
-              <rect x={x + bw + 2} y={y(b.sales)} width={bw} height={base - y(b.sales)} className={i === data.byMonth.length - 1 ? "ty current" : "ty"}><title>{`${monthLabel(b.month, "short")}: ${usd(b.sales)}`}</title></rect>
+              <rect x={x + bw + 2} y={y(b.sales)} width={bw} height={base - y(b.sales)} className="ty"><title>{`${monthLabel(b.month, "short")}: ${usd(b.sales)}`}</title></rect>
               <text x={x + bw + 1} y={H - 10} textAnchor="middle" className="axis">{monthLabel(b.month, "short").replace(/ \d{2}(\d{2})$/, " '$1")}</text>
             </g>
           );
@@ -193,7 +198,7 @@ function MonthChart({ data }: { data: MonthlyData }) {
 function Products({ data }: { data: MonthlyData }) {
   return (
     <>
-      <h3>{monthLabel(data.month, "long").split(" ")[0]} sales by product</h3>
+      <h3>{monthLabel(data.month, "long").split(" ")[0]} sales by product (retail and wholesale)</h3>
       <table className="grid">
         <thead><tr><th>Product</th><th>Category</th><th>Units</th><th>US / EU / other</th><th>Sales</th><th>Gross profit</th><th>GP share</th></tr></thead>
         <tbody>

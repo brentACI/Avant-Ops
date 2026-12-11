@@ -800,7 +800,6 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .month-chart { margin: 0 0 16px; max-width: 760px; }
 .month-chart svg { width: 100%; height: auto; }
 .month-chart .ty { fill: #c3091f; }
-.month-chart .ty.current { fill: #930519; }
 .month-chart .ly { fill: #c9c9cc; }
 .month-chart .gridline { stroke: #e5e5e5; }
 .month-chart .baseline { stroke: #3d3e42; }
