@@ -67,6 +67,16 @@ export async function syncDesk(): Promise<{ ok: boolean; message: string }> {
   return { ok, message: summary };
 }
 
+/** One sentence on what scheduled triage did since `since` (an ISO time), or null if nothing. */
+export async function deskActivitySince(since: string): Promise<string | null> {
+  const user = await getCurrentUser("cs.view");
+  if (!user || isNaN(Date.parse(since))) return null;
+  const { jobRuns } = await import("@/schema/db");
+  const { deskActivity } = await import("@/lib/cs/activity");
+  const runs = await deskDeps().db.readTableIfExists(jobRuns);
+  return deskActivity(runs.map((r) => r.values), new Date(since).toISOString());
+}
+
 async function editor() {
   return getCurrentUser("cs.edit");
 }

@@ -11,6 +11,7 @@ import {
   approveAllDesk,
   loadDesk,
   syncDesk,
+  deskActivitySince,
   replanDesk,
   runDeskAction,
   saveDeskAnswers,
@@ -152,6 +153,23 @@ export function CsDesk({ initial }: { initial: DeskData }) {
     }
     setLoadError(null);
     setData(r);
+  }, []);
+
+  // "While you were away": what scheduled triage did since this browser last opened the desk.
+  const awayRef = useRef<HTMLDialogElement>(null);
+  const [away, setAway] = useState<string | null>(null);
+  useEffect(() => {
+    const KEY = "avant_desk_seen";
+    const since = localStorage.getItem(KEY);
+    localStorage.setItem(KEY, new Date().toISOString());
+    if (!since) return;
+    deskActivitySince(since)
+      .then((text) => {
+        if (!text) return;
+        setAway(text);
+        awayRef.current?.showModal();
+      })
+      .catch(() => {});
   }, []);
 
   const [syncing, setSyncing] = useState(false);
@@ -309,6 +327,15 @@ export function CsDesk({ initial }: { initial: DeskData }) {
 
   return (
     <div className="csdesk">
+      <dialog ref={awayRef} className="confirm-dialog" aria-labelledby="away-title">
+        <h3 id="away-title">While you were away</h3>
+        <p>{away}</p>
+        <div className="dialog-actions">
+          <button type="button" onClick={() => awayRef.current?.close()}>
+            OK
+          </button>
+        </div>
+      </dialog>
       <header className="top">
         <div className="brand">
           <div>
