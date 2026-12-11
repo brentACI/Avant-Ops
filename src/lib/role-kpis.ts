@@ -26,7 +26,6 @@ const daysBetween = (fromIso: string, now: Date) => Math.floor((now.getTime() - 
 export function deskTiles(all: Ticket[], now: Date): Tile[] {
   const open = openTickets(all);
   const needsOwner = open.filter((t) => t.flags?.includes(NEEDS_OWNER_FLAG));
-  const ready = open.filter((t) => !t.flags?.includes(NEEDS_OWNER_FLAG) && !(t.questions?.length) && t.actions?.some((a) => a.state === "pending"));
   const ages = open.map((t) => (t.receivedAt ? daysBetween(t.receivedAt, now) : NaN)).filter(Number.isFinite);
   const oldest = ages.length ? Math.max(...ages) : null;
   const weekAgo = now.getTime() - 7 * 86_400_000;
@@ -39,13 +38,6 @@ export function deskTiles(all: Ticket[], now: Date): Tile[] {
       note: open.length ? `${high} high priority` : "Inbox zero",
       href: "/customerservice",
       tone: open.length ? "alert" : "good",
-    },
-    {
-      label: "Ready to approve",
-      value: String(ready.length),
-      note: ready.length ? "Draft and actions ready, no open questions" : "Nothing waiting",
-      href: "/customerservice",
-      tone: ready.length ? "alert" : "good",
     },
     {
       label: "Waiting on Brent",

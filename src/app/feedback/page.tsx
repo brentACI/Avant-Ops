@@ -75,6 +75,16 @@ async function List({ searchParams }: { searchParams: PageProps<"/feedback">["se
                 </span>
               </div>
               <p className="fb-text">{i.text}</p>
+              {i.files.length > 0 && (
+                <div className="fb-shots">
+                  {i.files.map((f) => (
+                    <a key={f} href={`/files/${f.split("/").map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer" title="Open full size">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/files/${f.split("/").map(encodeURIComponent).join("/")}`} alt={`Screenshot for ${i.id}`} loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              )}
               <FeedbackStatusForm id={i.id} status={i.status} note={i.note} />
             </li>
           ))}

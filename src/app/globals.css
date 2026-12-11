@@ -765,3 +765,13 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
   .navwrap.open nav a[aria-current="page"] { color: var(--red-2); font-weight: 600; }
 }
 .pill-ok { background: #e3f3e6; color: #1e6b31; }
+
+/* Area descriptions in Users & access wrap instead of running under the role columns. */
+.access-matrix td:first-child { white-space: normal; min-width: 16em; max-width: 34em; }
+.grid td:first-child .small { white-space: normal; }
+
+/* Screenshots on feedback */
+.fab-shots { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.fab-shots input { font-size: 13px; }
+.fb-shots { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.fb-shots img { max-height: 140px; max-width: 240px; border: 1px solid var(--line); border-radius: 6px; display: block; }

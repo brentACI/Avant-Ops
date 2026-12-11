@@ -24,7 +24,8 @@ const demo = () => process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "pr
 let demoClient: ShopifyClient | undefined;
 let demoMailer: MemoryMailer | undefined;
 let demoDesk: CsMail | undefined;
-let demoFiles: MemoryFiles | undefined;
+// Demo files live on globalThis so server actions and route handlers (separate bundles in dev) share them.
+const demoStore = globalThis as { __avantDemoFiles?: MemoryFiles };
 
 export function getShopify(): ShopifyClient {
   if (demo()) {
@@ -62,8 +63,9 @@ export function getDeskMail(): CsMail {
  */
 export function getFiles(): FileStore | null {
   if (demo()) {
+    let demoFiles = demoStore.__avantDemoFiles;
     if (!demoFiles) {
-      demoFiles = new MemoryFiles();
+      demoFiles = demoStore.__avantDemoFiles = new MemoryFiles();
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const fs = require("node:fs") as typeof import("node:fs");
       try {

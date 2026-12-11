@@ -5,14 +5,15 @@ import { fileName, validPath } from "@/lib/files";
 
 /**
  * Downloads a stored file: brand assets for anyone signed in, desk attachments for
- * anyone on the desk. ?download=1 saves it instead of opening it.
+ * anyone on the desk, feedback screenshots for admins. ?download=1 saves it instead of opening it.
  */
 export async function GET(req: Request, { params }: RouteContext<"/files/[...path]">) {
   await connection();
   const path = (await params).path.map(decodeURIComponent).join("/");
   if (!validPath(path)) return new Response("Not found", { status: 404 });
   // Brand assets are for everyone signed in; desk attachments for people on the desk.
-  const user = await getCurrentUser(path.startsWith("brand/") ? undefined : "cs.view");
+  // Screenshots on feedback are for admins, who work the feedback list.
+  const user = await getCurrentUser(path.startsWith("brand/") ? undefined : path.startsWith("feedback/") ? "users" : "cs.view");
   if (!user) return new Response("Your role doesn't include this file.", { status: 403 });
   const store = getFiles();
   if (!store) return new Response("File storage isn't set up.", { status: 404 });

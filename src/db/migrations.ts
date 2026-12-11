@@ -391,4 +391,8 @@ alter table "shops" alter column "sample_delivered" type text using "sample_deli
 alter table "shops" alter column "updated_at" type text using "updated_at"::text;
 `,
   },
+  {
+    id: "0003_feedback_files",
+    sql: `alter table "feedback" add column if not exists "files" text;`,
+  },
 ];
