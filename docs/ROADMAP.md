@@ -7,7 +7,7 @@ Each phase replaces an Apps Script menu only after the app version has handled r
 | 0. Foundation | Schema-checked Sheets layer, IAP sign-in, PO Lines list | – | Done |
 | 1. Deploy | Cloud Run + IAP live for Brent, auto-deploy on merge | – | Done (2026-12-10) |
 | 2. Clean DB + PO editor | Avant Ops Database sheet, import with totals check, PO editor with Change Log | Master PO Lines, manual edits | Live (2026-12-10), import pending |
-| 3. Reorder | Stock/sales per warehouse with suggested quantities → Draft POs; New PO | "Create Draft POs" menu | Built (reads the old Inventory Sync tab) |
+| 3. Inventory + Reorder | US/NL inventory dashboard with the old Snapshot ABC logic, home KPIs, suggestions → Draft POs; New PO | Inventory Snapshot tabs, "Create Draft POs" menu | Built (reads the old Inventory Sync tab) |
 | 4. PO/RFQ PDFs | Branded printable PO and RFQ, Save as PDF (costs hidden for RFQ) | PO Automations project | Built |
 | 5. Products & COGS | Edit/create products and vendors, COGS history; Shopify cost sync later | Label Generator COGS menus | Built (no Shopify sync yet) |
 | 6. Labels | Case labels, unit barcodes, OTW upload file, drawn in-app (no outside barcode APIs) | Label Generator label menus | Planned |

@@ -1,0 +1,154 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { getDb } from "@/lib/sheets";
+import { getCurrentUser } from "@/lib/user";
+import { loadInventory } from "@/lib/inventory-data";
+import { fmtDays, type InventoryRow, type Region } from "@/lib/inventory";
+import { InventoryTable, type InventoryTableRow } from "@/components/InventoryTable";
+import { PoLinesForm, type QtyRow } from "@/components/PoLinesForm";
+import { SheetError } from "@/components/SheetError";
+
+export const metadata: Metadata = { title: "Inventory" };
+
+const VIEWS = [
+  { key: "us", label: "US warehouse" },
+  { key: "nl", label: "EU warehouse (NL)" },
+  { key: "order", label: "Create POs" },
+] as const;
+
+export default function InventoryPage({ searchParams }: PageProps<"/inventory">) {
+  return (
+    <section>
+      <h1>Inventory</h1>
+      <Suspense fallback={<p className="muted">Reading stock, sales and open POs…</p>}>
+        <Inventory searchParams={searchParams} />
+      </Suspense>
+    </section>
+  );
+}
+
+async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory">["searchParams"] }) {
+  const user = await getCurrentUser();
+  if (!user) return <p className="error">You need an Avant Climbing Google account to view this.</p>;
+  const p = await searchParams;
+  const view = VIEWS.find((v) => v.key === p.view)?.key ?? "us";
+  const tier = typeof p.tier === "string" && ["A", "B", "C"].includes(p.tier) ? p.tier : "all";
+
+  let data;
+  try {
+    data = await loadInventory(getDb());
+  } catch (e) {
+    return <SheetError error={e} />;
+  }
+  const { rows, settings, syncedAt, inputsBySku } = data;
+
+  const tabs = (
+    <nav className="filters" aria-label="View">
+      {VIEWS.map((v) => (
+        <Link key={v.key} href={`/inventory?view=${v.key}`} className={v.key === view ? "active" : ""}>{v.label}</Link>
+      ))}
+    </nav>
+  );
+  const rules = (
+    <p className="muted small">
+      Shopify stock and 90-day sales from the Inventory Sync sheet{syncedAt ? ` (last synced ${syncedAt})` : ""}; open POs
+      from this app. ABC: top {Math.round(settings.tierA * 100)}% of sales A, to {Math.round(settings.tierB * 100)}% B,
+      rest C. Suggested order once it&apos;s due within {settings.orderWindowDays} days: lead time + {settings.cycle.A}/
+      {settings.cycle.B}/{settings.cycle.C} days (A/B/C) + {settings.safetyDays} safety days of sales, minus available,
+      rounded up to {settings.roundTo} units. <Link className="po-link" href="/settings">Change in Settings</Link>.
+    </p>
+  );
+
+  if (view === "order") {
+    const due = rows.filter((r) => r.us.suggested + r.nl.suggested > 0).sort((a, b) => a.vendor.localeCompare(b.vendor) || a.sku.localeCompare(b.sku));
+    const qty: QtyRow[] = due.map((r) => ({
+      sku: r.sku,
+      name: r.name,
+      group: r.vendor,
+      caseQty: r.caseQty,
+      us: r.us.suggested,
+      nl: r.nl.suggested,
+      selected: true,
+      info: [r.leadTimeDays, r.us.tier, fmtDays(r.us.daysUntilOrder), r.nl.tier, fmtDays(r.nl.daysUntilOrder), r.leadTimeDays >= settings.seaLeadDays ? "Sea" : "Air"],
+    }));
+    return (
+      <>
+        {tabs}
+        {rules}
+        <PoLinesForm
+          rows={qty}
+          infoHeaders={["Lead", "US ABC", "US days until order", "NL ABC", "NL days until order", "Ship by"]}
+          useSelection
+          emptyText="Nothing is due to order right now."
+          submitLabel="Create Draft POs (one per vendor)"
+        />
+      </>
+    );
+  }
+
+  const region = view as Region;
+  const sorted = [...rows].sort(
+    (a, b) => a[region].tier.localeCompare(b[region].tier) || a[region].daysUntilOrder - b[region].daysUntilOrder,
+  );
+  const shown = tier === "all" ? sorted : sorted.filter((r) => r[region].tier === tier);
+  const toRow = (r: InventoryRow): InventoryTableRow => {
+    const s = r[region];
+    const input = inputsBySku.get(r.sku);
+    const pre = input?.[region === "nl" ? "nlPreBooks" : "usPreBooks"];
+    const om = input?.orderMultiple;
+    return {
+      sku: r.sku,
+      name: r.name,
+      vendor: r.vendor,
+      lead: r.leadTimeDays,
+      tier: s.tier,
+      suggested: s.suggested,
+      shipBy: s.shipBy,
+      daysUntilOrder: fmtDays(s.daysUntilOrder),
+      daysUntilOrderValue: s.daysUntilOrder,
+      daysOfInventory: fmtDays(s.daysOfInventory),
+      daysToStockout: fmtDays(s.daysToStockout),
+      stockoutBeforeLead: s.sales90 > 0 && s.daysToStockout < r.leadTimeDays,
+      available: s.available,
+      current: s.current,
+      openPo: s.openPo,
+      preBooks: typeof pre === "number" ? pre : null,
+      sales90: s.sales90,
+      orderMultiple: typeof om === "number" ? om : null,
+    };
+  };
+  const count = (t: string) => rows.filter((r) => r[region].tier === t).length;
+  const toOrder = rows.filter((r) => r[region].suggested > 0);
+
+  return (
+    <>
+      {tabs}
+      <div className="kpis">
+        <Kpi label="SKUs to order now" value={toOrder.length} note={`${toOrder.filter((r) => r[region].tier === "A").length} are A tier`} tone={toOrder.length ? "alert" : undefined} />
+        <Kpi label="Units to order" value={toOrder.reduce((s, r) => s + r[region].suggested, 0).toLocaleString("en-US")} />
+        <Kpi label="Stock out before a reorder could land" value={rows.filter((r) => r[region].sales90 > 0 && r[region].daysToStockout < r.leadTimeDays).length} note="days to stockout < lead time" />
+        <Kpi label="Units on open POs" value={rows.reduce((s, r) => s + r[region].openPo, 0).toLocaleString("en-US")} />
+      </div>
+      {rules}
+      <nav className="filters" aria-label="ABC tier">
+        {["all", "A", "B", "C"].map((t) => (
+          <Link key={t} href={`/inventory?view=${view}${t === "all" ? "" : `&tier=${t}`}`} className={t === tier ? "active" : ""}>
+            {t === "all" ? `All (${rows.length})` : `${t} (${count(t)})`}
+          </Link>
+        ))}
+      </nav>
+      <InventoryTable region={region} rows={shown.map(toRow)} defaultMultiple={settings.roundTo} />
+    </>
+  );
+}
+
+function Kpi({ label, value, note, tone }: { label: string; value: string | number; note?: string; tone?: "alert" }) {
+  return (
+    <div className={`kpi ${tone ?? ""}`}>
+      <span className="kpi-label">{label}</span>
+      <strong className="kpi-value">{value}</strong>
+      {note && <span className="kpi-note">{note}</span>}
+    </div>
+  );
+}

@@ -1,0 +1,57 @@
+/** Home screen KPIs. Pure: the home page passes in what it read. */
+import type { CellValue } from "@/schema/types";
+import { OPEN_PO_STATUSES } from "@/schema/db";
+import { cents, lineTotals } from "./po";
+import type { InventoryRow } from "./inventory";
+
+type Values = Record<string, CellValue>;
+
+export interface Kpis {
+  openPos: number;
+  openPoValue: number;
+  openPoUnits: number;
+  overduePos: string[];
+  skusToOrder: number;
+  aSkusToOrder: number;
+  stockoutRisk: string[];
+  inventoryValue: number;
+  inventoryUnits: number;
+  sales90: number;
+  productGaps: number;
+}
+
+export function computeKpis(poLines: Values[], rows: InventoryRow[], products: Values[], today: string): Kpis {
+  const open = poLines.filter((l) => OPEN_PO_STATUSES.includes(String(l.status)));
+  const totals = open.map(lineTotals);
+  const overdue = new Set(
+    poLines
+      .filter((l) => l.status === "Ordered")
+      .filter((l) => {
+        const a = lineTotals(l).expectedArrival;
+        return a !== null && a < today;
+      })
+      .map((l) => String(l.poNumber)),
+  );
+  const toOrder = rows.filter((r) => r.us.suggested + r.nl.suggested > 0);
+  const risk = rows.filter(
+    (r) =>
+      (r.us.sales90 > 0 && r.us.daysToStockout < r.leadTimeDays) ||
+      (r.nl.sales90 > 0 && r.nl.daysToStockout < r.leadTimeDays),
+  );
+  const missing = (v: CellValue | undefined) => v === null || v === undefined || v === "";
+  return {
+    openPos: new Set(open.map((l) => String(l.poNumber))).size,
+    openPoValue: cents(totals.reduce((s, t) => s + t.landed, 0)),
+    openPoUnits: totals.reduce((s, t) => s + t.orderQty, 0),
+    overduePos: [...overdue].sort((a, b) => Number(a) - Number(b)),
+    skusToOrder: toOrder.length,
+    aSkusToOrder: toOrder.filter((r) => (r.us.suggested > 0 && r.us.tier === "A") || (r.nl.suggested > 0 && r.nl.tier === "A")).length,
+    stockoutRisk: risk.map((r) => r.sku),
+    inventoryValue: cents(rows.reduce((s, r) => s + (r.us.current + r.nl.current) * (r.cogs ?? 0), 0)),
+    inventoryUnits: rows.reduce((s, r) => s + r.us.current + r.nl.current, 0),
+    sales90: rows.reduce((s, r) => s + r.us.sales90 + r.nl.sales90, 0),
+    productGaps: products.filter(
+      (p) => p.status === "Active" && (missing(p.unitCost) || missing(p.unitBarcode) || missing(p.primaryVendor) || missing(p.caseQty)),
+    ).length,
+  };
+}

@@ -24,13 +24,17 @@ read or write and shows exactly which header is wrong.
   the product's current cost, barcodes, lead time and estimated shipping.
 - **Printable PO and RFQ** (`/po/<number>/print`): branded document; Print / Save as PDF from the browser.
   The RFQ hides costs.
-- **Reorder** (`/reorder`): stock and 90-day sales per warehouse (from the Inventory Sync sheet), open POs,
-  and suggested quantities in whole cases; selected lines become one Draft PO per vendor.
+- **Home KPIs**: SKUs to order, stockout risk, open and overdue POs, inventory value at COGS, 90-day sales,
+  products missing data.
+- **Inventory** (`/inventory`): the old US/NL Inventory Snapshot tabs rebuilt with the same formulas (ABC tiers,
+  days of inventory, days to stockout, days until I need to order, suggested order rounded to 25, ship by
+  Sea/Air). Pre-books and per-SKU order multiples are editable. "Create POs" turns suggestions into one Draft
+  PO per vendor. Formulas are documented in `src/lib/inventory.ts`.
 - **Products** and **Vendors**: search, edit and create. A COGS change is also written to COGS History.
 - **Notes** (`/notes`): brand standards, how-tos and reference info (the stuff that used to sit in stray
   sheet cells), searchable and stored in the DB's Notes tab. The import turns the reference rows under the
   old Product List into a note.
-- **Settings**: company details, ship-to addresses, PO terms and reorder rules.
+- **Settings**: company details, ship-to addresses, PO terms and inventory rules.
 - **Import** (`/admin/import`): one-time copy from the old sheets with a totals check and a list of
   everything it cleaned up. Runs only into an empty DB.
 - Safe Sheets data layer: header checks, row identity checks and conflict checks before writes.

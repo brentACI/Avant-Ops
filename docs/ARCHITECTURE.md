@@ -22,7 +22,8 @@ Browser ──> Identity-Aware Proxy (Google sign-in, avantclimbing.com only)
 | `src/lib/migrate.ts` | Pure import plan: legacy records → DB records, totals check, cleanup warnings. |
 | `src/lib/changelog.ts` | One Change Log row per changed field. |
 | `src/lib/records.ts` | Save/create records with Change Log (and COGS History for products); settings with defaults. |
-| `src/lib/reorder.ts` | Pure reorder math: days of stock, suggested quantities in whole cases. |
+| `src/lib/inventory.ts` | Pure inventory math matching the old Snapshot tabs: ABC, days metrics, suggested orders. |
+| `src/lib/kpis.ts` | Home screen KPIs. |
 | `src/lib/memory-sheet.ts`, `src/lib/demo.ts` | In-memory sheet for tests and `npm run dev:demo`. Never used in production. |
 | `src/lib/schema.ts` | Pure logic: match headers, parse rows, validate values. Unit tested. |
 | `src/lib/sheets.ts` | `SheetsDb`: reads tables, creates tabs, appends rows and updates fields safely. Transport is swappable for tests. |

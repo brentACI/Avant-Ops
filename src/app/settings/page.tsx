@@ -13,7 +13,7 @@ export default function SettingsPage() {
   return (
     <section>
       <h1>Settings</h1>
-      <p className="muted">Company details and ship-to addresses printed on POs and RFQs, and the reorder rules.</p>
+      <p className="muted">Company details and ship-to addresses printed on POs and RFQs, and the inventory rules.</p>
       <Suspense fallback={<p className="muted">Loading settings…</p>}>
         <Settings />
       </Suspense>
