@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { getCurrentUser } from "@/lib/user";
 import { getSheetsOnlyDb, tableSources } from "@/lib/sheets";
 import { getPool } from "@/lib/pg";
-import { compareTable, prepareSwitchToDatabase, prepareSwitchToSheet } from "@/lib/pg-mirror";
+import { prepareSwitchToDatabase, prepareSwitchToSheet } from "@/lib/pg-mirror";
 import { readRouting, writeRouting } from "@/lib/pg-routing";
 import { readSettings } from "@/lib/records";
 import { DB_TABLES } from "@/schema/db";
@@ -73,13 +73,9 @@ export async function moveAllTables(_prev: SwitchResult | null, form: FormData):
     const todo = DB_TABLES.filter((t) => !names.has(t.name)).sort((a, b) => last(a.name) - last(b.name));
     for (const t of todo) {
       try {
-        // Fresh copy first (so the values line up), then a value-by-value check, then the switch.
+        // A fresh copy (refused if any value doesn't fit its column), then the switch. No second read
+        // to compare: one read per table keeps this under Google's per-minute Sheets quota.
         await prepareSwitchToDatabase(pool, sheets, t);
-        const c = await compareTable(pool, sheets, t);
-        if (c.differences > 0) {
-          skipped.push(`${t.tab} (${c.differences} difference${c.differences === 1 ? "" : "s"} after copying, e.g. ${c.examples[0]})`);
-          continue;
-        }
         names.add(t.name);
         // Saved after each table, so a later failure doesn't undo the ones that moved.
         await writeRouting(pool, names, user.email);

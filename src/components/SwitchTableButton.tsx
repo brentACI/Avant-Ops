@@ -43,7 +43,7 @@ export function MoveAllButton({ count }: { count: number }) {
     <form action={action} className="confirm" role="alertdialog" aria-label="Move every table to the database?">
       <input type="hidden" name="confirm" value="yes" />
       <p className="small">
-        Move all {count} tables to the database? Each one is copied fresh, compared value by value, and only moved if everything matches. Saves then go to the database and the Sheet stays a copy. Do it when nobody is editing; hand edits in the Sheet are overwritten from now on.
+        Move all {count} tables to the database? Each one is copied fresh first; a table with a value that doesn&apos;t fit stays in the Sheet. Saves then go to the database and the Sheet stays a copy. Do it when nobody is editing; hand edits in the Sheet are overwritten from now on.
       </p>
       <div className="row-actions">
         <button type="submit" disabled={pending}>{pending ? "Comparing and moving… (about a minute)" : "Yes, move them all"}</button>

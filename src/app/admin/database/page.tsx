@@ -11,7 +11,7 @@ import { MoveAllButton, SwitchTableButton } from "@/components/SwitchTableButton
 import { DB_TABLES } from "@/schema/db";
 import { MIGRATIONS } from "@/db/migrations";
 import { getPool, pgAvailable, PG_DB, PG_INSTANCE } from "@/lib/pg";
-import { appliedMigrations, compareTable, type CompareResult } from "@/lib/pg-mirror";
+import { appliedMigrations, pgCounts } from "@/lib/pg-mirror";
 import { pgTable } from "@/lib/pg-schema";
 
 export const metadata: Metadata = { title: "Database" };
@@ -42,7 +42,9 @@ async function Status() {
   if (!pgAvailable()) return <p className="notice">The database isn&apos;t used in the demo.</p>;
   let version = "";
   let applied: string[] = [];
-  const checks: Record<string, CompareResult | { error: string }> = {};
+  // No Sheet reads here: comparing every table on each page load used up Google's per-minute read
+  // quota (2026-12-11). Moving a table copies and checks it then.
+  let counts: Awaited<ReturnType<typeof pgCounts>> = {};
   let error = "";
   const sheets = getSheetsOnlyDb();
   let onDb = new Set<string>();
@@ -51,11 +53,7 @@ async function Status() {
     version = String((await pool.query<{ v: string }>("select current_setting('server_version') as v")).rows[0].v);
     applied = await appliedMigrations(pool);
     onDb = await readRouting(pool, async () => (await readSettings(sheets)).values["db.tables"] ?? "");
-    await Promise.all(
-      DB_TABLES.map(async (t) => {
-        checks[t.name] = await compareTable(pool, sheets, t).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-      }),
-    );
+    counts = await pgCounts(pool);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
@@ -85,40 +83,30 @@ async function Status() {
       </div>
       {!error && DB_TABLES.length - onDb.size > 0 && (
         <div className="card">
-          <p><strong>Copy and move all:</strong> copies every table still in the Sheet fresh, checks the values match, and moves it. Users and Settings go last. Anything that doesn&apos;t match stays put and is listed.</p>
+          <p><strong>Copy and move all:</strong> copies every table still in the Sheet fresh and moves it. Users and Settings go last. A table with values that don&apos;t fit stays put and is listed.</p>
           <MoveAllButton count={DB_TABLES.length - onDb.size} />
         </div>
       )}
       <div className="table-wrap">
         <table className="grid">
           <thead>
-            <tr><th>Table</th><th>Lives in</th><th className="num">Sheet rows</th><th className="num">Database rows</th><th>Values</th><th></th></tr>
+            <tr><th>Table</th><th>Lives in</th><th className="num">Database rows</th><th>Last copied</th><th></th></tr>
           </thead>
           <tbody>
             {DB_TABLES.map((t) => {
-              const c = checks[t.name];
+              const c = counts[t.name];
               const moved = onDb.has(t.name);
-              const ok = c && !("error" in c) && c.differences === 0;
               return (
                 <tr key={t.name}>
                   <td>{t.tab}<div className="muted small">{pgTable(t)}</div></td>
                   <td>{moved ? <span className="pill pill-ok">Database</span> : <span className="pill">Sheet</span>}</td>
-                  <td className="num">{c && !("error" in c) ? c.sheetRows : "?"}</td>
-                  <td className="num">{c && !("error" in c) ? c.dbRows : "–"}</td>
-                  <td className="wrap small">
-                    {!c ? "" : "error" in c ? <span className="fail">{c.error}</span> : ok ? <span className="pill pill-ok">All values match</span> : (
-                      <>
-                        <span className="pill pill-canceled">{c.differences} difference{c.differences === 1 ? "" : "s"}</span>
-                        <ul className="small">{c.examples.map((x) => <li key={x}>{x}</li>)}</ul>
-                        {!moved && <span className="muted">Copy now, then check again. If it still differs, a value doesn&apos;t fit its column.</span>}
-                      </>
-                    )}
-                  </td>
+                  <td className="num">{c ? c.rows.toLocaleString("en-US") : "–"}</td>
+                  <td className="small">{moved ? "Lives here" : c?.copiedAt ? c.copiedAt.slice(0, 16).replace("T", " ") + " UTC" : "Not copied yet"}</td>
                   <td>
                     {error ? null : moved ? (
                       <SwitchTableButton table={t.name} tab={t.tab} to="sheet" />
                     ) : (
-                      <SwitchTableButton table={t.name} tab={t.tab} to="database" disabled={!ok} why={ok ? undefined : "Values must match first"} />
+                      <SwitchTableButton table={t.name} tab={t.tab} to="database" />
                     )}
                   </td>
                 </tr>
