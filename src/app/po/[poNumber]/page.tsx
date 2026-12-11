@@ -60,6 +60,7 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
     /* fall back to the line's stored lead time */
   }
   const openLines = lines.filter((l) => l.values.status !== "Closed" && l.values.status !== "Canceled");
+  const canReceive = lines.some((l) => l.values.status === "Ordered" || (l.values.status === "Received" && outstanding(l.values).total > 0) || receivedQty(l.values) > 0);
   const vendors = [...new Set(lines.map((r) => String(r.values.vendor ?? "")))].join(", ");
   const statuses = [...new Set(lines.map((r) => String(r.values.status ?? "")))];
   const totals = sumTotals(lines.map((r) => r.values));
@@ -96,15 +97,18 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
       <Suspense fallback={null}>
         <Timeline poNumber={poNumber} vendor={String(lines[0].values.vendor ?? "")} total={totals.landed} canEdit={user.can("po.edit")} inShiphero={lines.some((l) => !!l.values.shipheroPo)} />
       </Suspense>
-      {openLines.some((l) => l.values.status === "Ordered" || receivedQty(l.values) > 0) && (
-        <PoReceiveAllButton poNumber={poNumber} units={openLines.reduce((s, l) => s + outstanding(l.values).total, 0)} />
-      )}
-      {/* Receiving starts once a PO is ordered; Close is there until every line is closed. */}
-      {lines.some((l) => l.values.status === "Ordered" || (l.values.status === "Received" && outstanding(l.values).total > 0) || receivedQty(l.values) > 0) && (
-        <PoReceiveForm poNumber={poNumber} lines={lines.map((l) => l.values)} />
-      )}
+      {/* Receiving starts once a PO is ordered; Close is there until every line is closed. All in one card. */}
       {lines.some((l) => l.values.status !== "Closed" && l.values.status !== "Canceled") ? (
-        <PoCloseForm poNumber={poNumber} missing={lines.filter((l) => l.values.status === "Ordered").reduce((s, l) => s + outstanding(l.values).total, 0)} />
+        <section className="card po-receive-card" aria-label={canReceive ? "Receive" : "Close"}>
+          <h2>{canReceive ? "Receive" : "Close PO"}</h2>
+          {openLines.some((l) => l.values.status === "Ordered" || receivedQty(l.values) > 0) && (
+            <PoReceiveAllButton poNumber={poNumber} units={openLines.reduce((s, l) => s + outstanding(l.values).total, 0)} />
+          )}
+          {canReceive && (
+            <PoReceiveForm poNumber={poNumber} lines={lines.map((l) => l.values)} />
+          )}
+          <PoCloseForm poNumber={poNumber} missing={lines.filter((l) => l.values.status === "Ordered").reduce((s, l) => s + outstanding(l.values).total, 0)} />
+        </section>
       ) : (
         <p className="card muted">This PO is closed: it no longer counts in any inventory math. Any units that never arrived are noted on their line.</p>
       )}
