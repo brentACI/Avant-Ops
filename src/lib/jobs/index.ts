@@ -9,7 +9,7 @@ import type { SheetsDb } from "../sheets";
 import type { Mailer } from "../mail";
 import type { ShopifyClient } from "../shopify";
 import { syncInventory } from "./sync-inventory";
-import { dailyReportJob, weeklyReportJob } from "./report";
+import { dailyReportJob, monthlyReportDone, monthlyReportJob, weeklyReportJob } from "./report";
 import { trackSamples } from "./sales-samples";
 import { syncWholesale } from "./wholesale-sync";
 import { vatDone, vatExportJob } from "./vat-export";
@@ -68,6 +68,11 @@ export const JOBS = {
     schedule: "Mondays at 6:00 AM",
     text: "Last Monday–Sunday: top 10 retail products, US/EU split, change vs the week before. Emailed.",
   },
+  "monthly-report": {
+    title: "Monthly report (draft)",
+    schedule: "Mornings, until last month's report exists",
+    text: "Builds last month's report as a Draft: retail sales by product with gross profit share, US vs EU, top categories, 12 months vs last year. Add the key takeaways and mark it final on Finance → Monthly report, which emails it.",
+  },
   "cs-triage": {
     title: "Customer service triage",
     schedule: "Every 15 minutes, 6 AM to 10 PM",
@@ -114,7 +119,7 @@ export const JOBS = {
     text: "Copies every app table into a dated Google Sheet, and Shopify products, customers, orders and inventory into CSV files, in the Shared drive \"Avant HQ backups\". Keeps the newest 12 copies. Read only everywhere else.",
   },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, VAT, database copy, backup when due)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, VAT, monthly report draft, database copy, backup when due)",
     schedule: "Used by the scheduler",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -157,6 +162,8 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       return syncInventory(deps.db, deps.shopify());
     case "daily-report":
       return dailyReportJob(deps.db, deps.shopify(), deps.mailer);
+    case "monthly-report":
+      return monthlyReportJob(deps.db, deps.shopify());
     case "weekly-report":
       return weeklyReportJob(deps.db, deps.shopify(), deps.mailer);
     case "connection-check":
@@ -225,6 +232,7 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
       if (deps.shiphero || (await shipheroConfigured().catch(() => false))) steps.push("shiphero-po-sync");
       if (deps.deskMail) steps.push("import-3pl-invoices");
       if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
+      if (!(await monthlyReportDone(deps.db).catch(() => true))) steps.push("monthly-report");
       // Last, so the copy has this morning's sync and sample updates.
       const { pgAvailable } = await import("../pg");
       if (pgAvailable()) steps.push("db-mirror");

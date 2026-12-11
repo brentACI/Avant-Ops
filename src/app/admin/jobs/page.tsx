@@ -88,6 +88,12 @@ async function Jobs() {
             <td><RunJobButton job="backup" emails={false} /></td>
           </tr>
           <tr>
+            <td><strong>{JOBS["monthly-report"].title}</strong></td>
+            <td>{JOBS["monthly-report"].schedule}</td>
+            <td className="wrap small">{JOBS["monthly-report"].text}</td>
+            <td><Link className="button secondary" href="/finance/monthly-report">Open</Link></td>
+          </tr>
+          <tr>
             <td><strong>{JOBS["vat-export"].title}</strong></td>
             <td>{JOBS["vat-export"].schedule}</td>
             <td className="wrap small">{JOBS["vat-export"].text}</td>

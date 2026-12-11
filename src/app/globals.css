@@ -790,3 +790,32 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .tl-events li { margin: 2px 0; }
 .tl-actions { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .tl-add { flex-wrap: wrap; gap: 6px; }
+
+/* Finance → Monthly report */
+.monthly-head { display: flex; align-items: center; gap: 16px; margin: 12px 0; }
+.monthly-head h2 { margin: 0; }
+.monthly-head .pill { margin-left: auto; }
+.monthly-logo { height: 40px; width: auto; }
+.monthly-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+.month-chart { margin: 0 0 16px; max-width: 760px; }
+.month-chart svg { width: 100%; height: auto; }
+.month-chart .ty { fill: #c3091f; }
+.month-chart .ty.current { fill: #930519; }
+.month-chart .ly { fill: #c9c9cc; }
+.month-chart .gridline { stroke: #e5e5e5; }
+.month-chart .baseline { stroke: #3d3e42; }
+.month-chart .axis { font-size: 11px; fill: #666; }
+.swatch { display: inline-block; width: 10px; height: 10px; vertical-align: middle; margin: 0 4px 0 8px; }
+.swatch.ty { background: #c3091f; }
+.swatch.ly { background: #c9c9cc; }
+.split-bar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: #eee; margin-bottom: 8px; }
+.split-bar .us { background: #c3091f; }
+.split-bar .eu { background: #3d3e42; }
+.split-bar .other { background: #c9c9cc; }
+.takeaways li { margin-bottom: 6px; }
+.print-only { display: none; }
+@media print {
+  .print-only { display: block; }
+  .monthly-report h3 { break-after: avoid; }
+  .monthly-report .kpi, .month-chart, .split-bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

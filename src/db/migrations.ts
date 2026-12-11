@@ -445,4 +445,22 @@ create table if not exists "fulfillment_invoice_lines" (
 create index if not exists "fulfillment_invoice_lines_identity" on "fulfillment_invoice_lines" ("id");
 `,
   },
+  {
+    id: "0007_monthly_reports",
+    sql: `
+create table if not exists "monthly_reports" (
+  "_sheet_row" integer,
+  "month" text,
+  "status" text,
+  "data" text,
+  "takeaways" text,
+  "built_at" text,
+  "finalized_at" text,
+  "finalized_by" text,
+  "emailed_to" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "monthly_reports_identity" on "monthly_reports" ("month");
+`,
+  },
 ];

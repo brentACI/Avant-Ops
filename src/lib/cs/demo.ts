@@ -201,6 +201,15 @@ export function demoInbox(): MemoryDesk {
 
 /** Canned "Claude" for demo triage and Update the plan. */
 export const demoAsk: AskJson = async (_system, prompt) => {
+  if (prompt.startsWith("MONTHLY REPORT")) {
+    return {
+      takeaways: [
+        "LRS Chest Harness was again our biggest profit driver.",
+        "EU sales held up well against the US this month.",
+        "Rip-Strip sales are steady; the HD version keeps growing.",
+      ],
+    };
+  }
   if (prompt.includes("BRENT'S")) {
     return {
       draftBody: prompt.includes("Plush")

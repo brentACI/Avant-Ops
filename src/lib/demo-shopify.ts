@@ -11,6 +11,8 @@ export interface DemoStore {
   items: { sku: string; title: string; status: string; inventoryItemId: string; cost: number | null; us: number; nl: number }[];
   fulfilled: { sku: string; qty: number; locationId: string; createdAt: string }[];
   orders: ShopifyOrder[];
+  /** Older orders (15 days to ~2 years back), only for the monthly report. */
+  history?: ShopifyOrder[];
   wholesaleCustomers: string[];
   unfulfilledLate: number;
 }
@@ -76,6 +78,17 @@ export function demoStore(now = new Date()): DemoStore {
       order(day(9), null, "US", [["1004", "LRS Chest Harness", 1, 59.95]]),
       order(day(10), null, "US", [["1016", "Rip Strip Rope Protector", 2, 49.9]]),
     ],
+    history: Array.from({ length: 140 }, (_, i) => {
+      const n = 15 + i * 5;
+      const season = 1 + 0.5 * Math.sin((n / 365) * 2 * Math.PI) + (n < 380 ? 0.25 : 0);
+      const lines: [string, string, number, number][] = [
+        ["1004", "LRS Chest Harness", 1 + (i % 3), 59.95 * (1 + (i % 3)) * season],
+        ...(i % 2 ? [["1016", "Rip Strip Rope Protector", 2, 49.9 * season] as [string, string, number, number]] : []),
+        ...(i % 4 === 0 ? [["1025", "Rip-Strip HD Rope Protector", 1, 29.95] as [string, string, number, number]] : []),
+        ...(i % 5 === 0 ? [["1001", "Quick-Fire Cam Release (3 Pack)", 1, 14.95] as [string, string, number, number]] : []),
+      ];
+      return order(day(n), i % 9 === 0 ? W : null, ["US", "US", "DE", "NL", "US", "CA", "FR"][i % 7], lines);
+    }),
     wholesaleCustomers: [W],
     unfulfilledLate: 2,
   };
@@ -179,10 +192,16 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
               }),
           ),
         };
+      } else if (q.includes("orders(") && q.includes("subtotalPriceSet")) {
+        const m = String(variables.query ?? "").match(/created_at:>=(\S+) created_at:<=(\S+)/);
+        const inRange = (o: ShopifyOrder) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) <= m[2]);
+        data = { orders: page([...store.orders, ...(store.history ?? [])].filter(inRange).map((o) => ({ createdAt: o.createdAt, customer: o.customer, shippingAddress: o.shippingAddress, subtotalPriceSet: o.totalPriceSet }))) };
       } else if (q.includes("orders(")) {
         const m = String(variables.query ?? "").match(/created_at:>=(\S+) created_at:<=(\S+)/);
         const inRange = (o: ShopifyOrder) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) <= m[2]);
-        data = { orders: page(store.orders.filter(inRange)) };
+        // The monthly report reads whole months; the daily and weekly reports only the last two weeks.
+        const all = q.includes("discountedTotalSet") ? [...store.orders, ...(store.history ?? [])] : store.orders;
+        data = { orders: page(all.filter(inRange)) };
       } else if (q.includes("customers(")) {
         data = { customers: page(store.wholesaleCustomers.map((id) => ({ id }))) };
       } else if (q.includes("productVariants(")) {
