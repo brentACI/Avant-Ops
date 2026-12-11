@@ -49,6 +49,15 @@ export function demoSheet(): MemorySheet {
     { id: "color-suffix-standards", title: "Color Suffix Standards", category: "Brand", body: "SKU suffixes for color variants.\n\nBlack: BLK\nSilver / Natural: SLV\nRed: RED\nBlue: BLU", updatedAt: "2026-12-10" },
     { id: "new-product-checklist", title: "New product checklist", category: "How-to", body: "1. Create the product in Shopify.\n2. Add it under Products with unit cost, case qty and barcode.\n3. Generate a UPC-A at https://example.com/upc and set DPI in settings.", updatedAt: "2026-12-10" },
   ];
+  n.push({
+    id: "monthly-finances",
+    title: "Monthly finances",
+    category: "Checklist",
+    body: "Close out the previous month.\n\n- [x] Categorize expenses (QuickBooks) — ✓ brent 2026-12-02\n- [ ] Record Shopify payout & merchant fees journal entry\n- [ ] Book accrued EU fulfillment (NL orders × $17.50)\n- [ ] Inventory value check: POs + inventory = QuickBooks balance\n- [x] EU VAT report to Roelof — ✓ brent 2026-11-04",
+    updatedAt: "2026-12-02",
+    assignedRole: "Admin",
+    repeats: "Monthly",
+  } as (typeof n)[number]);
   const iss = [
     { id: "I-1", sku: "1016", title: "Loose threads in Velcro, edges fray", priority: "Fix ASAP", status: "Open", details: "Customer report: 2 months of use.", createdAt: "2025-09-12", createdBy: "Brent (Avant)" },
     { id: "I-2", sku: "1004", title: "Buckle webbing slips under load", priority: "Fix Soon", status: "Open", assignedRole: "Product developer", createdAt: "2026-07-04" },

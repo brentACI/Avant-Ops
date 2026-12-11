@@ -13,6 +13,8 @@ import { todayIso } from "@/lib/forms";
 import { SheetError } from "@/components/SheetError";
 import { readTickets } from "@/lib/cs/store";
 import { openTickets } from "@/lib/cs/triage";
+import { notes } from "@/schema/db";
+import { periodOf, progress } from "@/lib/checklist";
 
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
 
@@ -52,6 +54,11 @@ async function HomeFor() {
           <DailyReportView />
         </Suspense>
       )}
+      {user.can("notes.view") && (
+        <Suspense fallback={null}>
+          <DueChecklists />
+        </Suspense>
+      )}
       {KPI_PERMS.some((perm) => user.can(perm)) && (
         <>
           <h2 className="home-h">At a glance</h2>
@@ -60,6 +67,41 @@ async function HomeFor() {
           </Suspense>
         </>
       )}
+    </>
+  );
+}
+
+/** Monthly checklists in App Notes not finished this month, for this person's roles (admins see all). */
+async function DueChecklists() {
+  const user = await getAppUser();
+  if (!user) return null;
+  await io(); // this month
+  const today = todayIso();
+  let rows;
+  try {
+    rows = await getDb().readTable(notes);
+  } catch {
+    return null; // Home must not fail over a checklist
+  }
+  const roles = user.roles as readonly string[];
+  const due = rows
+    .filter((r) => r.values.repeats === "Monthly")
+    .filter((r) => roles.includes("Admin") || !r.values.assignedRole || roles.includes(String(r.values.assignedRole)))
+    .map((r) => ({ r, p: progress(String(r.values.body ?? ""), periodOf("Monthly", today)) }))
+    .filter(({ p }) => p.total > 0 && p.done < p.total);
+  if (!due.length) return null;
+  return (
+    <>
+      <h2 className="home-h">Checklists due this month</h2>
+      <div className="kpis">
+        {due.map(({ r, p }) => (
+          <Link key={r.rowNumber} href={`/notes/${encodeURIComponent(String(r.values.id))}`} className="kpi alert">
+            <span className="kpi-label">{String(r.values.title)}</span>
+            <strong className="kpi-value">{p.done}/{p.total}</strong>
+            <span className="kpi-note">{r.values.assignedRole ? `${r.values.assignedRole} · ` : ""}starts over on the 1st</span>
+          </Link>
+        ))}
+      </div>
     </>
   );
 }

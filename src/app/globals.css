@@ -362,3 +362,15 @@ button.pill { border: none; }
 .confirm-dialog ul ul { margin: 4px 0 8px; }
 .confirm-check { display: flex; gap: 8px; align-items: center; margin: 14px 0; font-weight: 600; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* Checklists in App Notes. */
+.checklist { list-style: none; padding: 0; margin: 6px 0 10px; }
+.checklist li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.checklist li form { display: inline; }
+.checklist .tick { width: 22px; height: 22px; padding: 0; border-radius: 5px; border: 2px solid var(--muted); background: #fff; color: #fff; font-weight: 800; line-height: 18px; cursor: pointer; flex: none; align-self: center; }
+.checklist li.done .tick { background: #2e8b57; border-color: #2e8b57; }
+.checklist li.done .item-text { color: var(--muted); text-decoration: line-through; }
+.checklist .note-body, .checklist .item-text { display: inline; }
+.checklist-progress { margin: 4px 0 10px; }
+.checklist-progress.ok strong { color: #2e8b57; }
+.note-tags { display: flex; gap: 6px; font-style: normal; }
