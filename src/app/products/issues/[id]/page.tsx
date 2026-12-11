@@ -7,7 +7,8 @@ import { fieldDefs } from "@/lib/fields";
 import { RecordForm } from "@/components/RecordForm";
 import { NoteBody } from "@/components/NoteBody";
 import { SheetError } from "@/components/SheetError";
-import { quickIssueAction } from "../actions";
+import { addIssueComment, quickIssueAction } from "../actions";
+import { readComments } from "@/lib/issues";
 
 export default function IssuePage({ params }: PageProps<"/products/issues/[id]">) {
   return (
@@ -24,10 +25,10 @@ async function Issue({ params }: { params: PageProps<"/products/issues/[id]">["p
   const user = await getCurrentUser("products.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const id = decodeURIComponent((await params).id);
-  let all, productRows;
+  let all, productRows, comments;
   try {
     const db = getDb();
-    [all, productRows] = await Promise.all([db.readTableIfExists(productIssues), db.readTable(products)]);
+    [all, productRows, comments] = await Promise.all([db.readTableIfExists(productIssues), db.readTable(products), readComments(db, id)]);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -55,6 +56,28 @@ async function Issue({ params }: { params: PageProps<"/products/issues/[id]">["p
         {v.source ? <> · <a className="plain-link" href={String(v.source)} target="_blank" rel="noreferrer">Trello card</a></> : null}
       </p>
       {v.details ? <article className="card"><NoteBody text={String(v.details)} /></article> : null}
+      <article className="card">
+        <h3>Comments {comments.length ? <span className="muted">{comments.length}</span> : null}</h3>
+        {comments.length ? (
+          <ul className="comments">
+            {comments.map((c, i) => (
+              <li key={i}>
+                <div className="who">{String(c.by ?? "Someone")} · {fmtWhen(String(c.at))}</div>
+                <NoteBody text={String(c.text)} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">No comments yet.</p>
+        )}
+        {user.can("products.edit") && (
+          <form action={addIssueComment} className="comment-form">
+            <input type="hidden" name="id" value={id} />
+            <textarea name="text" required placeholder="Add a comment (what you found, what the vendor said…)" aria-label="New comment" />
+            <button type="submit">Add comment</button>
+          </form>
+        )}
+      </article>
       <details className="edit-note" open={!v.details}>
         <summary className="button secondary">Edit issue</summary>
         <RecordForm
@@ -69,4 +92,11 @@ async function Issue({ params }: { params: PageProps<"/products/issues/[id]">["p
       </details>
     </>
   );
+}
+
+/** "2026-12-11 07:40" in Pacific time; plain dates stay as they are. */
+function fmtWhen(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime()) || iso.length <= 10) return iso;
+  return d.toLocaleString("sv-SE", { timeZone: "America/Los_Angeles", dateStyle: "short", timeStyle: "short" });
 }

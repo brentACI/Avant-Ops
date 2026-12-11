@@ -17,6 +17,8 @@ import type { Role } from "@/schema/db";
 
 export interface AppUser {
   email: string;
+  /** Name from the Users tab, if set. */
+  name?: string;
   roles: Role[];
   /** True while the Users tab has no admin yet: everyone is an admin. */
   setupMode: boolean;
@@ -70,10 +72,10 @@ export const getAppUser = cache(async (): Promise<AppUser | null> => {
   if (viewingAs) {
     const asRoles = viewAsRoles(viewingAs, rows);
     const perms = permissionsFor(asRoles, matrix);
-    return { email, roles: asRoles, realRoles: roles, setupMode: false, viewingAs, can: (p) => perms.has(p) };
+    return { email, name: names[email], roles: asRoles, realRoles: roles, setupMode: false, viewingAs, can: (p) => perms.has(p) };
   }
   const perms = permissionsFor(roles, matrix);
-  return { email, roles, realRoles: roles, setupMode, can: (p) => perms.has(p) };
+  return { email, name: names[email], roles, realRoles: roles, setupMode, can: (p) => perms.has(p) };
 });
 
 /**

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
 import { DB_TABLES, productIssues } from "@/schema/db";
 import { FakeSheet } from "./fake-sheet";
-import { addIssues, nextIssueId, parseTrelloBoard } from "@/lib/issues";
+import { addIssues, nextIssueId, parseTrello, parseTrelloBoard, readComments } from "@/lib/issues";
 
 beforeEach(() => {
   process.env.AVANT_OPS_DB_SHEET_ID = "db";
@@ -25,7 +25,8 @@ describe("product issues", () => {
   it("turns Trello cards into issues", () => {
     const [a, b] = parseTrelloBoard(board);
     expect(a).toMatchObject({ id: "I-5", sku: "1016", title: "Loose threads", priority: "Fix ASAP", status: "Open", createdAt: "2025-09-12", createdBy: "Brent (Avant)", source: "https://trello.com/c/a" });
-    expect(a.details).toBe("Edges fray\n\nComments:\n2025-09-13 Mantas: Seen again\n\nAttachments:\nphoto.jpg: https://trello.com/x.jpg");
+    expect(a.details).toBe("Edges fray\n\nAttachments:\nphoto.jpg: https://trello.com/x.jpg");
+    expect(parseTrello(board).comments).toEqual([{ issueId: "I-5", at: "2025-09-13T10:00:00Z", by: "Mantas", text: "Seen again" }]);
     expect(b).toMatchObject({ id: "I-9", sku: "1024", status: "Done", priority: null, closedAt: "2026-08-01" });
   });
 
@@ -38,9 +39,13 @@ describe("product issues", () => {
     const db = new SheetsDb(new FakeSheet({}));
     await db.ensureTables(DB_TABLES);
     await db.appendRows(productIssues, [{ id: "I-5", sku: "1001", title: "Made in the app", status: "Open" }]);
-    expect(await addIssues(db, parseTrelloBoard(board))).toEqual({ added: 2, skipped: 0 });
-    expect(await addIssues(db, parseTrelloBoard(board))).toEqual({ added: 0, skipped: 2 });
+    expect(await addIssues(db, parseTrelloBoard(board))).toEqual({ added: 2, skipped: 0, comments: 0 });
     const ids = (await db.readTable(productIssues)).map((r) => r.values.id);
     expect(ids).toEqual(["I-5", "I-6", "I-9"]);
+    // Re-importing brings in the comments of issues imported before comments existed (card I-5 became I-6).
+    const { issues, comments } = parseTrello(board);
+    expect(await addIssues(db, issues, comments)).toEqual({ added: 0, skipped: 2, comments: 1 });
+    expect(await addIssues(db, issues, comments)).toEqual({ added: 0, skipped: 2, comments: 0 });
+    expect((await readComments(db, "I-6")).map((c) => c.text)).toEqual(["Seen again"]);
   });
 });
