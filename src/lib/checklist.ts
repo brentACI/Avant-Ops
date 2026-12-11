@@ -70,3 +70,13 @@ export function setItem(body: string, line: number, text: string, done: boolean,
 
 /** Notes for these roles come first; a note with no role is for everyone. */
 export const forRoles = (assigned: unknown, roles: readonly string[]) => !assigned || roles.includes(String(assigned));
+
+/** A checklist body ("- [ ] step" lines) from plain steps, one per line; lines already in "- [ ]" form are kept. */
+export function checklistFromSteps(steps: string): string {
+  return steps
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => (ITEM.test(l) ? l : `- [ ] ${l.replace(/^[-*]\s+/, "")}`))
+    .join("\n");
+}

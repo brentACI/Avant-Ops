@@ -12,6 +12,10 @@ import { SheetError } from "@/components/SheetError";
 import { cogsMismatch } from "@/lib/cogs-check";
 import { readProductNotes, skuFamily } from "@/lib/product-notes";
 import { ProductNotes } from "@/components/ProductNotes";
+import { NoteChecklist } from "@/components/NoteChecklist";
+import { checklistFromSteps, progress } from "@/lib/checklist";
+import { readSettings } from "@/lib/records";
+import { tickLaunchItem } from "../actions";
 
 export default function ProductPage({ params, searchParams }: PageProps<"/products/[sku]">) {
   return (
@@ -32,16 +36,17 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
   const topic = typeof topicParam === "string" ? topicParam : undefined;
   const family = skuFamily(sku);
 
-  let all, vendorRows, history, log, issueRows, noteRows;
+  let all, vendorRows, history, log, issueRows, noteRows, settings;
   try {
     const db = getDb();
-    [all, vendorRows, history, log, issueRows, noteRows] = await Promise.all([
+    [all, vendorRows, history, log, issueRows, noteRows, { values: settings }] = await Promise.all([
       db.readTable(products),
       db.readTable(vendors),
       db.readTable(cogsHistory),
       db.readTable(changeLog),
       db.readTableIfExists(productIssues),
       readProductNotes(db, family),
+      readSettings(db),
     ]);
   } catch (e) {
     return <SheetError error={e} />;
@@ -71,6 +76,9 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
       <VendorLinks primary={product.values.primaryVendor} subs={product.values.subvendors} known={vendorNames} canView={user.can("vendors.view")} />
       {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
       <OpenIssues sku={sku} rows={issueRows.filter((r) => r.values.sku === sku)} canEdit={user.can("products.edit")} />
+      {product.values.status === "Draft" && (
+        <LaunchChecklist sku={sku} body={String(product.values.launchChecklist ?? "") || checklistFromSteps(settings["products.launchChecklist"] ?? "")} canEdit={user.can("products.edit")} />
+      )}
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
         mode="edit"
@@ -185,6 +193,27 @@ function OpenIssues({ sku, rows, canEdit }: { sku: string; rows: SheetRecord[]; 
       ) : (
         <p className="muted small">None.</p>
       )}
+    </div>
+  );
+}
+
+/** Steps to take a Draft product live (steps from Settings → Products). Shown only while the product is Draft. */
+function LaunchChecklist({ sku, body, canEdit }: { sku: string; body: string; canEdit: boolean }) {
+  const p = progress(body, null);
+  if (!p.total) return null;
+  return (
+    <div className="card launch-checklist">
+      <h3>
+        Launch checklist <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{p.done}/{p.total}</span>
+      </h3>
+      {canEdit ? (
+        <NoteChecklist id={sku} body={body} period={null} action={tickLaunchItem} />
+      ) : (
+        <ul className="checklist">
+          {body.split("\n").map((l, i) => <li key={i}>{l.replace(/^- \[[ xX]\] /, "")}</li>)}
+        </ul>
+      )}
+      <p className="muted small">Shown while the product is Draft. Steps are set in Settings → Products.</p>
     </div>
   );
 }
