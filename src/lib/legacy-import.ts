@@ -1,6 +1,6 @@
 /** Reads the old sheets and writes the import plan into the clean DB. */
 import { legacyCogsHistory, legacyPoLines, legacyProducts, legacyVendors } from "@/schema/legacy";
-import { DB_TABLES, cogsHistory, poLines, products, vendors } from "@/schema/db";
+import { DB_TABLES, cogsHistory, notes, poLines, products, vendors } from "@/schema/db";
 import type { SheetsDb } from "./sheets";
 import type { ImportPlan, LegacyData } from "./migrate";
 
@@ -26,6 +26,7 @@ export async function writeImport(db: SheetsDb, plan: ImportPlan): Promise<strin
     [products, plan.products],
     [vendors, plan.vendors],
     [cogsHistory, plan.cogsHistory],
+    [notes, plan.notes],
   ] as const;
   for (const [table] of targets) {
     const existing = await db.readTable(table);

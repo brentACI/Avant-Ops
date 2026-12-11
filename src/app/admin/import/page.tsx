@@ -54,7 +54,8 @@ async function Preview() {
       </table>
       <p className="muted small">
         Shipping per PO line is taken as the old sheet&apos;s landed cost minus its subtotal, so each line&apos;s landed
-        cost carries over exactly. Order qty, subtotal, landed cost and expected arrival are calculated by the app.
+        cost carries over exactly. Order qty, subtotal, landed cost and expected arrival are calculated by the app, so
+        an old line whose total was typed over shows up as a difference here. Differences don&apos;t block the import.
       </p>
 
       {plan.errors.length > 0 && (

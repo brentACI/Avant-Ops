@@ -6,10 +6,10 @@ Each phase replaces an Apps Script menu only after the app version has handled r
 | --- | --- | --- | --- |
 | 0. Foundation | Schema-checked Sheets layer, IAP sign-in, PO Lines list | – | Done |
 | 1. Deploy | Cloud Run + IAP live for Brent, auto-deploy on merge | – | Done (2026-12-10) |
-| 2. Clean DB + PO editor | Avant Ops Database sheet, import with totals check, PO editor with Change Log | Master PO Lines, manual edits | Built, awaiting import |
-| 3. Reorder | US/NL snapshot with suggested quantities → create Draft PO lines | "Create Draft POs" menu | Planned |
-| 4. PO/RFQ PDFs | Pick a PO, preview, download PDF (costs hidden for RFQ) | PO Automations project | Planned |
-| 5. Products & COGS | Edit product/vendor data with validation, COGS history, Shopify cost sync | Label Generator COGS menus | Planned |
+| 2. Clean DB + PO editor | Avant Ops Database sheet, import with totals check, PO editor with Change Log | Master PO Lines, manual edits | Live (2026-12-10), import pending |
+| 3. Reorder | Stock/sales per warehouse with suggested quantities → Draft POs; New PO | "Create Draft POs" menu | Built (reads the old Inventory Sync tab) |
+| 4. PO/RFQ PDFs | Branded printable PO and RFQ, Save as PDF (costs hidden for RFQ) | PO Automations project | Built |
+| 5. Products & COGS | Edit/create products and vendors, COGS history; Shopify cost sync later | Label Generator COGS menus | Built (no Shopify sync yet) |
 | 6. Labels | Case labels, unit barcodes, OTW upload file, drawn in-app (no outside barcode APIs) | Label Generator label menus | Planned |
 | 7. Scheduled jobs | Inventory/sales refresh and sales emails on Cloud Scheduler | Shopify Daily Automations | Planned |
 
@@ -21,5 +21,6 @@ Each phase replaces an Apps Script menu only after the app version has handled r
 ## Data cleanup (parallel, in the sheets)
 
 - Product List: header row is row 2 with an empty row 1; 7 `#DIV/0!` cells; ~20 rows missing barcode, cost or vendor.
-- Warehouse addresses live in the old PDF script; enter them in the DB's Settings tab before Phase 4.
+- Warehouse addresses live in the old PDF script; enter them on the app's Settings page before sending POs.
+- Product List's "Color Suffix Standards" table becomes a Note on import. Other stray cells (e.g. the UPC generator link) should be copied into Notes by hand.
 - Decide field owners: Shopify owns product names, status and stock; Product MASTER owns cost, vendor, lead time, specs.

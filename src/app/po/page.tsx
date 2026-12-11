@@ -10,7 +10,13 @@ import type { SheetRecord } from "@/schema/types";
 export default function PoLinesPage({ searchParams }: PageProps<"/po">) {
   return (
     <section>
-      <h1>PO Lines</h1>
+      <div className="page-head">
+        <h1>PO Lines</h1>
+        <div className="actions">
+          <Link className="button secondary" href="/reorder">Reorder</Link>
+          <Link className="button" href="/po/new">New PO</Link>
+        </div>
+      </div>
       <Suspense fallback={<p className="muted">Loading from the Avant Ops DB…</p>}>
         <PoLinesTable searchParams={searchParams} />
       </Suspense>

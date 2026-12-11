@@ -30,6 +30,7 @@ export interface ImportPlan {
   products: Values[];
   vendors: Values[];
   cogsHistory: Values[];
+  notes: Values[];
   totals: TotalsRow[];
   /** Fixed automatically; shown so nothing is changed silently. */
   warnings: string[];
@@ -109,7 +110,7 @@ function str(v: CellValue | undefined): string {
   return v === null || v === undefined ? "" : String(v);
 }
 
-export function planPoLines(rows: SheetRecord[], warnings: string[], errors: string[], today: string): {
+export function planPoLines(rows: SheetRecord[], warnings: string[], today: string): {
   lines: Values[];
   totals: TotalsRow[];
 } {
@@ -123,14 +124,14 @@ export function planPoLines(rows: SheetRecord[], warnings: string[], errors: str
     const v = r.values;
     const where = `PO line row ${r.rowNumber} (PO ${str(v.poNumber)}, ${str(v.sku)})`;
     if (!str(v.poNumber) || !str(v.sku)) {
-      errors.push(`${where}: PO # and SKU are both needed.`);
+      warnings.push(`${where}: no PO # or SKU, skipped.`);
       continue;
     }
 
-    const status = normalizeStatus(v.status, PO_STATUSES, PO_STATUS_ALIASES);
+    let status = normalizeStatus(v.status, PO_STATUSES, PO_STATUS_ALIASES);
     if (!status) {
-      errors.push(`${where}: status "${str(v.status)}" isn't one of ${PO_STATUSES.join(", ")}.`);
-      continue;
+      warnings.push(`${where}: status "${str(v.status)}" isn't one of ${PO_STATUSES.join(", ")}, imported as Closed.`);
+      status = "Closed";
     }
 
     let dateCreated = normalizeDate(v.dateCreated);
@@ -220,10 +221,64 @@ const PRODUCT_KEYS = [
   "countryOfOrigin", "hsCode", "customsDescription", "weightLbs", "heightIn", "widthIn", "lengthIn",
 ];
 
+/**
+ * The Product List has reference tables under the products (e.g. "Color Suffix
+ * Standards"), separated by a blank row. Products are the rows above the first gap.
+ */
+export function splitProductRows(rows: SheetRecord[]): { products: SheetRecord[]; reference: SheetRecord[] } {
+  const sorted = [...rows].sort((a, b) => a.rowNumber - b.rowNumber);
+  const gap = sorted.findIndex((r, i) => i > 0 && r.rowNumber !== sorted[i - 1].rowNumber + 1);
+  return gap === -1 ? { products: sorted, reference: [] } : { products: sorted.slice(0, gap), reference: sorted.slice(gap) };
+}
+
+export function productRowsAboveGap(rows: SheetRecord[], warnings: string[]): SheetRecord[] {
+  const { products, reference } = splitProductRows(rows);
+  if (reference.length) {
+    warnings.push(
+      `Product List: stopped at the blank row before row ${reference[0].rowNumber} ("${str(reference[0].values.sku)}"). ` +
+        `The ${reference.length} rows below it are reference notes, not products; they're saved as a Note instead.`,
+    );
+  }
+  return products;
+}
+
+/**
+ * Turns the reference rows under the Product List into a Note. A row with only
+ * a first cell starts a new section ("Color Suffix Standards"); other rows
+ * become "first cell: second cell" lines.
+ */
+export function referenceNotes(rows: SheetRecord[], today: string): Values[] {
+  const { reference } = splitProductRows(rows);
+  if (!reference.length) return [];
+  const lines: string[] = [];
+  for (const r of reference) {
+    const a = str(r.values.sku);
+    const b = str(r.values.name);
+    if (a && !b) lines.push(`${lines.length ? "\n" : ""}${a}`);
+    else if (a) lines.push(`${a}: ${b}`);
+  }
+  const title = str(reference[0].values.name) ? "Product MASTER reference notes" : str(reference[0].values.sku);
+  return [
+    {
+      id: slugify(title),
+      title,
+      category: "Products",
+      body: `Imported from the notes under Product MASTER > Product List.\n\n${lines.join("\n")}`,
+      updatedAt: today,
+      updatedBy: null,
+    },
+  ];
+}
+
+/** "Color Suffix Standards" -> "color-suffix-standards". */
+export function slugify(text: string): string {
+  return text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "note";
+}
+
 export function planProducts(rows: SheetRecord[], warnings: string[]): Values[] {
   const seen = new Set<string>();
   const out: Values[] = [];
-  for (const r of rows) {
+  for (const r of productRowsAboveGap(rows, warnings)) {
     const where = `Product row ${r.rowNumber} (${str(r.values.sku)})`;
     const sku = str(r.values.sku);
     if (seen.has(sku)) {
@@ -276,17 +331,20 @@ export function planCogsHistory(rows: SheetRecord[], warnings: string[]): Values
 export function planImport(data: LegacyData, today: string): ImportPlan {
   const warnings: string[] = [];
   const errors: string[] = [];
-  const { lines, totals } = planPoLines(data.poLines, warnings, errors, today);
+  const { lines, totals } = planPoLines(data.poLines, warnings, today);
+  const productRows = productRowsAboveGap(data.products, []);
   const products = planProducts(data.products, warnings);
   const vendors = planVendors(data.vendors, warnings);
   const cogsHistory = planCogsHistory(data.cogsHistory, warnings);
   totals.push(
-    { label: "Products", legacy: data.products.length, imported: products.length, matches: true },
+    { label: "Products", legacy: productRows.length, imported: products.length, matches: true },
     { label: "Vendors", legacy: data.vendors.length, imported: vendors.length, matches: true },
     { label: "COGS history rows", legacy: data.cogsHistory.length, imported: cogsHistory.length, matches: data.cogsHistory.length === cogsHistory.length },
   );
-  for (const t of totals) {
-    if (!t.matches && t.label !== "PO lines") errors.push(`${t.label} don't match: old sheet ${t.legacy}, import ${t.imported}.`);
-  }
-  return { poLines: lines, products, vendors, cogsHistory, totals, warnings, errors };
+  // Old POs had hand-typed totals here and there; differences are shown, not blocking.
+  warnings.unshift(
+    ...totals.filter((t) => !t.matches).map((t) => `${t.label}: old sheet ${t.legacy}, import ${t.imported}. See the lines listed below.`),
+  );
+  const notes = referenceNotes(data.products, today);
+  return { poLines: lines, products, vendors, cogsHistory, notes, totals, warnings, errors };
 }

@@ -114,6 +114,11 @@ export const PO_EDITABLE_FIELDS = [
   "notes",
 ] as const;
 
+/** Product fields people can edit in the app (everything but the SKU). */
+export const PRODUCT_EDITABLE_FIELDS = products.columns.map((c) => c.key).filter((k) => k !== "sku");
+/** Vendor fields people can edit in the app (everything but the name, which POs refer to). */
+export const VENDOR_EDITABLE_FIELDS = vendors.columns.map((c) => c.key).filter((k) => k !== "name");
+
 export const cogsHistory: TableSchema = {
   name: "COGS History",
   spreadsheet: "db",
@@ -145,6 +150,24 @@ export const settings: TableSchema = {
   ],
 };
 
+/**
+ * The settings the app knows about, with defaults used until a value is saved.
+ * Shown and edited on /settings.
+ */
+export const SETTING_DEFS = [
+  { key: "company.name", label: "Company name (on POs)", default: "Avant Climbing" },
+  { key: "company.address", label: "Company address (on POs)", default: "" },
+  { key: "company.email", label: "PO contact email", default: "" },
+  { key: "warehouse.us", label: "US warehouse ship-to address", default: "" },
+  { key: "warehouse.nl", label: "NL warehouse ship-to address", default: "" },
+  { key: "warehouse.office", label: "Design office ship-to address", default: "" },
+  { key: "po.terms", label: "Terms printed on every PO", default: "" },
+  { key: "reorder.cycleDays", label: "Reorder: days between orders", default: "30" },
+  { key: "reorder.safetyDays", label: "Reorder: safety stock (days of sales)", default: "14" },
+  { key: "reorder.roundTo", label: "Reorder: round up to this many units if a product has no case qty", default: "25" },
+] as const;
+export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
+
 /** Every change made through the app: who, when, what, before and after. Append only. */
 export const changeLog: TableSchema = {
   name: "Change Log",
@@ -163,5 +186,28 @@ export const changeLog: TableSchema = {
   ],
 };
 
+export const NOTE_CATEGORIES = ["Brand", "How-to", "Products", "Vendors", "Shipping", "Other"] as const;
+
+/**
+ * Notes: brand standards, how-tos and reference info that used to live in
+ * stray sheet cells. One row per note; the body is plain text.
+ */
+export const notes: TableSchema = {
+  name: "Notes",
+  spreadsheet: "db",
+  tab: "Notes",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Note ID", type: "string", required: true },
+    { key: "title", header: "Title", type: "string", required: true },
+    { key: "category", header: "Category", type: "enum", options: NOTE_CATEGORIES, required: true },
+    { key: "body", header: "Body", type: "string" },
+    { key: "updatedAt", header: "Last Updated", type: "date" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+  ],
+};
+export const NOTE_EDITABLE_FIELDS = ["title", "category", "body"] as const;
+
 /** Every DB table, in tab order. */
-export const DB_TABLES = [products, vendors, poLines, cogsHistory, settings, changeLog] as const;
+export const DB_TABLES = [products, vendors, poLines, notes, cogsHistory, settings, changeLog] as const;
