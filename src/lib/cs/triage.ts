@@ -126,7 +126,7 @@ Output: reply with only one JSON object, no prose. Either {"notCs": true, "reaso
  "customerName": string,
  "orderId": the Shopify order GID this is about, or null,
  "draft": {"to": customer email, "cc": the address it came in on, "subject": "Re: ...", "body": the reply},
- "attachLogos": true only when the customer asks for Avant's logo or brand files (donation, sponsorship, event, team or shop requests); the app attaches the web and print logos to the reply, so the reply can say they're attached,
+ "attachLogos": true only when the customer asks for Avant's logo or brand files (donation, sponsorship, event, team or shop requests); the app attaches the web, print and black and white logos to the reply, so the reply can say they're attached,
  "actions": [ {"type", "label", "detail", "params"} ],
  "questions": [ questions for Brent the playbook doesn't settle ]
 }

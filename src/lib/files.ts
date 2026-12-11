@@ -7,6 +7,7 @@
  * Paths:
  *   brand/web/<file>     logos for screens and email (PNG, SVG)
  *   brand/print/<file>   logos for print (PDF, EPS, AI, SVG)
+ *   brand/bw/<file>      black and white logos (one-color printing, engraving, stamps)
  *   cs/<ticket>/<file>   files attached to a desk reply
  */
 import { GoogleAuth } from "google-auth-library";
@@ -26,8 +27,8 @@ export interface FileStore {
   remove(path: string): Promise<void>;
 }
 
-export const BRAND_KINDS = ["web", "print"] as const;
-export type BrandKind = (typeof BRAND_KINDS)[number];
+import { BRAND_KINDS, type BrandKind } from "./brand";
+export { BRAND_KINDS, BRAND_LABELS, type BrandKind } from "./brand";
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 /** Gmail takes 25 MB per message; base64 adds a third. */
 export const MAX_ATTACH_TOTAL = 18 * 1024 * 1024;
@@ -43,7 +44,7 @@ export const fileName = (path: string) => path.split("/").pop() ?? path;
 
 /** Only paths the app itself writes: no "..", no leading slash, known top folders. */
 export function validPath(path: string): boolean {
-  return /^(brand\/(web|print)|cs\/[\w-]+)\/[\w.\- ]+$/.test(path) && !path.includes("..");
+  return /^(brand\/(web|print|bw)|cs\/[\w-]+)\/[\w.\- ]+$/.test(path) && !path.includes("..");
 }
 
 export class MemoryFiles implements FileStore {
@@ -123,12 +124,12 @@ export class GcsFiles implements FileStore {
 
 /** Brand assets, web then print. */
 export async function listBrandAssets(store: FileStore): Promise<Record<BrandKind, StoredFile[]>> {
-  const [web, print] = await Promise.all(BRAND_KINDS.map((k) => store.list(`brand/${k}/`)));
-  return { web, print };
+  const [web, print, bw] = await Promise.all(BRAND_KINDS.map((k) => store.list(`brand/${k}/`)));
+  return { web, print, bw };
 }
 
 /**
- * The logos a donation or sponsorship reply gets: one web file and one print file from Brand
+ * The logos a donation or sponsorship reply gets: one web, one print and one black and white file from Brand
  * assets, preferring names with "logo" in them. Empty when there's no storage or no assets.
  */
 export async function brandLogos(store: FileStore | null | undefined): Promise<StoredFile[]> {

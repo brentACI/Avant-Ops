@@ -17,7 +17,8 @@ describe("file storage", () => {
     await s.put("brand/web/banner.png", Buffer.from("b"), "image/png");
     await s.put("brand/web/Avant-logo.png", Buffer.from("l"), "image/png");
     await s.put("brand/print/Avant-logo.pdf", Buffer.from("p"), "application/pdf");
-    expect((await brandLogos(s)).map((f) => f.path)).toEqual(["brand/web/Avant-logo.png", "brand/print/Avant-logo.pdf"]);
+    await s.put("brand/bw/Avant-logo-bw.svg", Buffer.from("k"), "image/svg+xml");
+    expect((await brandLogos(s)).map((f) => f.path)).toEqual(["brand/web/Avant-logo.png", "brand/print/Avant-logo.pdf", "brand/bw/Avant-logo-bw.svg"]);
     expect(await brandLogos(null)).toEqual([]);
   });
 

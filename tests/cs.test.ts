@@ -264,10 +264,11 @@ describe("triage", () => {
     const files = new MemoryFiles();
     await files.put("brand/web/Avant-logo.png", Buffer.from("w"), "image/png");
     await files.put("brand/print/Avant-logo.pdf", Buffer.from("p"), "application/pdf");
+    await files.put("brand/bw/Avant-logo-bw.svg", Buffer.from("k"), "image/svg+xml");
     const ask: typeof demoAsk = async (sys, prompt) => ({ ...((await demoAsk(sys, prompt)) as object), attachLogos: true });
     await triage({ db, shopify: () => shop, mail: () => mail, ask, files: () => files });
     const t = await get(db, "demo-msg-alex");
-    expect(t.draft!.attachments!.map((a) => a.path)).toEqual(["brand/web/Avant-logo.png", "brand/print/Avant-logo.pdf"]);
+    expect(t.draft!.attachments!.map((a) => a.path)).toEqual(["brand/web/Avant-logo.png", "brand/print/Avant-logo.pdf", "brand/bw/Avant-logo-bw.svg"]);
   });
 
   it("makes one ticket from an email that landed in two threads (cc'd to two addresses)", async () => {

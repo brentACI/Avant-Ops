@@ -1,10 +1,9 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/user";
 import { getFiles } from "@/lib/services";
-import { listBrandAssets } from "@/lib/files";
+import { BRAND_KINDS, BRAND_LABELS, listBrandAssets } from "@/lib/files";
 import { BrandFiles, BrandUpload } from "@/components/BrandAssets";
 
 export const metadata: Metadata = { title: "Brand assets" };
@@ -15,11 +14,11 @@ export default function BrandPage() {
     <section>
       <div className="page-head">
         <h1>Brand assets</h1>
-        <Link href="/notes" className="button secondary">← App Notes</Link>
       </div>
       <p className="muted">
         Logos for anyone who asks: donations, sponsorships, events, shops. <strong>Web</strong> is for screens and email (PNG, SVG). <strong>Print</strong> is
-        for printers (PDF, EPS, AI, SVG). The customer service desk attaches one of each when a customer asks for logos.
+        for printers (PDF, EPS, AI, SVG). <strong>Black &amp; white</strong> is one color, for engraving, stamps and one-color printing. The
+        customer service desk attaches one of each when a customer asks for logos.
       </p>
       <Suspense fallback={<p className="muted">Loading files…</p>}>
         <Assets />
@@ -29,7 +28,7 @@ export default function BrandPage() {
 }
 
 async function Assets() {
-  const user = await getCurrentUser("notes.view");
+  const user = await getCurrentUser("settings.edit");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   await connection();
   const store = getFiles();
@@ -42,14 +41,13 @@ async function Assets() {
   } catch (e) {
     return <p className="error">Couldn&apos;t list files: {e instanceof Error ? e.message : String(e)}</p>;
   }
-  const canEdit = user.can("notes.edit");
   return (
     <>
-      {(["web", "print"] as const).map((kind) => (
+      {BRAND_KINDS.map((kind) => (
         <div className="card" key={kind}>
-          <h2>{kind === "web" ? "Web" : "Print"}</h2>
-          <BrandFiles files={assets[kind]} canEdit={canEdit} />
-          {canEdit && <BrandUpload kind={kind} />}
+          <h2>{BRAND_LABELS[kind]}</h2>
+          <BrandFiles files={assets[kind]} canEdit />
+          <BrandUpload kind={kind} />
         </div>
       ))}
     </>

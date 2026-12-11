@@ -12,12 +12,12 @@ export interface BrandResult {
 
 /** Adds files to Brand assets (web or print). Same name replaces the old file. */
 export async function uploadBrandAssets(form: FormData): Promise<BrandResult> {
-  const user = await getCurrentUser("notes.edit");
-  if (!user) return { error: "Your role can't change brand assets. Ask an Avant HQ admin." };
+  const user = await getCurrentUser("settings.edit");
+  if (!user) return { error: "Only admins can change brand assets." };
   const store = getFiles();
   if (!store) return { error: "File storage isn't set up yet (docs/SETUP.md §11)." };
   const kind = String(form.get("kind")) as BrandKind;
-  if (!BRAND_KINDS.includes(kind)) return { error: "Choose Web or Print." };
+  if (!BRAND_KINDS.includes(kind)) return { error: "Choose Web, Print or Black & white." };
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return { error: "Choose a file first." };
   const big = files.find((f) => f.size > MAX_FILE_BYTES);
@@ -28,8 +28,8 @@ export async function uploadBrandAssets(form: FormData): Promise<BrandResult> {
 }
 
 export async function deleteBrandAsset(path: string): Promise<BrandResult> {
-  const user = await getCurrentUser("notes.edit");
-  if (!user) return { error: "Your role can't change brand assets. Ask an Avant HQ admin." };
+  const user = await getCurrentUser("settings.edit");
+  if (!user) return { error: "Only admins can change brand assets." };
   const store = getFiles();
   if (!store || !validPath(path) || !path.startsWith("brand/")) return { error: "That file isn't a brand asset." };
   await store.remove(path);

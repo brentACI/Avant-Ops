@@ -17,10 +17,7 @@ export default function NotesPage({ searchParams }: PageProps<"/notes">) {
     <section>
       <div className="page-head">
         <h1>App Notes</h1>
-        <span className="actions">
-          <Link href="/notes/brand" className="button secondary">Brand assets</Link>
-          <Link href="/notes/new" className="button">New note</Link>
-        </span>
+        <Link href="/notes/new" className="button">New note</Link>
       </div>
       <p className="muted">Brand standards, how-tos, reference info and checklists. Notes assigned to your role come first.</p>
       <Suspense fallback={<p className="muted">Loading notes…</p>}>

@@ -7,6 +7,7 @@
  * people can work the queue at once.
  */
 import { stripSignature } from "@/lib/cs/signature";
+import { BRAND_LABELS } from "@/lib/brand";
 import type { StoredFile } from "@/lib/files";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1011,12 +1012,12 @@ function Attachments(p: {
                 <option value="">Attach a logo…</option>
                 {unused.map((b) => (
                   <option key={b.path} value={b.path}>
-                    {b.path.startsWith("brand/print/") ? "Print" : "Web"}: {b.name}
+                    {BRAND_LABELS[b.path.split("/")[1] as keyof typeof BRAND_LABELS] ?? "Brand"}: {b.name}
                   </option>
                 ))}
               </select>
             )}
-            <a className="hint" href="/notes/brand" target="_blank" rel="noopener noreferrer">Brand assets</a>
+            <a className="hint" href="/settings/brand" target="_blank" rel="noopener noreferrer">Brand assets</a>
           </div>
         ))}
     </div>

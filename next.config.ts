@@ -9,7 +9,11 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "20mb" } },
   async redirects() {
     // Reorder moved into Inventory (the "Create POs" view).
-    return [{ source: "/reorder", destination: "/inventory?view=order", permanent: false }];
+    return [
+      { source: "/reorder", destination: "/inventory?view=order", permanent: false },
+      // Brand assets moved out of App Notes to its own menu item.
+      { source: "/notes/brand", destination: "/settings/brand", permanent: false },
+    ];
   },
 };
 
