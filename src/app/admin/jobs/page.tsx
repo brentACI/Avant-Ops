@@ -70,6 +70,12 @@ async function Jobs() {
             </tr>
           ))}
           <tr>
+            <td><strong>{JOBS["import-3pl-invoices"].title}</strong></td>
+            <td>{JOBS["import-3pl-invoices"].schedule}</td>
+            <td className="wrap small">{JOBS["import-3pl-invoices"].text}</td>
+            <td><RunJobButton job="import-3pl-invoices" emails={false} /></td>
+          </tr>
+          <tr>
             <td><strong>{JOBS["shiphero-po-sync"].title}</strong></td>
             <td>{JOBS["shiphero-po-sync"].schedule}</td>
             <td className="wrap small">{JOBS["shiphero-po-sync"].text}</td>

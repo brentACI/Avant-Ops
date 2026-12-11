@@ -181,6 +181,7 @@ export const SETTING_GROUPS = [
   { id: "products", title: "Products", text: "The launch checklist shown on every Draft product." },
   { id: "sales", title: "Wholesale", text: "The Wholesale tab: follow-up timing and the sample box sent to new shops." },
   { id: "vat", title: "Monthly VAT export", text: "The CSV of last month's EU (NL-fulfilled) orders with their VAT invoice numbers, emailed on the 1st. Same columns as the old VAT Orders Monthly Report sheet." },
+  { id: "fulfillment", title: "Fulfillment costs", text: "Finance → Fulfillment: how 3PL invoices are read and converted." },
   { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, and the Marketing Director cost per week." },
 ] as const;
 
@@ -231,6 +232,8 @@ export const SETTING_DEFS = [
   { key: "sales.sampleCustomer", group: "sales", label: "Sample orders go under this one Shopify customer (your own email), so Shopify's order and shipping emails come to you, never to the shop. Required to send a sample box.", default: "" },
   { key: "sales.sampleShippingUs", group: "sales", label: "Shipping method for US and non-EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
   { key: "sales.sampleShippingEu", group: "sales", label: "Shipping method for EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
+  { key: "fulfillment.eurUsd", group: "fulfillment", label: "EUR → USD rate for the fulfillment dashboard (estimate)", default: "1.08" },
+  { key: "fulfillment.nlQuery", group: "fulfillment", label: "Gmail search that finds 3PL NL invoice emails", default: "from:(klantmail.snelstart.nl OR 3plnl.com) has:attachment (invoice OR factuur)" },
   { key: "vat.to", group: "vat", label: "Send the monthly VAT CSV to (comma-separated emails)", default: "" },
   { key: "vat.cc", group: "vat", label: "CC (e.g. the VAT broker, once you're happy with the file)", default: "" },
   { key: "vat.tag", group: "vat", label: "Order tag that marks EU (NL-fulfilled) orders", default: "NL Fulfillment" },
@@ -682,6 +685,37 @@ export const poEvents: TableSchema = {
   ],
 };
 
+export const FULFILLMENT_CATEGORIES = ["Fulfillment", "Customs", "Broker", "Other"] as const;
+
+/**
+ * Fulfillment cost tracker (roadmap 18): one row per line of a 3PL invoice, read from the invoice
+ * emails (UBL XML when attached, else the PDF read by Claude). NL (3PL Service Netherlands) first.
+ */
+export const fulfillmentInvoiceLines: TableSchema = {
+  name: "Fulfillment Invoice Lines",
+  spreadsheet: "db",
+  tab: "Fulfillment Invoice Lines",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Line ID", type: "string", required: true },
+    { key: "warehouse", header: "Warehouse", type: "string", required: true },
+    { key: "invoiceNumber", header: "Invoice #", type: "string", required: true },
+    { key: "invoiceDate", header: "Invoice Date", type: "date", required: true },
+    { key: "lineNo", header: "Line #", type: "number" },
+    { key: "description", header: "Description", type: "string" },
+    { key: "quantity", header: "Quantity", type: "number" },
+    { key: "unitPrice", header: "Unit Price", type: "number" },
+    { key: "amount", header: "Amount", type: "number", required: true },
+    { key: "currency", header: "Currency", type: "string", required: true },
+    { key: "category", header: "Category", type: "enum", options: FULFILLMENT_CATEGORIES, required: true },
+    { key: "orderRef", header: "Order Ref", type: "string" },
+    { key: "source", header: "Read From", type: "string" },
+    { key: "gmailId", header: "Gmail Message ID", type: "string" },
+    { key: "importedAt", header: "Imported At", type: "string" },
+  ],
+};
+
 export const DB_TABLES = [
   users,
   userPrefs,
@@ -691,6 +725,7 @@ export const DB_TABLES = [
   vendors,
   poLines,
   poEvents,
+  fulfillmentInvoiceLines,
   inventoryInputs,
   shopifyInventory,
   reports,
