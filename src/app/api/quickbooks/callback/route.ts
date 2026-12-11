@@ -3,14 +3,14 @@ import { getCurrentUser } from "@/lib/user";
 import { getDb } from "@/lib/sheets";
 import { logChanges } from "@/lib/changelog";
 import { settings } from "@/schema/db";
-import { qbConnect, qbRedirectUri } from "@/lib/quickbooks";
+import { publicOrigin, qbConnect, qbRedirectUri } from "@/lib/quickbooks";
 
 const STATE_COOKIE = "avant_qb_state";
 
 /** Intuit sends the admin back here with a code and the company id; the tokens go to Secret Manager. */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const back = (q: string) => Response.redirect(new URL(`/settings/connections?${q}`, req.url), 303);
+  const back = (q: string) => Response.redirect(new URL(`/settings/connections?${q}`, publicOrigin(req)), 303);
   const fail = (msg: string) => back(`qbError=${encodeURIComponent(msg)}`);
   const user = await getCurrentUser("settings.edit");
   if (!user) return fail("Only admins can connect QuickBooks.");
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const code = url.searchParams.get("code") ?? "";
   const realm = url.searchParams.get("realmId") ?? "";
   try {
-    await qbConnect(code, realm, qbRedirectUri(url.origin));
+    await qbConnect(code, realm, qbRedirectUri(publicOrigin(req)));
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e));
   }

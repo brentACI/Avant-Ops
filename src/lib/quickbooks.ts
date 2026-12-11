@@ -24,6 +24,18 @@ export interface QbDeps {
 
 const defaults = (): QbDeps => ({ get: getSecret, save: setSecret, fetch: (url, init) => fetch(url, init) });
 
+/**
+ * The app's public address for a request. Behind Cloud Run, req.url says http://0.0.0.0:8080, so it
+ * comes from the forwarded host header (APP_URL wins when set).
+ */
+export function publicOrigin(req: Request): string {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
+  if (!host || /^(0\.0\.0\.0|127\.0\.0\.1)(:|$)/.test(host)) return "https://hq.avantclimbing.com";
+  const proto = req.headers.get("x-forwarded-proto")?.split(",")[0] ?? (/^localhost(:|$)/.test(host) ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
 /** The address Intuit sends Brent back to; it must be listed under Redirect URIs in the Intuit app. */
 export function qbRedirectUri(origin: string): string {
   return `${(process.env.APP_URL || origin).replace(/\/$/, "")}/api/quickbooks/callback`;
