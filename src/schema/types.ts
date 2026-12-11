@@ -15,6 +15,8 @@ export interface ColumnSchema {
   key: string;
   /** Exact header text in the sheet (compared after trimming whitespace). */
   header: string;
+  /** Name shown in the app when it differs from the sheet header (renaming the header would need a sheet change). */
+  label?: string;
   type: ColumnType;
   /** Allowed values when type is "enum". */
   options?: readonly string[];

@@ -36,7 +36,7 @@ export const products: TableSchema = {
     { key: "subvendors", header: "Subvendors", type: "string" },
     { key: "leadTimeDays", header: "Lead Time (days)", type: "number" },
     { key: "unitCost", header: "Unit Cost (USD)", type: "number" },
-    { key: "shippingCostEstimate", header: "Shipping Cost Estimate (USD)", type: "number" },
+    { key: "shippingCostEstimate", header: "Shipping Cost Estimate (USD)", label: "Weighted Shipping Cost (USD)", type: "number" },
     { key: "cogs", header: "COGS (USD)", type: "number" },
     { key: "vendorCostNotes", header: "Vendor Cost Notes", type: "string" },
     { key: "retailPrice", header: "Retail Price (USD)", type: "number" },

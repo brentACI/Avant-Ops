@@ -8,7 +8,7 @@ export function fieldDefs(table: TableSchema, keys: readonly string[], suggestio
     const c = table.columns.find((col) => col.key === key)!;
     return {
       key,
-      label: c.header,
+      label: c.label ?? c.header,
       type: c.type,
       options: c.options,
       required: c.required,

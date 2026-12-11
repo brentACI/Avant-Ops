@@ -14,3 +14,12 @@ describe("subvendors", () => {
     expect(isSubvendorOf({ primaryVendor: "A", subvendors: "A, B" }, "B")).toBe(true);
   });
 });
+
+describe("vendor names with commas", () => {
+  it("keeps quoted names and company suffixes together", () => {
+    expect(splitVendors('"Yiwu Shuoke Crafts Co., Ltd.", Acme')).toEqual(["Yiwu Shuoke Crafts Co., Ltd.", "Acme"]);
+    expect(splitVendors("Yiwu Shuoke Crafts Co., Ltd., Acme")).toEqual(["Yiwu Shuoke Crafts Co., Ltd.", "Acme"]);
+    expect(joinVendors(["Yiwu Shuoke Crafts Co., Ltd.", "Acme"])).toBe('"Yiwu Shuoke Crafts Co., Ltd.", Acme');
+    expect(splitVendors(joinVendors(["X, Inc.", "Y"]))).toEqual(["X, Inc.", "Y"]);
+  });
+});
