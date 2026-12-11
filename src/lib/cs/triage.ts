@@ -219,6 +219,7 @@ export function buildTicket(
     gmailUrl: threadUrl(ctx.mailbox, ctx.threadId),
     threadId: ctx.threadId,
     receivedAt: isNaN(Date.parse(ctx.last.date)) ? new Date().toISOString() : new Date(ctx.last.date).toISOString(),
+    mailId: ctx.last.messageId || undefined,
     draft: body
       ? { to: str(raw.draft?.to, 300) || ctx.customerEmail, cc: str(raw.draft?.cc, 300), subject: str(raw.draft?.subject, 300) || `Re: ${ctx.last.subject}`, body, replyToMessageId: ctx.last.id }
       : undefined,
@@ -226,6 +227,21 @@ export function buildTicket(
     questions: strs(raw.questions, 6, 400),
     answers: [],
   };
+}
+
+/**
+ * A ticket already made from this same email in another thread: the same Message-ID, or (when a
+ * copy was rewritten by forwarding) the same sender within 3 minutes.
+ */
+export function sameEmail(tickets: Ticket[], last: ThreadMessage, customerEmail: string, threadId: string): Ticket | undefined {
+  const at = Date.parse(last.date);
+  return tickets.find((t) => {
+    if (!t.threadId || t.threadId === threadId) return false;
+    if (t.mailId && last.messageId) return t.mailId === last.messageId;
+    if (!customerEmail || t.customer?.email?.toLowerCase() !== customerEmail.toLowerCase()) return false;
+    const was = Date.parse(t.receivedAt ?? "");
+    return !isNaN(at) && !isNaN(was) && Math.abs(at - was) <= 3 * 60_000;
+  });
 }
 
 function threadForClaude(msgs: ThreadMessage[]) {
@@ -256,6 +272,7 @@ export async function triage(deps: TriageDeps): Promise<string> {
   let autos = 0;
   let reopened = 0;
   let archived = 0;
+  let copies = 0;
   const markRechecked = async (id: string) => {
     if (rechecks.has(id)) await saveTicket(deps.db, id, { rechecked: true }, TRIAGE_BY);
   };
@@ -266,6 +283,17 @@ export async function triage(deps: TriageDeps): Promise<string> {
       const last = msgs[msgs.length - 1];
       if (!last || fromUs(last) || known.has(last.id)) continue;
       const customerEmail = customerAddress(last);
+      // The same email can land in two threads (sent to support@ and cc'd to brent@ or orders@, or
+      // forwarded). Its copy joins the ticket already made from it instead of becoming a second one.
+      const original = sameEmail(existing, last, customerEmail, threadId);
+      if (original) {
+        Object.assign(original, await saveTicket(deps.db, original.id, { seenMessageIds: [...(original.seenMessageIds ?? []), last.id].slice(-50) }, TRIAGE_BY));
+        known.add(last.id);
+        await mail.archive(threadId);
+        await mail.label(threadId, TRIAGED_LABEL);
+        copies++;
+        continue;
+      }
       const text = msgs.map((m) => `${m.subject}\n${m.text}`).join("\n");
       const orders = await findOrders(shop, orderNumbers(text), customerEmail, nameOf(last.from));
       const history = existing.filter((t) => t.customer?.email?.toLowerCase() === customerEmail).map((t) => ({ title: t.title, status: t.status, receivedAt: t.receivedAt, actions: (t.actions ?? []).filter((a) => a.state === "done").map((a) => a.label) }));
@@ -376,6 +404,7 @@ export async function triage(deps: TriageDeps): Promise<string> {
   }
   const parts = [`${made} new ticket${made === 1 ? "" : "s"}`, `${skipped} not customer service`];
   if (reopened) parts.push(`${reopened} updated by a new reply`);
+  if (copies) parts.push(`${copies} cop${copies === 1 ? "y" : "ies"} of an email already ticketed archived`);
   if (archived) parts.push(`${archived} "thanks" repl${archived === 1 ? "y" : "ies"} archived`);
   if (autos) parts.push(`${autos} order change${autos === 1 ? "" : "s"} done automatically`);
   if (errors.length) parts.push(`${errors.length} failed: ${errors.slice(0, 3).join(" | ")}`);
