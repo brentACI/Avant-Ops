@@ -82,8 +82,9 @@ and works like the artifact: queue and ticket, draft reply, proposed actions wit
 Undo, $0 replacement orders, order edits and cancels with guardrails, "Update the plan" with Claude.
 
 - Tickets in the "CS Tickets" tab; every approved step is in the Change Log.
-- Triage job `cs-triage` (every 15 minutes) turns new Support / Orders@ / spam mail into tickets with
-  Claude and the playbook. Nothing is sent without someone approving it.
+- Triage job `cs-triage` (every 15 minutes) reads Brent's mailbox (the hub: support@ is forwarded
+  there) and turns new Support / Orders@ / Primary inbox / spam mail into tickets with Claude and the
+  playbook. Replies go out From support@ (`CS_SEND_AS`). Nothing is sent without someone approving it.
 - Guardrail settings (admins): auto-approve (off), edit and cancel windows (3 hours), edit cap $75,
   cancel cap none. These match the artifact's last settings, except auto-approve.
 - Setup: docs/SETUP.md §9 (Gmail read scope, Shopify write scopes, Claude API key, schedule).
@@ -112,6 +113,11 @@ Phases:
 Open: are the product stage names right? Finances checklist Admin-only? (Trello product issues: moved into the app, see 13a.)
 
 ### Later
+
+- Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags
+  customer service mail sent to brent@ or orders@ and forwards it to support@. Then the desk reads
+  support@ alone (`CS_MAILBOX`), so a helper never touches Brent's personal mail. Until then
+  brent@ stays the hub, which is fine for occasional handoffs.
 
 - Talk through desk tickets by voice in Claude (as in the artifact): an app connector (MCP) so a Claude
   voice chat can list tickets, update a plan and approve actions. Until then Claude can read the CS Tickets tab.
