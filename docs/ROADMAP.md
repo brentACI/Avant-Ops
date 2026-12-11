@@ -167,6 +167,28 @@ Phases:
 Settled 2026-12-11: Trello board above; Marketing sees sales only in its weekly report; summary
 recipients are a Setting.
 
+### 15. Claude connector for the desk (added 2026-12-11)
+
+Talk to Claude (chat or voice, on desktop or phone) and work through customer service tickets, as in
+the old desk artifact. The app gets a remote MCP server (`/mcp`) that Brent adds as a custom connector
+in Claude. Tools: list open tickets, read one (summary, facts, draft, actions), edit the draft, answer
+questions / update the plan, approve or skip an action, close or reopen. Each one goes through the same
+code and guardrails as the desk screen and is logged under the signed-in person.
+- Sign-in: Claude's servers can't pass IAP, so `/mcp` needs its own OAuth (Google sign-in, Avant
+  accounts only, same roles) and an IAP exception for that one path.
+- Later: the same connector for other areas (POs, inventory questions, marketing week entry).
+- Until then Claude can read the CS Tickets tab.
+
+### 16. Phone-friendly (added 2026-12-11)
+
+1. Mobile layout: every page usable on an iPhone. Menu collapses to a button, tables turn into cards or
+   scroll sideways with the first column pinned, the desk shows the queue and a ticket one at a time.
+   Start with the desk, Home, Marketing week entry and Inventory.
+2. "Add to Home Screen" app (a PWA: icon, full-screen, stays signed in), so it opens like an app. No
+   App Store needed.
+3. A native iPhone app only if 1–2 fall short (push notifications for new tickets are the likely
+   reason; iPhone web apps can get push too, so test that first).
+
 ### Later
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags
@@ -174,8 +196,6 @@ recipients are a Setting.
   support@ alone (`CS_MAILBOX`), so a helper never touches Brent's personal mail. Until then
   brent@ stays the hub, which is fine for occasional handoffs.
 
-- Talk through desk tickets by voice in Claude (as in the artifact): an app connector (MCP) so a Claude
-  voice chat can list tickets, update a plan and approve actions. Until then Claude can read the CS Tickets tab.
 - Product fields that live only in the app (dimensions, customs data), with an optional push to Shopify per field.
 - Refine ABC tiers (a dominant lone seller can land in C).
 - Transfer ownership of the three old sheets from the personal Gmail account to Workspace, then archive them.
