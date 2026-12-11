@@ -821,3 +821,9 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 }
 
 /* My Gmail */
+.po-details .arrival { display: flex; flex-direction: column; gap: 4px; max-width: 320px; }
+.po-details .arrival-label { font-size: 12px; color: var(--muted); }
+.po-details .arrival-calc { display: inline-block; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #f6f5f3; font-variant-numeric: tabular-nums; }
+.po-details input.overridden { background: #fff4c2; border-color: #d9b100; }
+button.link { background: none; border: 0; padding: 0; color: var(--red-2, #930519); text-decoration: underline; cursor: pointer; font: inherit; }
+td.overridden-cell { background: #fff4c2; }
