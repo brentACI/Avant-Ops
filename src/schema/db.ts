@@ -279,7 +279,9 @@ export const inventoryInputs: TableSchema = {
   ],
 };
 
-export const NOTE_CATEGORIES = ["Brand", "How-to", "Products", "Vendors", "Shipping", "Other"] as const;
+export const NOTE_CATEGORIES = ["Checklist", "Brand", "How-to", "Products", "Vendors", "Shipping", "Accounting", "Other"] as const;
+/** How often a checklist note starts over: ticks from an earlier month no longer count. */
+export const NOTE_REPEATS = ["Monthly"] as const;
 
 /**
  * Notes: brand standards, how-tos and reference info that used to live in
@@ -298,9 +300,11 @@ export const notes: TableSchema = {
     { key: "body", header: "Body", type: "string" },
     { key: "updatedAt", header: "Last Updated", type: "date" },
     { key: "updatedBy", header: "Updated By", type: "string" },
+    { key: "assignedRole", header: "Assigned Role", type: "enum", options: ROLES, addedLater: true },
+    { key: "repeats", header: "Repeats", type: "enum", options: NOTE_REPEATS, addedLater: true },
   ],
 };
-export const NOTE_EDITABLE_FIELDS = ["title", "category", "body"] as const;
+export const NOTE_EDITABLE_FIELDS = ["title", "category", "assignedRole", "repeats", "body"] as const;
 
 /** Product issues (was the Trello "Product Issue Tracker" board): one card per problem to fix on a product. */
 export const ISSUE_PRIORITIES = ["Fix ASAP", "Fix Soon", "Monitor"] as const;
