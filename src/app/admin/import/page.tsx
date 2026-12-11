@@ -31,6 +31,12 @@ export default function ImportPage() {
         Tickets tab are skipped, so it&apos;s safe to run twice.
       </p>
       <TicketImportForm />
+      <h2>Product issues from Trello</h2>
+      <p className="muted">
+        Adds the cards of the Trello &quot;Product Issue Tracker&quot; board export (.json) to Product Issues: the list gives
+        the SKU, the Fix ASAP / Fix Soon / Monitor label the priority, archived cards come in as Done. Safe to run twice.
+      </p>
+      <TicketImportForm kind="issues" />
       <Suspense fallback={<p className="muted">Reading the old sheets…</p>}>
         <Preview />
       </Suspense>

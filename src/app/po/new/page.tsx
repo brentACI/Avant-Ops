@@ -6,6 +6,7 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { fmtMoney } from "@/lib/po";
 import { PoLinesForm, type QtyRow } from "@/components/PoLinesForm";
+import { openIssuesBySku } from "@/lib/issues";
 import { SheetError } from "@/components/SheetError";
 
 export const metadata: Metadata = { title: "New PO" };
@@ -76,7 +77,7 @@ async function NewPo({ searchParams }: { searchParams: PageProps<"/po/new">["sea
       {rows.length === 0 ? (
         <p className="muted">No products list {vendor} as their primary vendor.</p>
       ) : (
-        <PoLinesForm rows={rows} infoHeaders={["Unit cost", "Lead"]} useSelection={false} vendor={vendor} po={po || undefined} showOffice submitLabel={po ? `Add to PO ${po}` : "Create PO"} />
+        <PoLinesForm rows={rows} infoHeaders={["Unit cost", "Lead"]} useSelection={false} vendor={vendor} po={po || undefined} showOffice submitLabel={po ? `Add to PO ${po}` : "Create PO"} issues={await openIssuesBySku(getDb())} />
       )}
     </>
   );

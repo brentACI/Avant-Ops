@@ -1,5 +1,6 @@
 "use client";
 
+import type { EditableTableKey } from "@/lib/editable";
 import { useActionState } from "react";
 import { createRecordAction, saveRecordAction, type ActionResult } from "@/app/products/actions";
 import type { CellValue } from "@/schema/types";
@@ -37,7 +38,7 @@ export function RecordForm({
   readOnly,
 }: {
   mode: "edit" | "create";
-  table: "products" | "vendors" | "notes";
+  table: EditableTableKey;
   id?: string;
   rowNumber?: number;
   fields: FieldDef[];

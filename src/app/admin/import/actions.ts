@@ -8,6 +8,7 @@ import { readLegacy, writeImport } from "@/lib/legacy-import";
 import { todayIso } from "@/lib/forms";
 import { DB_TABLES } from "@/schema/db";
 import { addTickets, parseTicketImport } from "@/lib/cs/store";
+import { addIssues, parseTrelloBoard } from "@/lib/issues";
 
 export interface ImportResult {
   ok: boolean;
@@ -61,6 +62,22 @@ export async function importTickets(_prev: ImportResult | null, form: FormData):
     refresh();
     const skipped = tickets.length - added;
     return { ok: true, message: `Added ${added} ticket${added === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
+  } catch (e) {
+    return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/** Adds product issues from the Trello "Product Issue Tracker" board export (.json). Cards already imported are skipped. */
+export async function importIssues(_prev: ImportResult | null, form: FormData): Promise<ImportResult> {
+  const user = await getCurrentUser("import");
+  if (!user) return { ok: false, message: "Your role doesn't allow this. Ask an Avant HQ admin." };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { ok: false, message: "Choose the Trello .json export first." };
+  if (file.size > 20_000_000) return { ok: false, message: "That file is too big for a Trello board." };
+  try {
+    const { added, skipped } = await addIssues(getDb(), parseTrelloBoard(await file.text()));
+    refresh();
+    return { ok: true, message: `Added ${added} issue${added === 1 ? "" : "s"}${skipped ? `; ${skipped} already there` : ""}.` };
   } catch (e) {
     return { ok: false, message: `Not imported: ${e instanceof Error ? e.message : String(e)}` };
   }

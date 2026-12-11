@@ -2,7 +2,7 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, csTickets, notes, poLines, products, settings, vendors } from "@/schema/db";
+import { DB_TABLES, csTickets, notes, poLines, productIssues, products, settings, vendors } from "@/schema/db";
 import { inventorySync } from "@/schema/legacy";
 import { MemorySheet } from "./memory-sheet";
 import type { TableSchema } from "@/schema/types";
@@ -49,6 +49,12 @@ export function demoSheet(): MemorySheet {
     { id: "color-suffix-standards", title: "Color Suffix Standards", category: "Brand", body: "SKU suffixes for color variants.\n\nBlack: BLK\nSilver / Natural: SLV\nRed: RED\nBlue: BLU", updatedAt: "2026-12-10" },
     { id: "new-product-checklist", title: "New product checklist", category: "How-to", body: "1. Create the product in Shopify.\n2. Add it under Products with unit cost, case qty and barcode.\n3. Generate a UPC-A at https://example.com/upc and set DPI in settings.", updatedAt: "2026-12-10" },
   ];
+  const iss = [
+    { id: "I-1", sku: "1016", title: "Loose threads in Velcro, edges fray", priority: "Fix ASAP", status: "Open", details: "Customer report: 2 months of use.", createdAt: "2025-09-12", createdBy: "Brent (Avant)" },
+    { id: "I-2", sku: "1004", title: "Buckle webbing slips under load", priority: "Fix Soon", status: "Open", assignedRole: "Product developer", createdAt: "2026-07-04" },
+    { id: "I-3", sku: "1025", title: "Rubber clamp mold quality worsening", priority: "Monitor", status: "Open", createdAt: "2026-07-04" },
+    { id: "I-4", sku: "1001", title: "Add country of origin to insert card", priority: "Fix ASAP", status: "Done", createdAt: "2025-09-12", closedAt: "2026-01-12" },
+  ];
   const tabs: Record<string, CellValue[][]> = {};
   for (const t of DB_TABLES) tabs[t.tab] = tab(t, []);
   tabs[products.tab] = tab(products, p);
@@ -56,6 +62,7 @@ export function demoSheet(): MemorySheet {
   tabs[poLines.tab] = tab(poLines, l);
   tabs[settings.tab] = tab(settings, s);
   tabs[notes.tab] = tab(notes, n);
+  tabs[productIssues.tab] = tab(productIssues, iss);
   tabs[inventorySync.tab] = tab(inventorySync, inv);
   tabs[csTickets.tab] = tab(csTickets, demoTickets().map(rowFromTicket));
   return new MemorySheet(tabs);
