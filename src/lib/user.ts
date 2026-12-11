@@ -10,9 +10,9 @@
  * Locally there is no IAP, so DEV_USER_EMAIL stands in.
  */
 import { cache } from "react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { allowedDomain } from "./config";
-import { buildMatrix, permissionsFor, parseRoles, resolveRoles, type AccessMatrix, type Permission, type UserRow } from "./access";
+import { buildMatrix, parseRoles, parseViewAs, permissionsFor, resolveRoles, VIEW_AS_COOKIE, viewAsRoles, type AccessMatrix, type Permission, type UserRow, type ViewAs } from "./access";
 import type { Role } from "@/schema/db";
 
 export interface AppUser {
@@ -21,6 +21,10 @@ export interface AppUser {
   /** True while the Users tab has no admin yet: everyone is an admin. */
   setupMode: boolean;
   can(p: Permission): boolean;
+  /** Set while an admin is previewing the app as someone else: roles and can() are theirs, email stays the admin's. */
+  viewingAs?: ViewAs;
+  /** The signed-in person's own roles (differs from `roles` only while viewing as someone else). */
+  realRoles: Role[];
 }
 
 export function parseIapEmail(headerValue: string | null): string | null {
@@ -42,7 +46,7 @@ export async function getSignedInEmail(): Promise<string | null> {
   return email && isAllowed(email) ? email : null;
 }
 
-const loadAccess = cache(async (): Promise<{ rows: UserRow[]; matrix: AccessMatrix }> => {
+const loadAccess = cache(async (): Promise<{ rows: UserRow[]; matrix: AccessMatrix; names: Record<string, string> }> => {
   // Imported here so code that only parses emails doesn't pull in the Sheets client.
   const { getDb } = await import("./sheets");
   const { users, roleAccess } = await import("@/schema/db");
@@ -51,6 +55,7 @@ const loadAccess = cache(async (): Promise<{ rows: UserRow[]; matrix: AccessMatr
   return {
     rows: u.map((r) => ({ email: String(r.values.email ?? ""), roles: parseRoles(r.values.roles), active: r.values.active !== "No" })),
     matrix: buildMatrix(a.map((r) => r.values)),
+    names: Object.fromEntries(u.filter((r) => r.values.name).map((r) => [String(r.values.email ?? "").toLowerCase(), String(r.values.name)])),
   };
 });
 
@@ -58,10 +63,17 @@ const loadAccess = cache(async (): Promise<{ rows: UserRow[]; matrix: AccessMatr
 export const getAppUser = cache(async (): Promise<AppUser | null> => {
   const email = await getSignedInEmail();
   if (!email) return null;
-  const { rows, matrix } = await loadAccess();
+  const { rows, matrix, names } = await loadAccess();
   const { roles, setupMode } = resolveRoles(email, rows);
+  // "View as": only an admin's cookie counts; anyone else's is ignored.
+  const viewingAs = roles.includes("Admin") ? parseViewAs((await cookies()).get(VIEW_AS_COOKIE)?.value, rows, names) : null;
+  if (viewingAs) {
+    const asRoles = viewAsRoles(viewingAs, rows);
+    const perms = permissionsFor(asRoles, matrix);
+    return { email, roles: asRoles, realRoles: roles, setupMode: false, viewingAs, can: (p) => perms.has(p) };
+  }
   const perms = permissionsFor(roles, matrix);
-  return { email, roles, setupMode, can: (p) => perms.has(p) };
+  return { email, roles, realRoles: roles, setupMode, can: (p) => perms.has(p) };
 });
 
 /**

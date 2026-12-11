@@ -6,6 +6,7 @@ import { adminEmails, AREAS, buildMatrix, parseRoles } from "@/lib/access";
 import { changeLog, ROLES, roleAccess, users } from "@/schema/db";
 import { SheetError } from "@/components/SheetError";
 import { AccessMatrixForm, UserForm } from "@/components/UsersForms";
+import { startViewAsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Users & access" };
 
@@ -46,6 +47,33 @@ async function Users() {
         roles allow. A person with several roles gets the most access any of them gives. Every change is logged in the Change Log.
         {envAdmins.length > 0 && <> Always admins (set on the server): {envAdmins.join(", ")}.</>}
       </p>
+
+      <form action={startViewAsAction} className="viewas-pick">
+        <label htmlFor="viewAs">
+          <strong>View as</strong> <span className="muted small">See the app the way a person or role sees it. A glowing frame shows while you do; Exit is at the bottom.</span>
+        </label>
+        <div>
+          <select id="viewAs" name="viewAs" required defaultValue="">
+            <option value="" disabled>Choose a person or role…</option>
+            <optgroup label="People">
+              {rows
+                .filter((r) => r.values.email && String(r.values.email).toLowerCase() !== me.email)
+                .map((r) => (
+                  <option key={r.rowNumber} value={`user:${String(r.values.email).toLowerCase()}`}>
+                    {String(r.values.name || r.values.email)}
+                    {r.values.active === "No" ? " (inactive)" : ""}
+                  </option>
+                ))}
+            </optgroup>
+            <optgroup label="Roles">
+              {others.map((r) => (
+                <option key={r} value={`role:${r}`}>{r}</option>
+              ))}
+            </optgroup>
+          </select>
+          <button type="submit" className="button secondary">View as</button>
+        </div>
+      </form>
 
       <h2>People</h2>
       <div className="user-list">

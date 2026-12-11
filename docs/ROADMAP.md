@@ -58,6 +58,7 @@ Rollout checklist:
       the run.app URL: a DNS record at the domain host plus a Cloud Run domain mapping or load balancer
       that works with IAP
 - [ ] Verify the signed IAP JWT (`x-goog-iap-jwt-assertion`) instead of trusting the email header
+- Admin "View as" (Users & access): preview the app as one person or one role, with a glowing frame and an Exit button.
 
 ### 9. Remaining scripts
 

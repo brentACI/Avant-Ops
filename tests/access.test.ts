@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMatrix, parseRoles, permissionsFor, resolveRoles, ROLE_DEFAULTS } from "@/lib/access";
+import { buildMatrix, parseRoles, parseViewAs, permissionsFor, resolveRoles, ROLE_DEFAULTS, viewAsRoles } from "@/lib/access";
 
 const row = (email: string, roles: string, active = true) => ({ email, roles: parseRoles(roles), active });
 
@@ -68,5 +68,25 @@ describe("weekly email split bar", () => {
     expect(html).toContain('width="15%"');
     expect(html).toContain('width="13%"');
     expect(splitBar(0, 0, 0)).toBe("");
+  });
+});
+
+
+describe("view as", () => {
+  const rows = [
+    { email: "pat@avantclimbing.com", roles: ["Purchasing" as const, "Customer service" as const], active: true },
+    { email: "old@avantclimbing.com", roles: ["Purchasing" as const], active: false },
+  ];
+  it("reads a role or a person from the cookie, and ignores anything else", () => {
+    expect(parseViewAs("role:Purchasing", rows)).toEqual({ kind: "role", value: "Purchasing", label: "the Purchasing role" });
+    expect(parseViewAs("user:PAT@avantclimbing.com", rows, { "pat@avantclimbing.com": "Pat" })).toEqual({ kind: "user", value: "pat@avantclimbing.com", label: "Pat" });
+    expect(parseViewAs("role:Owner", rows)).toBeNull();
+    expect(parseViewAs("user:someone@else.com", rows)).toBeNull();
+    expect(parseViewAs("garbage", rows)).toBeNull();
+  });
+  it("gives the person's active roles, or none if inactive", () => {
+    expect(viewAsRoles({ kind: "user", value: "pat@avantclimbing.com", label: "" }, rows, [])).toEqual(["Purchasing", "Customer service"]);
+    expect(viewAsRoles({ kind: "user", value: "old@avantclimbing.com", label: "" }, rows, [])).toEqual([]);
+    expect(viewAsRoles({ kind: "role", value: "Customer service", label: "" }, rows, [])).toEqual(["Customer service"]);
   });
 });

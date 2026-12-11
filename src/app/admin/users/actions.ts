@@ -1,12 +1,14 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getDb } from "@/lib/sheets";
-import { getCurrentUser } from "@/lib/user";
+import { getAppUser, getCurrentUser } from "@/lib/user";
 import { allowedDomain } from "@/lib/config";
 import { createRecords, saveRecord } from "@/lib/records";
 import { logChanges } from "@/lib/changelog";
-import { AREAS, ACCESS_LEVELS, buildMatrix, type AccessLevel } from "@/lib/access";
+import { AREAS, ACCESS_LEVELS, buildMatrix, VIEW_AS_COOKIE, type AccessLevel } from "@/lib/access";
 import { todayIso } from "@/lib/forms";
 import { ROLES, roleAccess, users, type Role } from "@/schema/db";
 
@@ -95,3 +97,18 @@ export async function saveAccessAction(_prev: UsersResult | null, form: FormData
   }
 }
 
+
+/** "View as": an admin previews the app as one person or one role (a cookie, 8 hours at most). */
+export async function startViewAsAction(form: FormData): Promise<void> {
+  const me = await getAppUser();
+  if (!me?.realRoles.includes("Admin")) return;
+  const target = String(form.get("viewAs") ?? "");
+  if (!/^(role|user):.+/.test(target)) return;
+  (await cookies()).set(VIEW_AS_COOKIE, target, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 8 * 3600 });
+  redirect("/");
+}
+
+export async function stopViewAsAction(): Promise<void> {
+  (await cookies()).delete(VIEW_AS_COOKIE);
+  redirect("/admin/users");
+}
