@@ -1,7 +1,7 @@
 "use client";
 
 import type { EditableTableKey } from "@/lib/editable";
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
 import { createRecordAction, saveRecordAction, type ActionResult } from "@/app/products/actions";
 import type { CellValue } from "@/schema/types";
 import { MultiPick } from "./MultiPick";
@@ -59,8 +59,22 @@ export function RecordForm({
     mode === "edit" ? saveRecordAction : createRecordAction,
     null,
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  const keys = new Set(fields.map((f) => f.key));
+  const cogsHelper = !readOnly && keys.has("cogs") && keys.has("unitCost") && keys.has("shippingCostEstimate");
+  // "Update to Unit Cost + Shipping" (Brent, 2026-12-11): fills COGS from the two fields as they are on screen.
+  const fillCogs = () => {
+    const el = (k: string) => formRef.current?.elements.namedItem(`f_${k}`) as HTMLInputElement | null;
+    const unit = Number(el("unitCost")?.value || NaN);
+    const ship = Number(el("shippingCostEstimate")?.value || 0);
+    const cogs = el("cogs");
+    if (!cogs || !Number.isFinite(unit)) return;
+    cogs.value = (Math.round((unit + ship) * 100) / 100).toFixed(2);
+    cogs.dispatchEvent(new Event("input", { bubbles: true }));
+    cogs.focus();
+  };
   return (
-    <form action={action} className="card" key={JSON.stringify(values)}>
+    <form action={action} className="card" key={JSON.stringify(values)} ref={formRef}>
       <input type="hidden" name="table" value={table} />
       {mode === "edit" && (
         <>
@@ -101,7 +115,11 @@ export function RecordForm({
             )}
             {mode === "edit" && <input type="hidden" name={`o_${f.key}`} value={str(values[f.key])} />}
           </label>
-        ))}
+        )).flatMap((el, i) =>
+          cogsHelper && fields[i].key === "cogs"
+            ? [el, <div key="cogs-fill" className="cogs-fill"><button type="button" className="secondary" onClick={fillCogs}>Update to Unit Cost + Shipping</button></div>]
+            : [el],
+        )}
       </fieldset>
       {readOnly ? (
         <p className="muted small">View only: your role can&apos;t edit this.</p>

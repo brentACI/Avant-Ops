@@ -6,7 +6,7 @@ export const PRODUCT_COLUMN_KEYS = [
 export type ProductColumn = (typeof PRODUCT_COLUMN_KEYS)[number];
 
 export const PRODUCT_COLUMN_LABELS: Record<ProductColumn, string> = {
-  name: "Name", status: "Status", vendor: "Vendor", barcode: "Unit barcode", caseQty: "Case qty", unitCost: "Unit cost", shipEst: "Ship est.",
+  name: "Name", status: "Status", vendor: "Vendor", barcode: "Unit barcode", caseQty: "Case qty", unitCost: "Unit cost", shipEst: "Weighted ship",
   cogs: "COGS", retail: "Retail", margin: "Margin", leadTime: "Lead time", origin: "Origin", hsCode: "HS code", weight: "Weight (lb)",
   dims: "L × W × H (in)", launchGroup: "Launch group", gaps: "Gaps",
 };

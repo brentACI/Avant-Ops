@@ -61,6 +61,8 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .line { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
 .line-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.cogs-fill { display: flex; align-items: flex-end; }
+.cogs-fill button { font-size: 13px; padding: 8px 10px; white-space: normal; text-align: left; }
 .fields .wide { grid-column: 1 / -1; }
 .line-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .ok { color: #1f6b2e; }

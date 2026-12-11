@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Nav />
           </Suspense>
           <form action="/ask" className="askbar" role="search">
-            <input name="q" type="search" placeholder="Ask a question…" aria-label="Ask Claude a question" enterKeyHint="search" />
+            <input name="q" type="search" placeholder="Ask Claude…" aria-label="Ask Claude a question" enterKeyHint="search" />
           </form>
         </header>
         <UpdateBar />
