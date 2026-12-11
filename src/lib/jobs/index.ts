@@ -96,7 +96,7 @@ export const JOBS = {
   "db-mirror": {
     title: "Copy to the database",
     schedule: "Every morning (in the morning run)",
-    text: "Copies every table from the Google Sheet into the Cloud SQL database (replacing yesterday's copy), so the two can be compared before the app switches over. The Sheet stays the live database.",
+    text: "Copies every table that still lives in the Google Sheet into the Cloud SQL database (replacing yesterday's copy). Tables already moved to the database are copied the other way, so the Sheet stays a faithful, readable copy.",
   },
   backup: {
     title: "Off-site backup",
@@ -154,8 +154,8 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
     case "vat-export":
       return vatExportJob(deps.db, deps.shopify(), deps.mailer);
     case "db-mirror": {
-      const [{ getPool }, { mirrorAll }] = await Promise.all([import("../pg"), import("../pg-mirror")]);
-      return (await mirrorAll(await getPool(), deps.db)).summary;
+      const [{ getPool }, { mirrorAll }, { getSheetsOnlyDb }] = await Promise.all([import("../pg"), import("../pg-mirror"), import("../sheets")]);
+      return (await mirrorAll(await getPool(), getSheetsOnlyDb())).summary;
     }
     case "backup": {
       if (!deps.backupStore) throw new Error("Backups aren't set up in this runner.");

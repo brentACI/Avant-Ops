@@ -20,8 +20,7 @@ export const q = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
 
 export function pgType(c: ColumnSchema): string {
   if (c.type === "number") return "double precision";
-  if (c.type === "date") return "date";
-  return "text";
+  return "text"; // dates too (0002): some hold full timestamps, and the copy must be lossless
 }
 
 /** Bookkeeping columns on every table, ahead of the schema's own. */
@@ -34,8 +33,6 @@ export function createTableSql(t: TableSchema): string {
   return `create table if not exists ${q(pgTable(t))} (\n${cols.join(",\n")}\n);${idx}`;
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 /** A sheet value as Postgres will store it, or a problem when it doesn't fit the column type. */
 export function toPg(c: ColumnSchema, v: CellValue | undefined): { value: string | number | null; problem?: string } {
   if (v === null || v === undefined || v === "") return { value: null };
@@ -43,13 +40,8 @@ export function toPg(c: ColumnSchema, v: CellValue | undefined): { value: string
     const n = typeof v === "number" ? v : Number(String(v).replace(/[$,\s]/g, ""));
     return Number.isFinite(n) ? { value: n } : { value: null, problem: `"${v}" isn't a number` };
   }
-  if (c.type === "date") {
-    const s = String(v).trim();
-    if (DATE.test(s)) return { value: s };
-    const head = s.slice(0, 10);
-    return DATE.test(head) ? { value: head } : { value: null, problem: `"${v}" isn't a date` };
-  }
-  return { value: typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : String(v) };
+  if (c.type === "date") return { value: String(v).trim() };
+  return { value: String(v) }; // booleans as "true"/"false", as the Sheets layer reads them
 }
 
 /** Columns each migration adds, read back from its SQL (for the "schema is covered" test and the status page). */

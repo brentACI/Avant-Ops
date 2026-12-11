@@ -12,6 +12,8 @@
 import { GoogleAuth } from "google-auth-library";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 import { spreadsheetId } from "./config";
+import { getPool, pgAvailable } from "./pg";
+import { parseDbTables, PgTransport, RoutedTransport, TableSources, tabsOf } from "./pg-transport";
 import {
   ConflictError,
   RowMovedError,
@@ -401,8 +403,10 @@ export class SheetsDb {
    * Like every write it re-reads the header row first and places values by
    * header text; rows left over from a longer previous version are blanked.
    */
-  async replaceRows(table: TableSchema, records: Record<string, CellValue>[]): Promise<void> {
-    for (const r of records) {
+  async replaceRows(table: TableSchema, records: Record<string, CellValue>[], opts: { asIs?: boolean } = {}): Promise<void> {
+    // asIs: the rows are already this table's data (copied back from the database), so old values that
+    // today's rules wouldn't accept are kept rather than refused.
+    for (const r of opts.asIs ? [] : records) {
       for (const col of table.columns) {
         const invalid = validateValue(col, r[col.key] ?? null);
         if (invalid) throw new Error(`${table.name}: ${invalid}`);
@@ -555,8 +559,36 @@ export function getDb(): SheetsDb {
       const { demoSheet } = require("./demo") as typeof import("./demo");
       db = new SheetsDb(demoSheet());
     } else {
-      db = new SheetsDb(new GoogleSheetsTransport(), { cacheMs: 20_000 });
+      db = createDb({ cacheMs: 20_000 });
     }
   }
   return db;
+}
+
+/** The table sources (which tables live in Postgres), shared so a switch takes effect at once. */
+export const tableSources = new TableSources(async () => {
+  // Read straight from the Sheet's Settings tab (Settings never moves to Postgres).
+  const { readSettings } = await import("./records");
+  return tabsOf(parseDbTables((await readSettings(getSheetsOnlyDb())).values["db.tables"]));
+});
+
+/**
+ * The app's database: Google Sheets, with tables that have been switched to Postgres (Settings →
+ * Database) read from and written to Postgres first (pg-transport.ts). Without Cloud SQL (demo,
+ * CLOUD_SQL_DISABLED=1) it's plain Sheets.
+ */
+export function createDb(opts: { cacheMs?: number } = {}): SheetsDb {
+  const sheets = new GoogleSheetsTransport();
+  if (!pgAvailable()) return new SheetsDb(sheets, opts);
+  // getSheetsOnlyDb must not use this routed one.
+  return new SheetsDb(new RoutedTransport(sheets, new PgTransport(getPool), tableSources, () => spreadsheetId("db")), opts);
+}
+
+let sheetsOnly: SheetsDb | undefined;
+/** Google Sheets only, never Postgres: for copying between the two. */
+export function getSheetsOnlyDb(): SheetsDb {
+  if (!sheetsOnly) {
+    sheetsOnly = process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production" ? getDb() : new SheetsDb(new GoogleSheetsTransport());
+  }
+  return sheetsOnly;
 }
