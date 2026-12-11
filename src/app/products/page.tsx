@@ -1,3 +1,4 @@
+import { FitTableWrap } from "@/components/FitTableWrap";
 import { ColumnPicker } from "@/components/ColumnPicker";
 import { Fragment, Suspense } from "react";
 import Link from "next/link";
@@ -129,7 +130,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
           )}
         </span>
       </div>
-      <div className="table-wrap">
+      <FitTableWrap>
         <table className="grid products-table">
           <thead>
             <tr>
@@ -150,7 +151,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
             })}
           </tbody>
         </table>
-      </div>
+      </FitTableWrap>
       </form>
     </>
   );
