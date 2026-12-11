@@ -49,8 +49,8 @@ export function BulkEditForm({ rows, fields }: { rows: BulkRow[]; fields: BulkFi
     const common = { name: `c_${i}_${f.key}`, "data-col": f.key, "data-orig": value, defaultValue: value, "aria-label": f.label };
     return f.options ? (
       <select {...common}>
-        {!f.options.includes(value) && <option value={value}>{value || "(blank)"}</option>}
-        {f.options.map((o) => <option key={o}>{o}</option>)}
+        {!f.options.includes(value) && <option value={value}>{value ? `${value} (not in list)` : "(blank)"}</option>}
+        {f.options.map((o) => <option key={o} value={o}>{o || "(none)"}</option>)}
       </select>
     ) : (
       <input {...common} inputMode={f.type === "number" ? "decimal" : undefined} />
@@ -80,7 +80,7 @@ export function BulkEditForm({ rows, fields }: { rows: BulkRow[]; fields: BulkFi
                     {f.options ? (
                       <select data-all={f.key} aria-label={`Value for every ${f.label}`} defaultValue="">
                         <option value="">Choose…</option>
-                        {f.options.map((o) => <option key={o}>{o}</option>)}
+                        {f.options.filter(Boolean).map((o) => <option key={o}>{o}</option>)}
                       </select>
                     ) : (
                       <input data-all={f.key} aria-label={`Value for every ${f.label}`} inputMode={f.type === "number" ? "decimal" : undefined} />

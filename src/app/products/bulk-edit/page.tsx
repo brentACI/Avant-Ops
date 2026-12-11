@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { PRODUCT_EDITABLE_FIELDS, products } from "@/schema/db";
+import { PRODUCT_EDITABLE_FIELDS, products, vendors } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
@@ -29,16 +29,20 @@ async function BulkEdit({ searchParams }: { searchParams: PageProps<"/products/b
   if (!skus.length) {
     return <p className="error">No products chosen. <Link className="po-link" href="/products">Tick products on the Products page</Link>, then press Bulk edit.</p>;
   }
-  let rows;
+  let rows, vendorNames: string[];
   try {
-    rows = await getDb().readTable(products);
+    const db = getDb();
+    const [p, v] = await Promise.all([db.readTable(products), db.readTable(vendors)]);
+    rows = p;
+    vendorNames = v.map((r) => String(r.values.name));
   } catch (e) {
     return <SheetError error={e} />;
   }
   const chosen = skus.flatMap((sku) => rows.filter((r) => String(r.values.sku) === sku));
   const fields = PRODUCT_EDITABLE_FIELDS.map((k) => products.columns.find((c) => c.key === k)!)
-    .filter((c) => !c.readOnly && !["updatedAt", "updatedBy"].includes(c.key))
-    .map((c) => ({ key: c.key, label: c.header, type: c.type, options: c.options }));
+    // Subvendors are a multi-pick: edit them on the product page.
+    .filter((c) => !c.readOnly && !["updatedAt", "updatedBy", "subvendors"].includes(c.key))
+    .map((c) => ({ key: c.key, label: c.header, type: c.type, options: c.key === "primaryVendor" ? ["", ...vendorNames] : c.options }));
   const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
   return (
     <>

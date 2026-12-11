@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
 import { diffForm, INVALID, parseInput, todayIso } from "@/lib/forms";
 import { slugify } from "@/lib/migrate";
+import { hasLookups, lookupProblems, readLookupLists } from "@/lib/lookups";
 import { createRecords, readSettings, saveRecord, setSetting, validateNew } from "@/lib/records";
 import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
 import { nextIssueId } from "@/lib/issues";
@@ -43,6 +44,10 @@ export async function saveRecordAction(_prev: ActionResult | null, form: FormDat
   const record: SheetRecord = { rowNumber: Number(form.get("rowNumber")), values: { [idKey]: String(form.get("id")) } };
   const diff = diffForm(table, fields, form);
   if (diff.errors.length) return { ok: false, message: diff.errors.join(" ") };
+  if (hasLookups(key, Object.keys(diff.changes))) {
+    const problems = lookupProblems(key, diff.changes, await readLookupLists(getDb()));
+    if (problems.length) return { ok: false, message: problems.join(" ") };
+  }
   const n = Object.keys(diff.changes).length;
   if (n === 0) return { ok: true, message: "No changes to save." };
 
@@ -103,7 +108,7 @@ export async function createRecordAction(_prev: ActionResult | null, form: FormD
     }
     Object.assign(values, stamps(table, user.email));
     id = String(values[table.identity[0]] ?? "");
-    const problems = validateNew(table, values, existing);
+    const problems = [...validateNew(table, values, existing), ...(hasLookups(key, Object.keys(values)) ? lookupProblems(key, values, await readLookupLists(db)) : [])];
     if (problems.length) return { ok: false, message: problems.join(" ") };
     await createRecords(db, user.email, table, [values]);
   } catch (e) {
