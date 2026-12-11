@@ -16,9 +16,9 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 5. Products & COGS | Product and vendor editing, COGS History, per-product History, COGS vs Shopify check and push, spreadsheet-style bulk edit with "Apply to all", margin column | Label Generator COGS and "Shopify Sync" menus, COG History onEdit | Live |
 | 6. Labels | Case labels (4×6 in) and unit barcodes (60×25 mm, with or without origin), drawn in the app; one PDF per label with the old file names; ShipHero OTW upload CSV | Label Generator label menus, "Create OTW Upload" | Live (PDF download in PR "stockout-setting") |
 | 7. Shopify + scheduled jobs | Nightly Shopify sync into the DB, daily report on Home and by email, weekly retail email, Scheduled jobs page, Cloud Run job + Cloud Scheduler | Shopify Daily Automations (sync, daily and weekly triggers) | Live; scheduler and the Cloud Build switch in SETUP §8 |
-| 10. Customer Service Desk | Desk at /cs (from the artifact), Claude triage job, guardrailed order changes, permissions change log | Customer Service Desk artifact | In review |
-| 11. Connections + alerts | Settings → Connections: live status dots, write-only API keys in Secret Manager, hourly check that emails admin@ on breakage; renamed Avant HQ | Manual gcloud secret steps | In review |
-| 12. Alert once + menu counts | One email per failure (not hourly); menu badges: open CS tickets, SKUs to order now; Home tiles by role (open tickets for CS; stock tiles need Inventory + POs); Inventory vendor column follows access; CS has no Products access by default | Hourly alerts | In review |
+| 10. Customer Service Desk | Desk at /cs (from the artifact), Claude triage job, guardrailed order changes, permissions change log | Customer Service Desk artifact | Live |
+| 11. Connections + alerts | Settings → Connections: live status dots, write-only API keys in Secret Manager, hourly check that emails admin@ on breakage; renamed Avant HQ | Manual gcloud secret steps | Live |
+| 12. Alert once + menu counts | One email per failure (not hourly); menu badges: open CS tickets, SKUs to order now; Home tiles by role (open tickets for CS; stock tiles need Inventory + POs); Inventory vendor column follows access; CS has no Products access by default | Hourly alerts | Live |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
 
 ### Switch-over checklist (Brent)
@@ -74,7 +74,7 @@ Rollout checklist:
   bigger, separate step.
 - **GMAIL to SHEETS:** Mantas's personal inbox logger. Not planned for the app; it can keep running as is.
 
-### 10. Customer Service Desk (in review)
+### 10. Customer Service Desk (live)
 
 The desk moved from the Claude artifact into the app (`/cs`, open to every role by default). It looks
 and works like the artifact: queue and ticket, draft reply, proposed actions with Approve all / Skip /
@@ -87,6 +87,28 @@ Undo, $0 replacement orders, order edits and cancels with guardrails, "Update th
   cancel cap none. These match the artifact's last settings, except auto-approve.
 - Setup: docs/SETUP.md §9 (Gmail read scope, Shopify write scopes, Claude API key, schedule).
 - Next: replies signed by the agent who sends them, once others use the desk; retire the artifact.
+
+### 13. Ops notes and checklists (from the "Avant Operations Master Notes" Google Doc)
+Rule: **a checklist about one thing lives on that thing; a checklist about the calendar lives in App
+Notes.** Steps the app can check itself (a product is Active in Shopify, a PO exists) tick themselves.
+
+| Checklist in the doc | Goes to |
+| --- | --- |
+| Monthly inventory ordering: placing + receiving | Checklist on each PO page, tied to PO status. "Check open POs vs Shopify" and "add to the Inventory Tracker" drop out (the app is the record). |
+| Product launch (Shopify) | Self-checking launch list on the product page: Active, instructions page live, collections, catalogs. |
+| Product development (1026–1031, Friction Clip) | Product data: a stage (Idea → Prototyping → Sampling → Quoting → Production ordered → Launched), quotes table (vendor, date, qty, unit price, tooling, shipping, total), timeline, dated notes and test results; "In development" filter on Products. |
+| Monthly finances | Recurring App Notes checklist (resets on the 1st, due on Home). Pre-filled: NL fulfilled orders × $17.50 accrual, inventory at COGS + open POs, Shopify payout totals. Journal entry how-tos become Notes pages. |
+| EU B2B wholesale onboarding | App Notes checklist + Roelof's VAT rules as a Notes page. Later: VIES check and Tax ID / tax exempt on the customer (needs `write_customers`). |
+| Shipping revamp, bank changeover | One-off Notes checklists; shipping archived (done), bank changeover open (Backblaze, Allstate left). |
+
+Phases:
+1. Checklists in App Notes (tick, who, when; monthly reset; "due this month" on Home) and move the doc's notes in. Then archive the Google Doc with a link to App Notes.
+2. PO placing/receiving checklist on the PO page.
+3. Product development data (stage, quotes, timeline, notes); move the 1026–1031 notes in.
+4. Self-checking launch checklist (may need the publications read scope).
+5. Automation: Shopify transfer from a PO (transfer scopes already granted), pre-filled finance numbers (payouts read scope), VIES check.
+
+Open: move the Trello product issues tracker onto product pages? Finances checklist Admin-only?
 
 ### Later
 
