@@ -21,7 +21,7 @@ export function MultiPick({ name, value, choices, disabled }: { name: string; va
     <span className={`multi-pick${picked.length ? "" : " is-empty"}`}>
       <input type="hidden" name={name} value={out} />
       {all.length === 0 && <span className="muted small">No vendors yet.</span>}
-      {!open && !picked.length && all.length > 0 && <span className="muted small">None picked.</span>}
+      {!open && !picked.length && all.length > 0 && <span className="muted small">None</span>}
       {shown.map((c) => (
         <button
           key={c}
