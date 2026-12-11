@@ -1,3 +1,4 @@
+import { canSeeNote } from "@/lib/note-access";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -37,7 +38,7 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
   const showArchived = sp.show === "archived";
   let rows;
   try {
-    rows = await getDb().readTable(notes);
+    rows = (await getDb().readTable(notes)).filter((r) => canSeeNote(user, r.values));
   } catch (e) {
     return <SheetError error={e} />;
   }

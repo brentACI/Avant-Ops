@@ -6,6 +6,8 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Permission } from "@/lib/access";
+import { canSeeNote } from "@/lib/note-access";
+import type { Role } from "@/schema/db";
 import type { SheetsDb } from "@/lib/sheets";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 import {
@@ -31,6 +33,8 @@ export interface AskSource {
   table: TableSchema;
   perm: Permission;
   about: string;
+  /** Rows this person may see (e.g. Team Notes assigned to another role are left out). */
+  rows?: (user: Asker, values: Record<string, CellValue>) => boolean;
 }
 
 export const ASK_SOURCES: AskSource[] = [
@@ -47,12 +51,14 @@ export const ASK_SOURCES: AskSource[] = [
   { id: "wholesale_shops", table: shops, perm: "outreach.view", about: "Wholesale shops and leads: status, tier, region, buyer, follow-ups, sample boxes, Shopify order totals" },
   { id: "marketing_weeks", table: marketingWeekly, perm: "marketing.view", about: "Marketing weekly metrics: sales, reach, ad spend, ROAS, costs" },
   { id: "cs_tickets", table: csTickets, perm: "cs.view", about: "Customer service tickets (status, customer, order, title, full ticket JSON)" },
-  { id: "team_notes", table: notes, perm: "notes.view", about: "Team Notes: brand standards, how-tos, checklists" },
+  { id: "team_notes", table: notes, perm: "notes.view", about: "Team Notes: brand standards, how-tos, checklists", rows: canSeeNote },
   { id: "job_runs", table: jobRuns, perm: "jobs.view", about: "History of scheduled job runs" },
 ];
 
 export interface Asker {
   email: string;
+  roles: readonly Role[];
+  setupMode?: boolean;
   can(p: Permission): boolean;
 }
 
@@ -160,7 +166,7 @@ export async function answerQuestion(client: Anthropic, db: SheetsDb, user: Aske
       try {
         let rows = cache.get(src.id);
         if (!rows) {
-          rows = await db.readTableIfExists(src.table);
+          rows = (await db.readTableIfExists(src.table)).filter((r) => !src.rows || src.rows(user, r.values));
           cache.set(src.id, rows);
         }
         read.add(src.table.tab);

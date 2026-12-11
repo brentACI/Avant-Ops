@@ -1,5 +1,6 @@
 "use server";
 
+import { canSeeNote } from "@/lib/note-access";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/sheets";
@@ -60,6 +61,11 @@ export async function saveRecordAction(_prev: ActionResult | null, form: FormDat
   try {
     const db = getDb();
     // COGS History needs the product's name; read it from the row being saved.
+    // A Team Note assigned to another role can't be edited by someone who can't see it.
+    if (key === "notes") {
+      const current = (await db.readTable(table)).find((r) => r.rowNumber === record.rowNumber && r.values[idKey] === record.values[idKey]);
+      if (!current || !canSeeNote(user, current.values)) return NO_USER;
+    }
     if (key === "products") {
       const current = (await db.readTable(table)).find((r) => r.rowNumber === record.rowNumber);
       if (current) record.values = { ...current.values, [idKey]: record.values[idKey] };
