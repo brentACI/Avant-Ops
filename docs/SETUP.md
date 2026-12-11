@@ -232,3 +232,20 @@ go out; the failure still shows on this page and in the Job Runs tab. Schedule t
 ```bash
 run avant-ops-connection-check "5 * * * *" connection-check
 ```
+
+## 11. File storage (brand logos, reply attachments)
+
+App Notes → **Brand assets** keeps logos (web and print), and the desk attaches files to replies (uploads or
+logos; donation and sponsorship replies get the logos on their own). Files live in a private Cloud Storage
+bucket the app's service account can read and write. One time (Cloud Shell, Avant account):
+
+```bash
+gcloud storage buckets create gs://avant-hq-files --project avant-ops --location us-west1 \
+  --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets add-iam-policy-binding gs://avant-hq-files \
+  --member=serviceAccount:avant-ops-app@avant-ops.iam.gserviceaccount.com --role=roles/storage.objectAdmin
+gcloud run services update avant-ops --region us-west1 --update-env-vars FILES_BUCKET=avant-hq-files
+gcloud run jobs update avant-ops-jobs --region us-west1 --update-env-vars FILES_BUCKET=avant-hq-files
+```
+
+Until `FILES_BUCKET` is set, Brand assets and the desk's Attach buttons say storage isn't set up; nothing else changes.

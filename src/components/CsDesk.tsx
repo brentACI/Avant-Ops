@@ -7,6 +7,7 @@
  * people can work the queue at once.
  */
 import { stripSignature } from "@/lib/cs/signature";
+import type { StoredFile } from "@/lib/files";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   approveAllDesk,
@@ -17,6 +18,9 @@ import {
   runDeskAction,
   saveDeskAnswers,
   saveDeskDraft,
+  uploadDeskAttachments,
+  attachBrandAsset,
+  removeDeskAttachment,
   saveDeskSettings,
   setDeskStatus,
   skipDeskAction,
@@ -454,6 +458,10 @@ export function CsDesk({ initial }: { initial: DeskData }) {
               planHint={planHint}
               saveHint={saveHint}
               signedAs={data.signedAs}
+              brandAssets={data.brandAssets}
+              onUpload={(fd) => withBusy(`${t.id}:attach`, async () => apply(await uploadDeskAttachments(t.id, fd)))}
+              onAttachBrand={(path) => withBusy(`${t.id}:attach`, async () => apply(await attachBrandAsset(t.id, path)))}
+              onRemoveAttachment={(path) => withBusy(`${t.id}:attach`, async () => apply(await removeDeskAttachment(t.id, path)))}
               planBusy={planBusy}
               onForm={(f) => {
                 dirty.current = true;
@@ -487,6 +495,10 @@ function TicketView(p: {
   planHint: Hint;
   saveHint: Hint;
   signedAs: string;
+  brandAssets: StoredFile[] | null;
+  onUpload: (fd: FormData) => void;
+  onAttachBrand: (path: string) => void;
+  onRemoveAttachment: (path: string) => void;
   planBusy: boolean;
   onForm: (f: Form) => void;
   onBlurDraft: (k: "to" | "cc" | "subject" | "body") => void;
@@ -649,6 +661,15 @@ function TicketView(p: {
             ))}
             <textarea aria-label="Reply text" value={form.body} readOnly={ro} onChange={(e) => p.onForm({ ...form, body: e.target.value })} onBlur={() => p.onBlurDraft("body")} />
             <div className={`hint${p.saveHint?.warn ? " warn" : ""}`}>{p.saveHint?.text ?? "Edits save when you click away."}</div>
+            <Attachments
+              files={d?.attachments ?? []}
+              brand={p.brandAssets}
+              ro={ro}
+              busy={p.busy.has(`${t.id}:attach`)}
+              onUpload={p.onUpload}
+              onAttachBrand={p.onAttachBrand}
+              onRemove={p.onRemoveAttachment}
+            />
             <div className="signed-as">
               <div className="hint">Your signature is added when you send:</div>
               <pre>{p.signedAs}</pre>
@@ -923,5 +944,81 @@ function SettingsPanel({ settings, onSaved }: { settings: Settings; onSaved: (s:
         </span>
       </div>
     </section>
+  );
+}
+
+const fileHref = (path: string) => `/files/${path.split("/").map(encodeURIComponent).join("/")}`;
+const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** Files on the draft reply: upload from the computer, or pick a logo from Brand assets. */
+function Attachments(p: {
+  files: { path: string; name: string; size: number }[];
+  brand: StoredFile[] | null;
+  ro: boolean;
+  busy: boolean;
+  onUpload: (fd: FormData) => void;
+  onAttachBrand: (path: string) => void;
+  onRemove: (path: string) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const unused = (p.brand ?? []).filter((b) => !p.files.some((f) => f.path === b.path));
+  return (
+    <div className="attachments">
+      {p.files.length > 0 && (
+        <ul className="attach-list">
+          {p.files.map((f) => (
+            <li key={f.path} className="attach-chip">
+              <a href={fileHref(f.path)} target="_blank" rel="noopener noreferrer">📎 {f.name}</a>
+              <span className="hint">{kb(f.size)}</span>
+              {!p.ro && (
+                <button type="button" className="btn ghost" aria-label={`Remove ${f.name}`} disabled={p.busy} onClick={() => p.onRemove(f.path)}>
+                  ✕
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!p.ro &&
+        (p.brand === null ? (
+          <div className="hint">Attachments need file storage, which isn&apos;t set up yet (docs/SETUP.md §11).</div>
+        ) : (
+          <div className="attach-add">
+            <input
+              ref={input}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                if (!files.length) return;
+                const fd = new FormData();
+                files.forEach((f) => fd.append("files", f));
+                p.onUpload(fd);
+                e.target.value = "";
+              }}
+            />
+            <button type="button" className="btn ghost" disabled={p.busy} onClick={() => input.current?.click()}>
+              {p.busy ? "Attaching…" : "Attach file"}
+            </button>
+            {unused.length > 0 && (
+              <select
+                aria-label="Attach a brand asset"
+                value=""
+                disabled={p.busy}
+                onChange={(e) => e.target.value && p.onAttachBrand(e.target.value)}
+              >
+                <option value="">Attach a logo…</option>
+                {unused.map((b) => (
+                  <option key={b.path} value={b.path}>
+                    {b.path.startsWith("brand/print/") ? "Print" : "Web"}: {b.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <a className="hint" href="/notes/brand" target="_blank" rel="noopener noreferrer">Brand assets</a>
+          </div>
+        ))}
+    </div>
   );
 }

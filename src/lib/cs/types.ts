@@ -67,10 +67,18 @@ export interface TicketAction {
   undone?: boolean;
   guardrails?: Guardrail[];
   /** body: the reply text exactly as it went out (mail actions), so a later draft on a reopened ticket can't be mistaken for it. */
-  result?: { text?: string; url?: string | null; draftId?: string; body?: string };
+  result?: { text?: string; url?: string | null; draftId?: string; body?: string; attached?: string[] };
   /** Who approved it and when (the desk is shared, so this is shown on the ticket). */
   by?: string;
   at?: string;
+}
+
+/** A file on a draft reply, kept in file storage (src/lib/files.ts) until the reply is sent. */
+export interface DraftAttachment {
+  path: string;
+  name: string;
+  type: string;
+  size: number;
 }
 
 export interface TicketDraft {
@@ -79,6 +87,7 @@ export interface TicketDraft {
   subject?: string;
   body?: string;
   replyToMessageId?: string;
+  attachments?: DraftAttachment[];
 }
 
 export interface Ticket {

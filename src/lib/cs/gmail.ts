@@ -18,6 +18,7 @@ export interface OutgoingMail {
   body: string;
   /** Gmail message ID (hex) of the message this answers: the reply joins its thread. */
   replyToMessageId?: string;
+  attachments?: { name: string; type: string; data: Buffer }[];
 }
 
 export interface ThreadMessage {
@@ -54,21 +55,38 @@ function encodeHeader(s: string): string {
   return /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
 }
 
-/** Plain-text RFC 822 message, base64url, with reply headers when answering a message. */
-export function rawReply(from: string, fromName: string, mail: OutgoingMail, inReplyTo?: string): string {
-  const lines = [
+const b64lines = (b: Buffer) => b.toString("base64").replace(/.{76}/g, "$&\r\n");
+
+/** RFC 822 message as text: a plain-text body, and multipart/mixed with the files when there are attachments. */
+export function mimeMessage(from: string, fromName: string, mail: OutgoingMail, inReplyTo?: string): string {
+  const head = [
     `From: ${encodeHeader(fromName)} <${from}>`,
     `To: ${mail.to.join(", ")}`,
     ...(mail.cc?.length ? [`Cc: ${mail.cc.join(", ")}`] : []),
     `Subject: ${encodeHeader(mail.subject)}`,
     ...(inReplyTo ? [`In-Reply-To: ${inReplyTo}`, `References: ${inReplyTo}`] : []),
     "MIME-Version: 1.0",
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
-    "",
-    Buffer.from(mail.body, "utf8").toString("base64").replace(/.{76}/g, "$&\r\n"),
   ];
-  return Buffer.from(lines.join("\r\n"), "utf8").toString("base64url");
+  const text = ['Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64lines(Buffer.from(mail.body, "utf8"))];
+  if (!mail.attachments?.length) return [...head, ...text].join("\r\n");
+  const boundary = `avant-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const parts = mail.attachments.flatMap((a) => {
+    const name = encodeHeader(a.name.replace(/["\r\n]/g, ""));
+    return [
+      `--${boundary}`,
+      `Content-Type: ${a.type || "application/octet-stream"}; name="${name}"`,
+      `Content-Disposition: attachment; filename="${name}"`,
+      "Content-Transfer-Encoding: base64",
+      "",
+      b64lines(a.data),
+    ];
+  });
+  return [...head, `Content-Type: multipart/mixed; boundary="${boundary}"`, "", `--${boundary}`, ...text, ...parts, `--${boundary}--`, ""].join("\r\n");
+}
+
+/** The message as base64url, for the Gmail API's "raw" field. */
+export function rawReply(from: string, fromName: string, mail: OutgoingMail, inReplyTo?: string): string {
+  return Buffer.from(mimeMessage(from, fromName, mail, inReplyTo), "utf8").toString("base64url");
 }
 
 interface GmailPart {
@@ -125,21 +143,45 @@ export class GmailDesk implements CsMail {
     return { threadId: m.threadId, inReplyTo: header };
   }
 
+  /**
+   * A message with files goes through Gmail's upload endpoint (multipart: JSON metadata + the
+   * message itself), which takes up to 35 MB; the plain JSON endpoint is meant for small messages.
+   */
+  private async upload<T>(path: string, metadata: object, message: string): Promise<T> {
+    if (!this.mailbox) throw new Error("No desk mailbox: set CS_MAILBOX (or MAIL_FROM). See docs/SETUP.md §9.");
+    const token = await delegatedGmailToken(this.mailbox, [GMAIL_MODIFY]);
+    const boundary = `avant-upload-${Math.random().toString(36).slice(2)}`;
+    const body = [`--${boundary}`, "Content-Type: application/json; charset=UTF-8", "", JSON.stringify(metadata), `--${boundary}`, "Content-Type: message/rfc822", "", message, `--${boundary}--`, ""].join("\r\n");
+    const res = await fetch(`https://gmail.googleapis.com/upload/gmail/v1/users/${encodeURIComponent(this.mailbox)}/${path}?uploadType=multipart`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+      body,
+    });
+    if (!res.ok) throw new Error(`Gmail said HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return (await res.json()) as T;
+  }
+
   async send(mail: OutgoingMail) {
     const { threadId, inReplyTo } = await this.replyHeaders(mail.replyToMessageId);
-    const r = await this.call<{ id: string; threadId: string }>("messages/send", {
-      method: "POST",
-      body: { raw: rawReply(this.from, this.fromName, mail, inReplyTo), ...(threadId ? { threadId } : {}) },
-    });
+    const thread = threadId ? { threadId } : {};
+    const r = mail.attachments?.length
+      ? await this.upload<{ id: string; threadId: string }>("messages/send", thread, mimeMessage(this.from, this.fromName, mail, inReplyTo))
+      : await this.call<{ id: string; threadId: string }>("messages/send", {
+          method: "POST",
+          body: { raw: rawReply(this.from, this.fromName, mail, inReplyTo), ...thread },
+        });
     return { id: r.id, threadId: r.threadId, url: threadUrl(this.mailbox, r.threadId) };
   }
 
   async draft(mail: OutgoingMail) {
     const { threadId, inReplyTo } = await this.replyHeaders(mail.replyToMessageId);
-    const r = await this.call<{ id: string; message: { threadId: string } }>("drafts", {
-      method: "POST",
-      body: { message: { raw: rawReply(this.from, this.fromName, mail, inReplyTo), ...(threadId ? { threadId } : {}) } },
-    });
+    const thread = threadId ? { threadId } : {};
+    const r = mail.attachments?.length
+      ? await this.upload<{ id: string }>("drafts", { message: thread }, mimeMessage(this.from, this.fromName, mail, inReplyTo))
+      : await this.call<{ id: string }>("drafts", {
+          method: "POST",
+          body: { message: { raw: rawReply(this.from, this.fromName, mail, inReplyTo), ...thread } },
+        });
     return { id: r.id, url: `https://mail.google.com/mail/?authuser=${encodeURIComponent(this.mailbox)}#drafts` };
   }
 

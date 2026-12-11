@@ -8,6 +8,7 @@ import type { SheetsDb } from "../sheets";
 import type { ShopifyClient } from "../shopify";
 import { logChanges } from "../changelog";
 import type { CsMail } from "./gmail";
+import type { FileStore } from "../files";
 import { readCsSettings, readTickets, saveTicket } from "./store";
 import { signerFor, signReply } from "./signature";
 import { adminOrderUrl, cancelOrder, checkOpen, DeskError, editOrder, isAmbiguous, zeroDollarOrder } from "./shopify-ops";
@@ -17,6 +18,8 @@ export interface DeskDeps {
   db: SheetsDb;
   shopify: () => ShopifyClient;
   mail: () => CsMail;
+  /** File storage for reply attachments; null when it isn't set up. */
+  files?: () => FileStore | null;
 }
 
 const LOCK_MS = 3 * 60_000;
@@ -99,21 +102,26 @@ export async function runAction(deps: DeskDeps, id: string, i: number, mode: Run
       // Signed by whoever sends it (Users tab name and title), not by whoever the draft was written for.
       const { signature } = await readCsSettings(deps.db);
       const body = signReply(d.body ?? "", signature, await signerFor(deps.db, email));
-      const mail = { to: splitList(d.to), cc: splitList(d.cc), subject: d.subject ?? "", body, replyToMessageId: d.replyToMessageId };
+      const files = d.attachments ?? [];
+      const store = files.length ? deps.files?.() : null;
+      if (files.length && !store) throw new DeskError("This reply has attachments but file storage isn't set up (docs/SETUP.md §11).");
+      const attachments = store ? await Promise.all(files.map(async (f) => ({ name: f.name, ...(await store.get(f.path)) }))) : [];
+      const mail = { to: splitList(d.to), cc: splitList(d.cc), subject: d.subject ?? "", body, replyToMessageId: d.replyToMessageId, attachments };
       if (!mail.to.length) throw new DeskError("The reply has no To address.");
+      const attached = files.length ? files.map((f) => f.name) : undefined;
       const box = deps.mail();
       if (mode === "draft") {
         const r = await box.draft(mail);
-        await set({ state: "done", result: { text: "Saved as a draft in Gmail. Send it from there.", url: r.url, body } });
+        await set({ state: "done", result: { text: "Saved as a draft in Gmail. Send it from there.", url: r.url, body, attached } });
       } else {
         const r = await box.send(mail);
-        await set({ state: "done", result: { text: "Sent.", url: r.url, body } });
+        await set({ state: "done", result: { text: "Sent.", url: r.url, body, attached } });
         const threadId = r.threadId || t.threadId;
         try {
           if (threadId) await box.archive(threadId);
-          await set({ result: { text: "Sent, archived and marked read.", url: r.url, body } });
+          await set({ result: { text: "Sent, archived and marked read.", url: r.url, body, attached } });
         } catch (e) {
-          await set({ result: { text: `Sent. Couldn't archive the thread: ${errText(e, "Gmail")}`, url: r.url, body } });
+          await set({ result: { text: `Sent. Couldn't archive the thread: ${errText(e, "Gmail")}`, url: r.url, body, attached } });
         }
       }
     } else if (a.type === "archive") {

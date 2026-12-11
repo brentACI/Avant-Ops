@@ -7,6 +7,7 @@ import { createShopifyClient, shopifyConfigured, type ShopifyClient } from "./sh
 import { GmailMailer, MemoryMailer, type Mailer } from "./mail";
 import type { JobDeps } from "./jobs";
 import { GmailDesk, type CsMail } from "./cs/gmail";
+import { GcsFiles, MemoryFiles, type FileStore } from "./files";
 import { askClaudeJson, claudeConfigured, type AskJson } from "./cs/claude";
 import type { DeskDeps } from "./cs/run";
 import { delegatedGmailToken } from "./mail";
@@ -19,6 +20,7 @@ const demo = () => process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "pr
 let demoClient: ShopifyClient | undefined;
 let demoMailer: MemoryMailer | undefined;
 let demoDesk: CsMail | undefined;
+let demoFiles: MemoryFiles | undefined;
 
 export function getShopify(): ShopifyClient {
   if (demo()) {
@@ -50,6 +52,28 @@ export function getDeskMail(): CsMail {
   return new GmailDesk();
 }
 
+/**
+ * Brand assets and reply attachments: the FILES_BUCKET Cloud Storage bucket, or memory in demo
+ * mode (seeded with the web logo). Null when no bucket is set up yet.
+ */
+export function getFiles(): FileStore | null {
+  if (demo()) {
+    if (!demoFiles) {
+      demoFiles = new MemoryFiles();
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const fs = require("node:fs") as typeof import("node:fs");
+      try {
+        void demoFiles.put("brand/web/Avant-logo.png", fs.readFileSync(`${process.cwd()}/public/avant-logo.png`), "image/png");
+      } catch {
+        // No logo on disk; the demo starts with no brand assets.
+      }
+    }
+    return demoFiles;
+  }
+  const bucket = process.env.FILES_BUCKET;
+  return bucket ? new GcsFiles(bucket) : null;
+}
+
 /** Claude for the desk (triage, Update the plan); canned answers in demo mode. */
 export function getAsk(): AskJson {
   if (demo()) {
@@ -60,7 +84,7 @@ export function getAsk(): AskJson {
 }
 
 export function deskDeps(): DeskDeps {
-  return { db: getDb(), shopify: getShopify, mail: getDeskMail };
+  return { db: getDb(), shopify: getShopify, mail: getDeskMail, files: getFiles };
 }
 
 /** What's connected, for the Jobs page. */
@@ -78,7 +102,7 @@ export async function connections() {
 export const isDemo = demo;
 
 export function jobDeps(sendEmail = true): JobDeps {
-  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), checks: checkDeps };
+  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps };
 }
 
 const GMAIL_SCOPE = { send: "https://www.googleapis.com/auth/gmail.send", modify: "https://www.googleapis.com/auth/gmail.modify" };
