@@ -44,7 +44,28 @@ async function patchAction(deps: DeskDeps, id: string, i: number, patch: Partial
   const t = await getTicket(deps.db, id);
   const actions = (t.actions ?? []).map((a, j) => (j === i ? { ...a, ...patch } : a));
   const closing = t.status !== "done" && allSettled(actions);
-  return saveTicket(deps.db, id, { actions, ...extra, ...(closing ? { status: "done", closedAt: now() } : {}) }, email);
+  const saved = await saveTicket(deps.db, id, { actions, ...extra, ...(closing ? { status: "done", closedAt: now() } : {}) }, email);
+  if (closing) await archiveThread(deps, saved);
+  return saved;
+}
+
+/** A closed ticket leaves the inbox: its Gmail thread is archived and marked read. Best effort. */
+async function archiveThread(deps: DeskDeps, t: Ticket): Promise<void> {
+  if (!t.threadId) return;
+  try {
+    await deps.mail().archive(t.threadId);
+  } catch {
+    // Closing the ticket matters more; the thread can be archived by hand.
+  }
+}
+
+/** Closes a ticket by hand (Done), archiving and marking its Gmail thread read. */
+export async function closeTicket(deps: DeskDeps, id: string, email: string): Promise<Ticket> {
+  const t = await getTicket(deps.db, id);
+  if (t.status === "done") return t;
+  const saved = await saveTicket(deps.db, id, { status: "done", closedAt: now() }, email);
+  await archiveThread(deps, saved);
+  return saved;
 }
 
 async function log(deps: DeskDeps, email: string, t: Ticket, a: TicketAction, before: string, after: string) {
@@ -86,7 +107,7 @@ export async function runAction(deps: DeskDeps, id: string, i: number, mode: Run
         const threadId = r.threadId || t.threadId;
         try {
           if (threadId) await box.archive(threadId);
-          await set({ result: { text: "Sent and archived.", url: r.url } });
+          await set({ result: { text: "Sent, archived and marked read.", url: r.url } });
         } catch (e) {
           await set({ result: { text: `Sent. Couldn't archive the thread: ${errText(e, "Gmail")}`, url: r.url } });
         }
@@ -95,7 +116,7 @@ export async function runAction(deps: DeskDeps, id: string, i: number, mode: Run
       const threadId = a.params?.threadId || t.threadId;
       if (!threadId) throw new DeskError("No Gmail thread on this ticket.");
       await deps.mail().archive(threadId);
-      await set({ state: "done", result: { text: "Archived." } });
+      await set({ state: "done", result: { text: "Archived and marked read." } });
     } else if (a.type === "shopify_replacement" || a.type === "shopify_order") {
       const r = await zeroDollarOrder(deps.shopify(), a.params ?? {}, a.result?.draftId, async (draftId, name) => {
         await set({ result: { text: `Draft ${name} created, completing…`, draftId } });

@@ -6,7 +6,7 @@ import { demoShopify } from "@/lib/demo-shopify";
 import { demoAsk, demoInbox, demoTickets } from "@/lib/cs/demo";
 import { MemoryDesk, rawReply, messageText } from "@/lib/cs/gmail";
 import { addTickets, csSettingsFrom, readTickets, rowFromTicket, saveTicket, ticketFromRow } from "@/lib/cs/store";
-import { approveAll, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
+import { approveAll, closeTicket, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
 import { BadPlanError, replan, sanitizeActions } from "@/lib/cs/plan";
 import { evaluateGuardrails, allPass, type OrderFacts } from "@/lib/cs/guardrails";
 import { buildTicket, customerAddress, orderNumbers, triage, TRIAGED_LABEL } from "@/lib/cs/triage";
@@ -58,10 +58,18 @@ describe("ticket storage", () => {
 });
 
 describe("running actions", () => {
+  it("closing a ticket by hand archives its thread and marks it read", async () => {
+    const { db, mail, deps } = await desk();
+    const before = await get(db, "demo-maya");
+    const t = await closeTicket(deps, "demo-maya", ME);
+    expect(t.status).toBe("done");
+    expect(mail.archived).toEqual([before.threadId]);
+  });
+
   it("sends the reply, archives the thread and logs it", async () => {
     const { db, mail, deps } = await desk();
     const t = await runAction(deps, "demo-maya", 0, "send", ME);
-    expect(t.actions![0]).toMatchObject({ state: "done", by: ME, result: { text: "Sent and archived." } });
+    expect(t.actions![0]).toMatchObject({ state: "done", by: ME, result: { text: "Sent, archived and marked read." } });
     expect(mail.sent[0]).toMatchObject({ to: ["maya@example.com"], cc: ["support@avantclimbing.com"], subject: "Re: Snack pack drawstring" });
     expect(mail.archived).toEqual(["demo-thread"]);
     const log = await db.readTable(changeLog);
