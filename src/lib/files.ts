@@ -27,9 +27,8 @@ export interface FileStore {
   remove(path: string): Promise<void>;
 }
 
-export const BRAND_KINDS = ["web", "print", "bw"] as const;
-export const BRAND_LABELS: Record<(typeof BRAND_KINDS)[number], string> = { web: "Web", print: "Print", bw: "Black & white" };
-export type BrandKind = (typeof BRAND_KINDS)[number];
+import { BRAND_KINDS, type BrandKind } from "./brand";
+export { BRAND_KINDS, BRAND_LABELS, type BrandKind } from "./brand";
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 /** Gmail takes 25 MB per message; base64 adds a third. */
 export const MAX_ATTACH_TOTAL = 18 * 1024 * 1024;

@@ -7,7 +7,8 @@
  * people can work the queue at once.
  */
 import { stripSignature } from "@/lib/cs/signature";
-import { BRAND_LABELS, type StoredFile } from "@/lib/files";
+import { BRAND_LABELS } from "@/lib/brand";
+import type { StoredFile } from "@/lib/files";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   approveAllDesk,
