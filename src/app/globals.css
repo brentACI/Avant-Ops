@@ -818,3 +818,16 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
   .monthly-report h3 { break-after: avoid; }
   .monthly-report .kpi, .month-chart, .split-bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* My Gmail */
+.mg-bucket { display: inline-flex; align-items: center; gap: 8px; margin: 18px 0 2px; font-size: 1.1rem; }
+details > summary .mg-bucket { display: inline-flex; }
+.mg-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 10px; }
+.mg-item { border-left: 6px solid var(--charcoal); }
+.mg-needs { border-left-color: var(--red); }
+.mg-fyi { border-left-color: #2e7d4f; }
+.mg-filtered { border-left-color: #c9c9cc; }
+.mg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.mg-summary { margin: 6px 0 2px; }
+.mg-actions .row-actions form { display: inline; }
+.mg-reply { margin-top: 8px; }

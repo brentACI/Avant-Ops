@@ -76,7 +76,7 @@ export const JOBS = {
   "cs-triage": {
     title: "Customer service triage",
     schedule: "Every 15 minutes, 6 AM to 10 PM",
-    text: "New customer emails (Support, Orders@, spam) become desk tickets with a draft reply and proposed actions. Nothing is sent.",
+    text: "New customer emails (Support, Orders@, spam) become desk tickets with a draft reply and proposed actions. Then My Gmail sorts the rest of the inbox. Nothing is sent.",
   },
   "connection-check": {
     title: "Connection check",
@@ -213,7 +213,11 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
-      return triage({ db: deps.db, shopify: deps.shopify, mail: deps.deskMail, ask: deps.ask, files: deps.files });
+      const summary = await triage({ db: deps.db, shopify: deps.shopify, mail: deps.deskMail, ask: deps.ask, files: deps.files });
+      // Then My Gmail sorts the rest of the same inbox (CS threads stay on the desk).
+      const { runMyGmail } = await import("../my-gmail-run");
+      const mine = await runMyGmail(deps.db, deps.deskMail(), deps.ask).catch((e) => `My Gmail failed: ${e instanceof Error ? e.message : String(e)}`);
+      return `${summary} ${mine}`;
     }
   }
 }

@@ -199,8 +199,23 @@ export function demoInbox(): MemoryDesk {
   return box;
 }
 
+/** Demo: a few emails in the owner's own inbox, for My Gmail (not in demoInbox, which tests use). */
+export function seedMyGmailDemo(box: MemoryDesk): MemoryDesk {
+  // Brent's own inbox (My Gmail).
+  const mine = (id: string, from: string, subject: string, text: string): ThreadMessage => ({ id, from, to: "brent@avantclimbing.com", cc: "", replyTo: "", subject, date: new Date().toUTCString(), labels: ["INBOX"], text });
+  box.threads["demo-mine-quote"] = [mine("demo-mine-quote-1", "Lily Chen <lily@factory.example>", "Quote for 2,000 Rip-Strip HD", "Hi Brent, attached is our quote for 2,000 Rip-Strip HD at $3.10 each, 35 days. Please confirm the color by Friday so we can book the fabric. Thanks, Lily")];
+  box.threads["demo-mine-payout"] = [mine("demo-mine-payout-1", "Shopify <no-reply@shopify.com>", "Your payout of $4,212.40 is on its way", "Your payout of $4,212.40 has been sent to your bank account ending 1234.")];
+  box.threads["demo-mine-3pl"] = [mine("demo-mine-3pl-1", "3PL Service Netherlands <info@3plnl.example>", "Holiday schedule", "Dear customer, our warehouse is closed Dec 25 and 26. Orders after 12:00 on Dec 24 ship Dec 27.")];
+  return box;
+}
+
 /** Canned "Claude" for demo triage and Update the plan. */
 export const demoAsk: AskJson = async (_system, prompt) => {
+  if (prompt.startsWith("MY GMAIL")) {
+    if (prompt.includes("Quote for 2,000")) return { bucket: "Needs you", summary: "Lily at the factory quoted 2,000 Rip-Strip HD at $3.10 each and needs the color by Friday.", suggestion: "Confirm the color (black) and ask for a proforma invoice.", draft: "Hi Lily,\n\nThanks for the quote. Please go with black. Could you send the proforma invoice?\n\nBrent" };
+    if (prompt.includes("payout")) return { bucket: "Filtered", summary: "Shopify payout of $4,212.40 sent.", suggestion: "Nothing to do.", draft: "" };
+    return { bucket: "FYI", summary: "3PL NL is closed Dec 25 and 26; late Dec 24 orders ship Dec 27.", suggestion: "Nothing to do. Maybe mention it in the holiday banner.", draft: "" };
+  }
   if (prompt.startsWith("MONTHLY REPORT")) {
     return {
       takeaways: [

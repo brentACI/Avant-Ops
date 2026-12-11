@@ -264,7 +264,9 @@ export class MemoryDesk implements CsMail {
     return Object.keys(this.threads).filter((id) => !(this.labels[id] ?? []).includes("Claude-triaged"));
   }
   async thread(threadId: string) {
-    return this.threads[threadId] ?? [];
+    const msgs = this.threads[threadId] ?? [];
+    // Archiving takes the thread out of the inbox, as in Gmail.
+    return this.archived.includes(threadId) ? msgs.map((m) => ({ ...m, labels: m.labels.filter((l) => l !== "INBOX") })) : msgs;
   }
   attachments: Record<string, { name: string; type: string; data: Buffer }[]> = {};
   async attachmentsOf(messageId: string) {

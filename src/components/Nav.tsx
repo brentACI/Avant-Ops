@@ -13,6 +13,8 @@ import { isFollowUpDue } from "@/lib/sales";
 import { pendingWeeks } from "@/lib/marketing";
 import { reportTimeZone } from "@/lib/reports";
 import { NavMenu, type NavEntry } from "@/components/NavMenu";
+import { readMyGmail } from "@/lib/my-gmail";
+import { myGmailOwner } from "@/lib/my-gmail-owner";
 
 type Badge = "tickets" | "toOrder" | "overduePos" | "marketingDue" | "followUps" | SubBadge;
 
@@ -126,5 +128,13 @@ export async function Nav() {
         }),
     };
   });
+  // My Gmail: only the mailbox owner sees it, first, with the emails that need them.
+  if (await myGmailOwner().catch(() => null)) {
+    const needs = await readMyGmail(getDb())
+      .then((xs) => xs.filter((x) => x.status === "open" && x.bucket === "Needs you").length)
+      .catch(() => 0);
+    entries.unshift({ href: "/my-gmail", label: "My Gmail", count: needs || undefined, countTitle: needs ? `${needs} email(s) that need you` : undefined, subs: [] });
+    return <NavMenu total={total + needs} items={entries} />;
+  }
   return <NavMenu total={total} items={entries} />;
 }

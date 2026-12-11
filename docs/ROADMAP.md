@@ -392,6 +392,14 @@ Monday writes a plain copy anyone can open without the app, into a Google Drive 
 - Keeps the last 12 copies (about 6 months) and deletes older ones; the Jobs page shows the last run,
   and a failure emails the alert address.
 
+### 26. My Gmail (added and shipped 2026-12-11)
+
+Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
+- Every inbox thread is sorted by Claude into Needs you / FYI / Filtered, with a one-line summary, a next step and (Needs you) a draft reply.
+- Gmail always wins: archived or deleted in Gmail = done here; a reply kept in the inbox stays a to-do; new mail sorts again. Every app action re-checks the thread first.
+- Runs with cs-triage (every 15 min) and Check inbox now. CS desk threads are skipped.
+- Auto-archive of Filtered mail (label "HQ filtered") is off by default: Settings → My Gmail.
+
 ### Later
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags

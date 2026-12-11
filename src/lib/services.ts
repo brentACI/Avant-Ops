@@ -49,8 +49,8 @@ export function getDeskMail(): CsMail {
   if (demo()) {
     if (!demoDesk) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { demoInbox } = require("./cs/demo") as typeof import("./cs/demo");
-      demoDesk = demoInbox();
+      const { demoInbox, seedMyGmailDemo } = require("./cs/demo") as typeof import("./cs/demo");
+      demoDesk = seedMyGmailDemo(demoInbox());
     }
     return demoDesk;
   }
