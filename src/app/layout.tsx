@@ -1,3 +1,4 @@
+import { UndoListener } from "@/components/UndoListener";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </form>
         </header>
         <UpdateBar />
+        <UndoListener />
         <main className="content">{children}</main>
         <Suspense fallback={null}>
           <ViewAsFrame />

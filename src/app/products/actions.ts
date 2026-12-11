@@ -82,7 +82,7 @@ export async function saveRecordAction(_prev: ActionResult | null, form: FormDat
   }
   refresh();
   if (warning) return { ok: false, message: warning };
-  return { ok: true, message: `Saved ${n} change${n === 1 ? "" : "s"}.` };
+  return { ok: true, message: `Saved ${n} change${n === 1 ? "" : "s"}. Ctrl+Z (outside a box) undoes it.` };
 }
 
 /** Creates one product or vendor, then opens it. */
