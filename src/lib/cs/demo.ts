@@ -212,7 +212,7 @@ export function seedMyGmailDemo(box: MemoryDesk): MemoryDesk {
 /** Canned "Claude" for demo triage and Update the plan. */
 export const demoAsk: AskJson = async (_system, prompt) => {
   if (prompt.startsWith("MY GMAIL")) {
-    if (prompt.includes("Quote for 2,000")) return { bucket: "Needs you", summary: "Lily at the factory quoted 2,000 Rip-Strip HD at $3.10 each and needs the color by Friday.", suggestion: "Confirm the color (black) and ask for a proforma invoice.", draft: "Hi Lily,\n\nThanks for the quote. Please go with black. Could you send the proforma invoice?\n\nBrent" };
+    if (prompt.includes("Quote for 2,000")) return { bucket: "Needs you", summary: "Lily at the factory quoted 2,000 Rip-Strip HD at $3.10 each and needs the color by Friday.", suggestion: "Confirm the color (black) and ask for a proforma invoice.", draft: "Hi Lily,\n\nThanks for the quote. Please go with black. Could you send the proforma invoice?\n\nThanks!" };
     if (prompt.includes("payout")) return { bucket: "Filtered", summary: "Shopify payout of $4,212.40 sent.", suggestion: "Nothing to do.", draft: "" };
     return { bucket: "FYI", summary: "3PL NL is closed Dec 25 and 26; late Dec 24 orders ship Dec 27.", suggestion: "Nothing to do. Maybe mention it in the holiday banner.", draft: "" };
   }

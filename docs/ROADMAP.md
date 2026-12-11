@@ -399,6 +399,7 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 - Gmail always wins: archived or deleted in Gmail = done here; a reply kept in the inbox stays a to-do; new mail sorts again. Every app action re-checks the thread first.
 - Runs with cs-triage (every 15 min) and Check inbox now. CS desk threads are skipped.
 - Auto-archive of Filtered mail (label "HQ filtered") is off by default: Settings → My Gmail.
+- Laid out like the Customer Service Desk: queue tabs (Needs you, FYI, Filtered, Done), the email with what's going on, an editable draft with the signature shown, and proposed actions as rows (Send reply / Save as draft, Archive, move to another list, clear from here). Replies are signed with the sender's signature from Users.
 
 ### Later
 
