@@ -56,18 +56,18 @@ describe("change log", () => {
 });
 
 describe("supplierLines", () => {
-  it("drops address lines that only repeat the name, email or phone", () => {
+  it("keeps name, Attn, email and address: no phone, no parentheses, no repeated ATTN", () => {
     const r = supplierLines({
       name: "Dongguan Gowell Arts & Crafts Co., Ltd.",
       contactName: "Jason Lai - Alibaba",
       email: "jason@dghubin.com",
       phone: "86 137 1196 0014",
-      addressEnglish: "Dongguan Gowell Arts & Crafts Co., Ltd.\nATTN: Jason Lai, Room 501 Waiyun BLDG\nNo. 17-19 Guantai Rd, Nancheng District\nDongguan City, Guangdong Province 523011, China\n+86 13711960014 | jason@dghubin.com",
+      addressEnglish: "Dongguan Gowell Arts & Crafts Co., Ltd.\nATTN: Jason Lai, Room 501 Waiyun BLDG\nNo. 17-19 Guantai Rd, Nancheng District\nDongguan City, Guangdong Province 523011, China\n(Alibaba Reg: Room 501, No. 120 Guantai Road,\nGuancheng Street, Dongguan, Guangdong, CN)\n+86 13711960014 | jason@dghubin.com",
     });
     expect(r.lines).toEqual([
       "Attn: Jason Lai - Alibaba",
-      "jason@dghubin.com | 86 137 1196 0014",
-      "ATTN: Jason Lai, Room 501 Waiyun BLDG",
+      "jason@dghubin.com",
+      "Room 501 Waiyun BLDG",
       "No. 17-19 Guantai Rd, Nancheng District",
       "Dongguan City, Guangdong Province 523011, China",
     ]);

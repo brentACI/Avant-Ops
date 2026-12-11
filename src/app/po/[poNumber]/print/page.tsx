@@ -62,6 +62,7 @@ async function Doc({
   // Per-destination quantity columns only when the order is split.
   const split = shipTo.length > 1;
   const pages = settings["po.requirements"] ? 2 : 1;
+  const docId = `${rfq ? "RFQ" : "PO"} ${poNumber}`;
   const missing = <span className="warn no-print">Add this in Settings</span>;
 
   return (
@@ -151,7 +152,6 @@ async function Doc({
             <div className="po-label">Notes to supplier:</div>
             {rfq ? "Please quote unit price, tooling or mold fees, production lead time and shipping options for the quantities above.\n" : ""}
             {settings["po.terms"]}
-            {settings["po.requirements"] ? `${settings["po.terms"] ? "\n" : ""}See page 2 for Avant PO Requirements.` : ""}
           </div>
           <table className="po-totals">
             <tbody>
@@ -168,14 +168,14 @@ async function Doc({
           </table>
         </div>
 
-        <PoFooter settings={settings} page={1} pages={pages} />
+        <PoFooter settings={settings} page={1} pages={pages} docId={docId} />
       </article>
       {settings["po.requirements"] && (
         <article className="doc po-doc po-sheet">
           <section className="doc-page2">
             <Requirements text={settings["po.requirements"]} company={settings["company.name"]} />
           </section>
-          <PoFooter settings={settings} page={2} pages={pages} />
+          <PoFooter settings={settings} page={2} pages={pages} docId={docId} />
         </article>
       )}
     </>
@@ -189,7 +189,7 @@ function formatDate(iso: string): string {
 }
 
 /** Company line on the left, "Page N of M" on the right, at the foot of each printed page. */
-function PoFooter({ settings, page, pages }: { settings: Record<string, string>; page: number; pages: number }) {
+function PoFooter({ settings, page, pages, docId }: { settings: Record<string, string>; page: number; pages: number; docId: string }) {
   return (
     <footer className="po-footer">
       <div>
@@ -198,8 +198,7 @@ function PoFooter({ settings, page, pages }: { settings: Record<string, string>;
         {settings["company.email"] ? <><br />{settings["company.email"]}</> : null}
       </div>
       <div className="po-footer-right">
-        Page {page} of {pages}
-        {page === 1 && pages > 1 ? <><br />See page 2: PO Requirements</> : null}
+        <strong>{docId}</strong> · Page {page} of {pages}
       </div>
     </footer>
   );
