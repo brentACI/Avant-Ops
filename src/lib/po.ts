@@ -55,3 +55,65 @@ export function fmtMoney(v: unknown): string {
 export function fmtNum(v: unknown): string {
   return typeof v === "number" ? v.toLocaleString("en-US") : String(v ?? "");
 }
+
+/** Next PO number: one more than the highest numeric PO # so far (old ones like "88-OLD" are skipped). */
+export function nextPoNumber(existing: CellValue[]): string {
+  const nums = existing.map((v) => Number(v)).filter((x) => Number.isInteger(x) && x > 0);
+  return String((nums.length ? Math.max(...nums) : 0) + 1);
+}
+
+export interface NewLineInput {
+  sku: string;
+  usQty: number;
+  nlQty: number;
+  officeQty: number;
+}
+
+/**
+ * Builds Draft PO lines from products. Copies the product's current name,
+ * barcodes, case qty, unit cost, lead time and estimated shipping per unit.
+ */
+export function buildPoLines(opts: {
+  poNumber: string;
+  vendor: string;
+  items: NewLineInput[];
+  products: Record<string, CellValue>[];
+  existingLineIds: Set<string>;
+  today: string;
+  email: string;
+}): Record<string, CellValue>[] {
+  const bySku = new Map(opts.products.map((p) => [String(p.sku), p]));
+  return opts.items
+    .filter((i) => i.usQty + i.nlQty + i.officeQty > 0)
+    .map((i) => {
+      const p = bySku.get(i.sku);
+      if (!p) throw new Error(`SKU ${i.sku} isn't in Products.`);
+      let lineId = `${opts.poNumber}-${i.sku}`;
+      for (let k = 2; opts.existingLineIds.has(lineId); k++) lineId = `${opts.poNumber}-${i.sku}-${k}`;
+      opts.existingLineIds.add(lineId);
+      const qty = i.usQty + i.nlQty + i.officeQty;
+      const shipEach = typeof p.shippingCostEstimate === "number" ? p.shippingCostEstimate : null;
+      return {
+        lineId,
+        poNumber: opts.poNumber,
+        sku: i.sku,
+        status: "Draft",
+        vendor: opts.vendor,
+        productName: p.name ?? null,
+        unitBarcode: p.unitBarcode ?? null,
+        caseQty: p.caseQty ?? null,
+        caseIdBarcode: p.caseIdBarcode ?? null,
+        usQty: i.usQty || null,
+        nlQty: i.nlQty || null,
+        officeQty: i.officeQty || null,
+        unitCost: p.unitCost ?? null,
+        shippingCost: shipEach === null ? null : cents(shipEach * qty),
+        leadTimeDays: p.leadTimeDays ?? null,
+        shippingMethod: null,
+        dateCreated: opts.today,
+        lastUpdated: opts.today,
+        updatedBy: opts.email,
+        notes: null,
+      };
+    });
+}

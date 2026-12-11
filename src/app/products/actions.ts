@@ -1,0 +1,123 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { getDb } from "@/lib/sheets";
+import { getCurrentUser } from "@/lib/user";
+import { diffForm, INVALID, parseInput, todayIso } from "@/lib/forms";
+import { slugify } from "@/lib/migrate";
+import { createRecords, readSettings, saveRecord, setSetting, validateNew } from "@/lib/records";
+import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
+import { getColumn } from "@/lib/schema";
+import { SETTING_DEFS } from "@/schema/db";
+import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
+
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+}
+
+/** Last Updated / Updated By, for tables that have them. */
+function stamps(table: TableSchema, email: string): Record<string, CellValue> {
+  const has = (k: string) => table.columns.some((c) => c.key === k);
+  return { ...(has("updatedAt") ? { updatedAt: todayIso() } : {}), ...(has("updatedBy") ? { updatedBy: email } : {}) };
+}
+
+const NO_USER = { ok: false, message: "You need an Avant Climbing Google account to make changes." };
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Saves the changed fields of one product or vendor. */
+export async function saveRecordAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) return NO_USER;
+  const key = form.get("table");
+  if (!isEditableTable(key)) return { ok: false, message: "Unknown table." };
+  const { table, fields } = EDITABLE_TABLES[key];
+
+  const idKey = table.identity[0];
+  const record: SheetRecord = { rowNumber: Number(form.get("rowNumber")), values: { [idKey]: String(form.get("id")) } };
+  const diff = diffForm(table, fields, form);
+  if (diff.errors.length) return { ok: false, message: diff.errors.join(" ") };
+  const n = Object.keys(diff.changes).length;
+  if (n === 0) return { ok: true, message: "No changes to save." };
+
+  let warning: string | null;
+  try {
+    const db = getDb();
+    // COGS History needs the product's name; read it from the row being saved.
+    if (key === "products") {
+      const current = (await db.readTable(table)).find((r) => r.rowNumber === record.rowNumber);
+      if (current) record.values = { ...current.values, [idKey]: record.values[idKey] };
+    }
+    warning = await saveRecord(db, user.email, table, record, { ...diff.changes, ...stamps(table, user.email) }, diff.expected);
+  } catch (e) {
+    return { ok: false, message: msg(e) };
+  }
+  refresh();
+  if (warning) return { ok: false, message: warning };
+  return { ok: true, message: `Saved ${n} change${n === 1 ? "" : "s"}.` };
+}
+
+/** Creates one product or vendor, then opens it. */
+export async function createRecordAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) return NO_USER;
+  const key = form.get("table");
+  if (!isEditableTable(key)) return { ok: false, message: "Unknown table." };
+  const { table, path } = EDITABLE_TABLES[key];
+
+  const values: Record<string, CellValue> = {};
+  const errors: string[] = [];
+  for (const col of table.columns) {
+    const raw = form.get(`f_${col.key}`);
+    if (raw === null) continue;
+    const v = parseInput(col.type, String(raw));
+    if (v === INVALID) errors.push(`${getColumn(table, col.key).header} must be a number.`);
+    else values[col.key] = v;
+  }
+  if (errors.length) return { ok: false, message: errors.join(" ") };
+
+  let id = "";
+  try {
+    const db = getDb();
+    const existing = await db.readTable(table);
+    if (key === "notes") {
+      // Notes get a readable id from the title: "color-suffix-standards", "-2" if taken.
+      const base = slugify(String(values.title ?? ""));
+      const taken = new Set(existing.map((r) => String(r.values.id)));
+      let nid = base;
+      for (let k = 2; taken.has(nid); k++) nid = `${base}-${k}`;
+      values.id = nid;
+    }
+    Object.assign(values, stamps(table, user.email));
+    id = String(values[table.identity[0]] ?? "");
+    const problems = validateNew(table, values, existing);
+    if (problems.length) return { ok: false, message: problems.join(" ") };
+    await createRecords(db, user.email, table, [values]);
+  } catch (e) {
+    return { ok: false, message: msg(e) };
+  }
+  redirect(`${path}/${encodeURIComponent(id)}`);
+}
+
+/** Saves every changed setting on the Settings page. */
+export async function saveSettingsAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) return NO_USER;
+  try {
+    const db = getDb();
+    const { records } = await readSettings(db);
+    let n = 0;
+    for (const d of SETTING_DEFS) {
+      const next = String(form.get(`f_${d.key}`) ?? "").trim();
+      const before = String(form.get(`o_${d.key}`) ?? "");
+      if (next === before.trim()) continue;
+      await setSetting(db, user.email, d.key, next, before, records);
+      n++;
+    }
+    refresh();
+    return { ok: true, message: n ? `Saved ${n} setting${n === 1 ? "" : "s"}.` : "No changes to save." };
+  } catch (e) {
+    return { ok: false, message: msg(e) };
+  }
+}

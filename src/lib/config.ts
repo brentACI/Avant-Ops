@@ -10,7 +10,7 @@ const ENV_BY_SPREADSHEET: Record<SpreadsheetKey, string> = {
 /** Looks up a spreadsheet ID from the environment (see .env.example). */
 export function spreadsheetId(key: SpreadsheetKey): string {
   const envName = ENV_BY_SPREADSHEET[key];
-  const id = process.env[envName];
+  const id = process.env[envName] ?? (process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production" ? "demo" : undefined);
   if (!id) {
     throw new Error(`Missing environment variable ${envName}. See .env.example and docs/SETUP.md.`);
   }

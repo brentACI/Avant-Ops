@@ -8,8 +8,8 @@ export function ImportButton({ disabled }: { disabled: boolean }) {
   return (
     <form action={action} className="import">
       <label>
-        <input type="checkbox" name="confirm" value="yes" disabled={disabled} /> The totals above match, import into the
-        Avant Ops DB
+        <input type="checkbox" name="confirm" value="yes" disabled={disabled} /> I&apos;ve checked the totals and cleanups above. Import
+        into the Avant Ops Database
       </label>
       <button type="submit" disabled={disabled || pending}>{pending ? "Importing…" : "Import"}</button>
       {state && (

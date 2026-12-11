@@ -45,7 +45,14 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
 
   return (
     <>
-      <h1>PO {poNumber}</h1>
+      <div className="page-head">
+        <h1>PO {poNumber}</h1>
+        <div className="actions">
+          <Link className="button secondary" href={`/po/new?po=${encodeURIComponent(poNumber)}`}>Add lines</Link>
+          <Link className="button secondary" href={`/po/${encodeURIComponent(poNumber)}/print?type=rfq`}>RFQ</Link>
+          <Link className="button" href={`/po/${encodeURIComponent(poNumber)}/print`}>Print / PDF</Link>
+        </div>
+      </div>
       <p className="muted">
         {vendors} · {lines.length} line{lines.length === 1 ? "" : "s"} · {totals.orderQty.toLocaleString("en-US")} units ·{" "}
         {fmtMoney(totals.landed)} landed · Status: {statuses.join(" / ")}

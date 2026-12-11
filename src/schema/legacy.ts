@@ -108,3 +108,26 @@ export const legacyCogsHistory: TableSchema = {
     { key: "notes", header: "Vendor Cost Notes", type: "string" },
   ],
 };
+
+/**
+ * Avant Inventory Snapshot > Inventory Sync. Written by the old "Shopify Daily
+ * Automations" script from Shopify stock and sales. The Reorder screen reads it
+ * until the Shopify sync moves into the app (roadmap phase 7).
+ */
+export const inventorySync: TableSchema = {
+  name: "Inventory Sync",
+  spreadsheet: "inventorySnapshot",
+  tab: "Inventory Sync",
+  headerRow: 1,
+  identity: ["sku"],
+  columns: [
+    { key: "sku", header: "SKU (Synced from Shopify)", type: "string", required: true, readOnly: true },
+    { key: "name", header: "Product Name (Synced from Shopify)", type: "string", readOnly: true },
+    { key: "usAvailable", header: "US Availability (Synced from Shopify)", type: "number", readOnly: true },
+    { key: "nlAvailable", header: "NL Availability (Synced from Shopify)", type: "number", readOnly: true },
+    { key: "usSales90", header: "US Fulfilled 90 Day Sales (Synced from Shopify)", type: "number", readOnly: true },
+    { key: "nlSales90", header: "NL Fulfilled 90 Day Sales (Synced from Shopify)", type: "number", readOnly: true },
+    { key: "updatedAt", header: "Updated At (Synced from Shopify)", type: "string", readOnly: true },
+    { key: "status", header: "Product Status (Synced from Shopify)", type: "string", readOnly: true },
+  ],
+};
