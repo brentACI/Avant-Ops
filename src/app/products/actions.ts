@@ -14,6 +14,7 @@ import { nextIssueId } from "@/lib/issues";
 import { getColumn } from "@/lib/schema";
 import { products, SETTING_DEFS } from "@/schema/db";
 import { syncLeadTimes } from "@/lib/po-sync";
+import { groupChecklist, launchSiblings } from "@/lib/product-notes";
 import { checklistFromSteps, setItem } from "@/lib/checklist";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 
@@ -168,10 +169,14 @@ export async function tickLaunchItem(form: FormData): Promise<void> {
   const [rows, { values: settings }] = await Promise.all([db.readTable(products), readSettings(db)]);
   const record = rows.find((r) => r.values.sku === sku);
   if (!record || !Number.isInteger(line)) return;
-  const saved = String(record.values.launchChecklist ?? "");
-  const body = saved || checklistFromSteps(settings["products.launchChecklist"] ?? "");
+  // One checklist per launch group: a tick on 1026-RED ticks it for 1026-BLK too (Brent, 2026-12-11).
+  const { body } = groupChecklist(rows.map((r) => r.values), sku, checklistFromSteps(settings["products.launchChecklist"] ?? ""));
   const next = setItem(body, line, text, done, user.email, todayIso());
-  if (next === null || next === saved) return;
-  await saveRecord(db, user.email, products, record, { launchChecklist: next }, { launchChecklist: record.values.launchChecklist ?? null });
+  if (next === null || next === body) return;
+  const kin = new Set(launchSiblings(rows.map((r) => r.values), sku).map((v) => String(v.sku)));
+  for (const r of rows.filter((x) => x.values.sku === sku || kin.has(String(x.values.sku)))) {
+    if (String(r.values.launchChecklist ?? "") === next) continue;
+    await saveRecord(db, user.email, products, r, { launchChecklist: next }, { launchChecklist: r.values.launchChecklist ?? null });
+  }
   refresh();
 }
