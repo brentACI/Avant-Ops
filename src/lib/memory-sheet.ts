@@ -1,4 +1,4 @@
-import type { SheetsTransport, ValueRange } from "./sheets";
+import type { SheetsTransport, TabProtection, ValueRange } from "./sheets";
 import type { CellValue } from "@/schema/types";
 
 /**
@@ -40,6 +40,14 @@ export class MemorySheet implements SheetsTransport {
     const { tab } = this.parse(range);
     this.rows(tab).push(...values);
     this.appends.push({ tab, values });
+  }
+  protectedTabs = new Set<string>();
+  async getTabProtections(): Promise<TabProtection[]> {
+    return Object.keys(this.tabs).map((title, i) => ({ title, sheetId: i, protectedWholeTab: this.protectedTabs.has(title) }));
+  }
+  async addEditWarnings(_id: string, sheetIds: number[]) {
+    const titles = Object.keys(this.tabs);
+    for (const i of sheetIds) this.protectedTabs.add(titles[i]);
   }
   async getSheetTitles() {
     return Object.keys(this.tabs);

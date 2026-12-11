@@ -12,7 +12,7 @@ export function SettingsForm({ defs, values }: { defs: { key: string; label: str
           <label key={d.key} className="wide">
             {d.label}
             {d.multiline ? (
-              <textarea name={`f_${d.key}`} rows={3} defaultValue={values[d.key]} />
+              <textarea name={`f_${d.key}`} rows={d.key === "po.requirements" ? 18 : d.key.startsWith("warehouse.") || d.key === "company.billTo" ? 7 : 3} defaultValue={values[d.key]} />
             ) : (
               <input name={`f_${d.key}`} defaultValue={values[d.key]} />
             )}

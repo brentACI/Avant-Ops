@@ -7,6 +7,7 @@ import { todayIso } from "@/lib/forms";
 import { fmtNum } from "@/lib/po";
 import { SheetError } from "@/components/SheetError";
 import { ImportButton } from "@/components/ImportButton";
+import { ProtectTabsButton } from "@/components/ProtectTabsButton";
 
 export default function ImportPage() {
   return (
@@ -16,6 +17,12 @@ export default function ImportPage() {
         Reads Product MASTER and the PO Tracker (read only, nothing in them changes) and shows what would go into the
         Avant Ops DB. Nothing is written until you press Import, and it only runs into an empty DB.
       </p>
+      <h2>Tab warnings</h2>
+      <p className="muted">
+        Puts &quot;show a warning when editing&quot; on every tab of the Avant Ops Database, so a hand edit in Sheets
+        asks first. The app&apos;s own saves aren&apos;t affected. Safe to press again; protected tabs are skipped.
+      </p>
+      <ProtectTabsButton />
       <Suspense fallback={<p className="muted">Reading the old sheets…</p>}>
         <Preview />
       </Suspense>

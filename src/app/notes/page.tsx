@@ -6,13 +6,13 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 
-export const metadata: Metadata = { title: "Notes" };
+export const metadata: Metadata = { title: "App Notes" };
 
 export default function NotesPage({ searchParams }: PageProps<"/notes">) {
   return (
     <section>
       <div className="page-head">
-        <h1>Notes</h1>
+        <h1>App Notes</h1>
         <Link href="/notes/new" className="button">New note</Link>
       </div>
       <p className="muted">Brand standards, how-tos and reference info, in one place instead of stray sheet cells.</p>

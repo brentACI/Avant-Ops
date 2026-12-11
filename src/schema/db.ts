@@ -155,13 +155,15 @@ export const settings: TableSchema = {
  * Shown and edited on /settings.
  */
 export const SETTING_DEFS = [
-  { key: "company.name", label: "Company name (on POs)", default: "Avant Climbing" },
-  { key: "company.address", label: "Company address (on POs)", default: "" },
-  { key: "company.email", label: "PO contact email", default: "" },
-  { key: "warehouse.us", label: "US warehouse ship-to address", default: "" },
-  { key: "warehouse.nl", label: "NL warehouse ship-to address", default: "" },
-  { key: "warehouse.office", label: "Design office ship-to address", default: "" },
-  { key: "po.terms", label: "Terms printed on every PO", default: "" },
+  { key: "company.name", label: "Company name (PO header)", default: "Avant Climbing Innovations" },
+  { key: "company.address", label: "Company address (PO footer)", default: "" },
+  { key: "company.email", label: "Company email (PO footer)", default: "" },
+  { key: "company.billTo", label: "Bill to (printed on every PO)", default: "" },
+  { key: "warehouse.us", label: "Ship to: US warehouse", default: "" },
+  { key: "warehouse.nl", label: "Ship to: EU warehouse (NL)", default: "" },
+  { key: "warehouse.office", label: "Ship to: US design office", default: "" },
+  { key: "po.terms", label: "Notes to supplier (printed on every PO and RFQ)", default: "" },
+  { key: "po.requirements", label: "PO Requirements (printed as page 2 of every PO and RFQ)", default: "" },
   { key: "reorder.cycleDays", label: "Reorder: days between orders", default: "30" },
   { key: "reorder.safetyDays", label: "Reorder: safety stock (days of sales)", default: "14" },
   { key: "reorder.roundTo", label: "Reorder: round up to this many units if a product has no case qty", default: "25" },

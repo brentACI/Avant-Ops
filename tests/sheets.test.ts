@@ -128,3 +128,26 @@ describe("SheetsDb", () => {
     await expect(db.appendRows(poLines, [{ lineId: "84-2", poNumber: "84" }])).rejects.toThrow(/SKU can't be empty/);
   });
 });
+
+describe("protectTables", () => {
+  it("warns on every DB tab once and skips missing ones", async () => {
+    const sheet = new FakeSheet({});
+    const db = new SheetsDb(sheet);
+    expect((await db.protectTables(DB_TABLES))[0]).toMatch(/doesn't exist yet/);
+    await db.ensureTables(DB_TABLES);
+    const first = await db.protectTables(DB_TABLES);
+    expect(first.every((l) => l.startsWith("Added an edit warning"))).toBe(true);
+    expect(sheet.protectedTabs.size).toBe(DB_TABLES.length);
+    const again = await db.protectTables(DB_TABLES);
+    expect(again.every((l) => l.endsWith("was already protected"))).toBe(true);
+  });
+});
+
+describe("wholeTabProtected", () => {
+  it("only counts protections without row or column bounds", async () => {
+    const { wholeTabProtected } = await import("@/lib/sheets");
+    expect(wholeTabProtected([{ range: { sheetId: 0 } }])).toBe(true);
+    expect(wholeTabProtected([{ range: { sheetId: 0, startRowIndex: 0, endRowIndex: 1 } }])).toBe(false);
+    expect(wholeTabProtected([])).toBe(false);
+  });
+});

@@ -37,7 +37,22 @@ export interface SheetsTransport {
   appendValues(spreadsheetId: string, range: string, values: CellValue[][]): Promise<void>;
   getSheetTitles(spreadsheetId: string): Promise<string[]>;
   addSheets(spreadsheetId: string, titles: string[]): Promise<void>;
+  /** Tabs with their numeric ids and whether a whole-tab protection already exists. */
+  getTabProtections(spreadsheetId: string): Promise<TabProtection[]>;
+  /** Adds a "show a warning when editing" protection to each whole tab. */
+  addEditWarnings(spreadsheetId: string, sheetIds: number[], description: string): Promise<void>;
 }
+
+export interface TabProtection {
+  title: string;
+  sheetId: number;
+  /** True if some protection already covers the whole tab. */
+  protectedWholeTab: boolean;
+}
+
+/** Shown in Sheets when someone edits a protected tab by hand. */
+export const EDIT_WARNING =
+  "This tab is managed by the Avant Ops app. Make changes in the app so they're checked and logged in the Change Log.";
 
 const API = "https://sheets.googleapis.com/v4/spreadsheets";
 
@@ -82,6 +97,30 @@ export class GoogleSheetsTransport implements SheetsTransport {
     return (data.sheets ?? []).map((s) => s.properties.title);
   }
 
+  async getTabProtections(id: string): Promise<TabProtection[]> {
+    const data = await this.request<SheetsMeta>({
+      url: `${API}/${id}?fields=sheets(properties(sheetId,title),protectedRanges(range))`,
+    });
+    return (data.sheets ?? []).map((s) => ({
+      title: s.properties.title,
+      sheetId: s.properties.sheetId,
+      protectedWholeTab: wholeTabProtected(s.protectedRanges ?? []),
+    }));
+  }
+
+  async addEditWarnings(id: string, sheetIds: number[], description: string): Promise<void> {
+    if (!sheetIds.length) return;
+    await this.request({
+      url: `${API}/${id}:batchUpdate`,
+      method: "POST",
+      data: {
+        requests: sheetIds.map((sheetId) => ({
+          addProtectedRange: { protectedRange: { range: { sheetId }, description, warningOnly: true } },
+        })),
+      },
+    });
+  }
+
   async addSheets(id: string, titles: string[]): Promise<void> {
     if (!titles.length) return;
     await this.request({
@@ -94,6 +133,24 @@ export class GoogleSheetsTransport implements SheetsTransport {
       },
     });
   }
+}
+
+interface SheetsMeta {
+  sheets?: {
+    properties: { sheetId: number; title: string };
+    protectedRanges?: { range: { sheetId?: number; startRowIndex?: number; endRowIndex?: number; startColumnIndex?: number; endColumnIndex?: number } }[];
+  }[];
+}
+
+/** A protected range with no row or column bounds covers the whole tab. */
+export function wholeTabProtected(ranges: NonNullable<NonNullable<SheetsMeta["sheets"]>[number]["protectedRanges"]>): boolean {
+  return ranges.some(
+    (p) =>
+      p.range.startRowIndex === undefined &&
+      p.range.endRowIndex === undefined &&
+      p.range.startColumnIndex === undefined &&
+      p.range.endColumnIndex === undefined,
+  );
 }
 
 function quoteTab(tab: string): string {
@@ -139,6 +196,34 @@ export class SheetsDb {
         } else {
           resolveColumns(t, header); // an existing tab must match the schema
         }
+      }
+    }
+    return done;
+  }
+
+  /**
+   * Puts a "show a warning when editing" protection on each table's tab, so a
+   * hand edit in Sheets asks "are you sure?" first. The app's own writes (API)
+   * aren't affected. Tabs that already have a whole-tab protection are left alone.
+   */
+  async protectTables(tables: readonly TableSchema[]): Promise<string[]> {
+    const done: string[] = [];
+    const byId = new Map<string, TableSchema[]>();
+    for (const t of tables) {
+      const id = spreadsheetId(t.spreadsheet);
+      byId.set(id, [...(byId.get(id) ?? []), t]);
+    }
+    for (const [id, group] of byId) {
+      const tabs = await this.transport.getTabProtections(id);
+      const toProtect = group
+        .map((t) => tabs.find((x) => x.title === t.tab))
+        .filter((x): x is TabProtection => !!x && !x.protectedWholeTab);
+      await this.transport.addEditWarnings(id, toProtect.map((x) => x.sheetId), EDIT_WARNING);
+      for (const t of group) {
+        const tab = tabs.find((x) => x.title === t.tab);
+        if (!tab) done.push(`"${t.tab}" doesn't exist yet`);
+        else if (tab.protectedWholeTab) done.push(`"${t.tab}" was already protected`);
+        else done.push(`Added an edit warning to "${t.tab}"`);
       }
     }
     return done;
