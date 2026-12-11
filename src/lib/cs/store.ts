@@ -128,6 +128,7 @@ export function csSettingsFrom(values: Record<string, string>): CsSettings {
     cancelCap: num(values["cs.cancelCap"], null),
     signature: String(values["cs.signature"] ?? "").replace(/\\n/g, "\n"),
     archivePitches: !/^(no|false|off|0)$/i.test(String(values["cs.archivePitches"] ?? "").trim()),
+    wholesaleTags: String(values["shopify.wholesaleTag"] ?? "wholesale").split(/[,;\n]/).map((t) => t.trim()).filter(Boolean),
   };
 }
 
