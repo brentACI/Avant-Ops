@@ -66,7 +66,8 @@ export interface TicketAction {
   auto?: boolean;
   undone?: boolean;
   guardrails?: Guardrail[];
-  result?: { text?: string; url?: string | null; draftId?: string };
+  /** body: the reply text exactly as it went out (mail actions), so a later draft on a reopened ticket can't be mistaken for it. */
+  result?: { text?: string; url?: string | null; draftId?: string; body?: string };
   /** Who approved it and when (the desk is shared, so this is shown on the ticket). */
   by?: string;
   at?: string;
