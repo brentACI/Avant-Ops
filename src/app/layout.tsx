@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
 import { ViewAsFrame } from "@/components/ViewAsFrame";
 import { UpdateBar } from "@/components/UpdateBar";
+import { FeedbackFab } from "@/components/FeedbackFab";
 import "./globals.css";
 
 
@@ -30,6 +31,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main className="content">{children}</main>
         <Suspense fallback={null}>
           <ViewAsFrame />
+        </Suspense>
+        <Suspense fallback={null}>
+          <FeedbackFab />
         </Suspense>
       </body>
     </html>

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/user";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Brand assets" };
 export default function BrandPage() {
   return (
     <section>
+      <p><Link href="/notes" className="back">← All team notes</Link></p>
       <div className="page-head">
         <h1>Brand assets</h1>
       </div>
@@ -28,7 +30,8 @@ export default function BrandPage() {
 }
 
 async function Assets() {
-  const user = await getCurrentUser("settings.edit");
+  // Everyone with Team Notes can see and download them; Edit on Team Notes uploads and deletes.
+  const user = await getCurrentUser("notes.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   await connection();
   const store = getFiles();
@@ -46,8 +49,8 @@ async function Assets() {
       {BRAND_KINDS.map((kind) => (
         <div className="card" key={kind}>
           <h2>{BRAND_LABELS[kind]}</h2>
-          <BrandFiles files={assets[kind]} canEdit />
-          <BrandUpload kind={kind} />
+          <BrandFiles files={assets[kind]} canEdit={user.can("notes.edit")} />
+          {user.can("notes.edit") && <BrandUpload kind={kind} />}
         </div>
       ))}
     </>

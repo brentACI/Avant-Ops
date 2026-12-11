@@ -25,7 +25,7 @@ export const AREAS = [
   { id: "notes", title: "Team Notes", levels: ["None", "View", "Edit"], help: "Brand standards, how-tos" },
   { id: "jobs", title: "Scheduled jobs", levels: ["None", "View", "Edit"], help: "Job history; Edit runs jobs now" },
   { id: "outreach", title: "Wholesale (shops)", levels: ["None", "View", "Edit"], help: "Wholesale tab: shops, follow-ups and their Shopify order totals; Edit changes shops and sends sample boxes ($0 orders)" },
-  { id: "marketing", title: "Marketing", levels: ["None", "View", "Edit"], help: "Marketing tab: quick links and the weekly metrics (its own retail sales numbers); Edit enters and submits weeks" },
+  { id: "marketing", title: "Marketing", levels: ["None", "View", "Edit"], help: "Marketing tab: dashboard with the weekly metrics, active SKU list, quick links (its own retail sales numbers); Edit enters and submits weeks" },
 ] as const satisfies readonly { id: string; title: string; levels: readonly AccessLevel[]; help: string }[];
 export type Area = (typeof AREAS)[number]["id"];
 

@@ -52,11 +52,11 @@ async function Settings() {
         groups={groups}
         values={values}
         pages={[
+          ...(user.can("users") ? [{ href: "/feedback", title: "Feedback (features and bugs)" }] : []),
           ...(user.can("jobs.view") ? [{ href: "/admin/jobs", title: "Scheduled jobs" }] : []),
           ...(user.can("users") ? [{ href: "/admin/users", title: "Users & access" }] : []),
           // Admin only: bring old sheets, Trello, notes and checklists into the app.
           ...(user.can("import") ? [{ href: "/admin/import", title: "Import data (admin)" }] : []),
-          { href: "/settings/brand", title: "Brand assets" },
           { href: "/admin/vat", title: "VAT export (download)" },
         ]}
       />

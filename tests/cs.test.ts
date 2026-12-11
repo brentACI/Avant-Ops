@@ -11,7 +11,7 @@ import { addTickets, csSettingsFrom, parseTicketImport, readTickets, rowFromTick
 import { approveAll, closeTicket, runAction, settleStale, skipAction, undoEdit, type DeskDeps } from "@/lib/cs/run";
 import { BadPlanError, replan, sanitizeActions } from "@/lib/cs/plan";
 import { evaluateGuardrails, allPass, type OrderFacts } from "@/lib/cs/guardrails";
-import { buildTicket, customerAddress, isWholesaleMail, knownSenders, orderNumbers, pitchArchivable, sameEmail, shopAddresses, triage, TRIAGED_LABEL, WHOLESALE_FLAG, type FoundOrder } from "@/lib/cs/triage";
+import { buildTicket, customerAddress, isWholesaleMail, knownSenders, orderNumbers, pitchArchivable, sameEmail, shopAddresses, triage, TRIAGED_LABEL, TRIAGE_QUERY, WHOLESALE_FLAG, type FoundOrder } from "@/lib/cs/triage";
 import { FALLBACK_CATALOG } from "@/lib/cs/shopify-ops";
 import { extractJson } from "@/lib/cs/claude";
 import { isPlaceholder, type Ticket } from "@/lib/cs/types";
@@ -231,6 +231,11 @@ describe("Update the plan", () => {
 });
 
 describe("triage", () => {
+  it("reads the inbox without category:primary, which matches nothing when Gmail's tabs are off", () => {
+    expect(TRIAGE_QUERY).not.toMatch(/category:primary/);
+    expect(TRIAGE_QUERY).toMatch(/in:inbox -category:promotions -category:social -category:updates -category:forums/);
+  });
+
   it("makes a ticket from a new customer email and labels the thread", async () => {
     const { db, shop } = await desk();
     const mail = demoInbox();

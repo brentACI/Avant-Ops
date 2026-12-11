@@ -23,6 +23,7 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 13a. Product issues | Board under Products (was Trello): cards by priority, SKU filter, Done/Reopen, issues on each product page and on Create POs; Trello import | Trello "Product Issue Tracker" | In review |
 | 17. Wholesale (shop outreach) | Wholesale tab (was "Sales") + Sales role: synced with Shopify customers every morning (wholesale-tagged customers added, totals, Active Account on first orders), shops list with pipeline counts, filters, follow-ups due badge, log a touch, "Send sample box" ($0 order of the Settings kit, NL tag for EU), sample delivery tracking (delivered → follow-up email due), Shopify order totals, outreach-sheet import. Purchasing and Product developer merged into one role ("Purchasing & product") | Winter 2026 Shop Outreach List sheet | Live; Wholesale rename + Shopify sync in review |
 | 19. Monthly VAT export | NL-fulfilled orders with Shopify VAT invoice numbers, same columns as the old sheet, CSV emailed (Settings → Monthly VAT export, CC for the broker), download any month at /admin/vat. Matches November 2026's sheet (156 orders) plus one edge order | VAT Order Export script | Live |
+| Feedback button | Floating + on every page: "Add feature" or "Report bug", saved with the page and who sent it to the Feedback tab; admins triage at /feedback (New, Planned, Done, Won't do). Claude reads the tab when planning the next build | Ideas lost in texts and chat | In review |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
 
 ### Switch-over checklist (Brent)
@@ -112,6 +113,8 @@ Phases:
 Open: are the product stage names right? Finances checklist Admin-only? (Trello product issues: moved into the app, see 13a.)
 
 ### 14. Marketing (new role and tab)
+
+- Submenu (2026-12-11): Dashboard (weekly metrics), Active SKUs (SKU, name, retail, barcode; no costs or vendors), Quick links (Settings → Marketing).
 
 A **Marketing** role and a **Marketing** tab in the top menu. Content creation stays in Trello and media
 stays in Air for now; the tab links out to them and replaces the "Avant Weekly Metrics Tracker" sheet

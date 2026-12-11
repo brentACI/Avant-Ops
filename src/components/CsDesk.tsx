@@ -1026,7 +1026,7 @@ function Attachments(p: {
                 ))}
               </select>
             )}
-            <a className="hint" href="/settings/brand" target="_blank" rel="noopener noreferrer">Brand assets</a>
+            <a className="hint" href="/notes/brand" target="_blank" rel="noopener noreferrer">Brand assets</a>
           </div>
         ))}
     </div>

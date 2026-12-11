@@ -30,7 +30,9 @@ export default function NotesPage({ searchParams }: PageProps<"/notes">) {
 async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["searchParams"] }) {
   const user = await getCurrentUser("notes.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
-  const q = String((await searchParams).q ?? "").trim().toLowerCase();
+  const sp = await searchParams;
+  const q = String(sp.q ?? "").trim().toLowerCase();
+  const deleted = typeof sp.deleted === "string" ? sp.deleted : "";
   let rows;
   try {
     rows = await getDb().readTable(notes);
@@ -62,6 +64,12 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
   };
   return (
     <>
+      {deleted && <p className="ok card">Note deleted. Its text is still in the Change Log if you need it back.</p>}
+      {/* Brand assets: logos for donations, sponsors, shops and print. */}
+      <Link href="/notes/brand" className="card brand-card">
+        <strong>Brand assets</strong>
+        <span className="muted small">Web, print and black &amp; white logos to download or send</span>
+      </Link>
       <form className="search">
         <input name="q" defaultValue={q} placeholder="Search notes" />
         <button type="submit" className="secondary">Search</button>

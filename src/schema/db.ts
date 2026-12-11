@@ -397,6 +397,33 @@ export const issueComments: TableSchema = {
   ],
 };
 
+export const FEEDBACK_KINDS = ["Feature", "Bug"] as const;
+export const FEEDBACK_STATUSES = ["New", "Planned", "Done", "Won't do"] as const;
+
+/**
+ * Feature ideas and bug reports from the floating + button on every page. Brent (and Claude, reading
+ * this tab) works from it; admins set the status on /feedback.
+ */
+export const feedback: TableSchema = {
+  name: "Feedback",
+  spreadsheet: "db",
+  tab: "Feedback",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Feedback ID", type: "string", required: true },
+    { key: "at", header: "When", type: "string", required: true },
+    { key: "kind", header: "Type", type: "enum", options: FEEDBACK_KINDS, required: true },
+    { key: "text", header: "What", type: "string", required: true },
+    { key: "page", header: "Page", type: "string" },
+    { key: "by", header: "Who", type: "string" },
+    { key: "byEmail", header: "Who (email)", type: "string" },
+    { key: "status", header: "Status", type: "enum", options: FEEDBACK_STATUSES, required: true },
+    { key: "note", header: "Admin Note", type: "string" },
+    { key: "updatedAt", header: "Last Updated", type: "string" },
+  ],
+};
+
 /** Topics a product developer note can carry (Trello-style labels). */
 export const PRODUCT_NOTE_TOPICS = ["Note", "Quote", "Timeline", "Testing", "Sourcing", "Decision"] as const;
 
@@ -617,6 +644,7 @@ export const DB_TABLES = [
   productNotes,
   marketingWeekly,
   shops,
+  feedback,
   cogsHistory,
   settings,
   changeLog,
