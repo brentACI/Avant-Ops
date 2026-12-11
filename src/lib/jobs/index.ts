@@ -92,8 +92,13 @@ export const JOBS = {
     schedule: "Mornings, until last month's CSV has been emailed",
     text: "Last month's NL-fulfilled orders with their VAT invoice numbers, as a CSV, emailed to Settings → Monthly VAT export. Run now sends it again.",
   },
+  "db-mirror": {
+    title: "Copy to the database",
+    schedule: "Every morning (in the morning run)",
+    text: "Copies every table from the Google Sheet into the Cloud SQL database (replacing yesterday's copy), so the two can be compared before the app switches over. The Sheet stays the live database.",
+  },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, VAT)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, VAT, database copy)",
     schedule: "Used by the scheduler",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -134,6 +139,10 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       return trackSamples(deps.db, deps.shopify());
     case "vat-export":
       return vatExportJob(deps.db, deps.shopify(), deps.mailer);
+    case "db-mirror": {
+      const [{ getPool }, { mirrorAll }] = await Promise.all([import("../pg"), import("../pg-mirror")]);
+      return (await mirrorAll(await getPool(), deps.db)).summary;
+    }
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
@@ -152,6 +161,9 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
       const parts: string[] = [];
       const steps: Exclude<JobName, "morning">[] = ["sync-inventory", "daily-report", "sync-wholesale", "sales-samples"];
       if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
+      // Last, so the copy has this morning's sync and sample updates.
+      const { pgAvailable } = await import("../pg");
+      if (pgAvailable()) steps.push("db-mirror");
       for (const step of steps) {
         try {
           parts.push(await runOnce(step, deps));

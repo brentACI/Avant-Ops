@@ -3,11 +3,12 @@ import Link from "next/link";
 import { getAppUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
 
-type Tab = "general" | "connections" | "jobs" | "feedback" | "import";
+type Tab = "general" | "connections" | "jobs" | "database" | "feedback" | "import";
 const TABS: { id: Tab; href: string; label: string; perm?: Permission }[] = [
   { id: "general", href: "/settings", label: "General" },
   { id: "connections", href: "/settings/connections", label: "Connections" },
   { id: "jobs", href: "/admin/jobs", label: "Scheduled jobs", perm: "jobs.view" },
+  { id: "database", href: "/admin/database", label: "Database", perm: "settings.edit" },
   { id: "feedback", href: "/feedback", label: "Feedback", perm: "users" },
   { id: "import", href: "/admin/import", label: "Import data", perm: "import" },
 ];
