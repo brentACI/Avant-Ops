@@ -68,12 +68,8 @@ Rollout checklist:
 
 - **PO PDFs saved to Drive** (as the old PO script did, folder per PO). Needs a Shared Drive the app's
   service account can write to (service accounts have no My Drive storage).
-- **VAT Order Export** (monthly): paid orders tagged "NL Fulfillment" from last month (Amsterdam time),
-  invoice numbers from order events, 12 columns, totals row, emailed as a spreadsheet. New Settings
-  recipient.
-- **3PL NL / OTW invoice import:** reads invoice emails (UBL XML, XLSX) and computes fulfillment
-  cost and margin per order. Needs Gmail read access through domain-wide delegation, so it's a
-  bigger, separate step.
+- **VAT Order Export:** see phase 19.
+- **3PL NL / OTW invoice import:** see phase 18 (fulfillment cost tracker).
 - **GMAIL to SHEETS:** Mantas's personal inbox logger. Not planned for the app; it can keep running as is.
 
 ### 10. Customer Service Desk (live)
@@ -193,6 +189,85 @@ code and guardrails as the desk screen and is logged under the signed-in person.
    App Store needed.
 3. A native iPhone app only if 1–2 fall short (push notifications for new tickets are the likely
    reason; iPhone web apps can get push too, so test that first).
+
+### 17. Wholesale shop outreach (added 2026-12-11)
+
+Replaces the "Winter 2026 Shop Outreach List" sheet (`1ELpDz2-…`, owned by the personal Gmail).
+- A **Shops** list: region (US / EU), shop, crag or destination, focus, priority tier, outreach status
+  (Cold email sent → Sample box sent → Active, onboarding → Ordering), last touch, next action, buyer,
+  emails, phone, website, address, tax / VAT ID and notes. Import the sheet once.
+- Total orders and total spent filled from Shopify (the shop's customer record), not typed.
+- **"Send sample box" button:** creates a $0 Shopify order like the existing samples under Brent's own
+  customer record with the wholesale insert: the sample kit + wholesale insert, 100% discount titled
+  `Wholesale Sample - <shop>`, shipped to the shop's address, `NL Fulfillment` tag for EU shops. Kit
+  contents and discount title live in Settings. Then the shop moves to "Sample box sent" with today's
+  date and a follow-up date.
+- A "follow-ups due" count on the menu, like the other badges.
+- Open: which role sees it (Admin only, or Marketing too).
+
+### 18. Fulfillment cost tracker (added 2026-12-11, large)
+
+Replaces the "Avant Fulfillment Costs Tracker" sheet (`1b2WwQ_…`): one dashboard of what fulfillment
+really costs against what customers paid, per month, warehouse and destination country.
+- **Invoices in:** 3PL NL (shipping and fulfillment fees, DDP customs, DDP broker fees, in EUR), the
+  US warehouse (ShipHero / OTW), and any customs broker. Read from the invoice emails (UBL XML, XLSX,
+  PDF) with Gmail access, Claude pulling the lines out of PDFs, each line matched to its Shopify order.
+  Unmatched lines go to a review list, never guessed.
+- **Collected:** shipping and duties charged to the customer, from Shopify.
+- **Dashboard:** by month: orders, gross sales, collected shipping and duties, invoiced fulfillment,
+  customs and broker fees (EUR and USD at that month's rate), collected ÷ invoiced ratios, orders with
+  no cost data yet. By country: cost % of subtotal, net after fulfillment. Same for the US warehouse.
+- Built in steps: NL invoices first (the old "3PL NL Invoice Import" script covers part of it), then US,
+  then brokers. This is the phase that most needs a real database (phase 22): invoice lines grow
+  by thousands a month.
+
+### 19. VAT export, monthly (added 2026-12-11)
+
+Replaces the "VAT Order Export" Apps Script and the "VAT Orders Monthly Report" sheet (`1lVGvk0z…`).
+On the 1st, a job builds last month's NL-fulfilled orders with the same columns: invoice number,
+invoice date, order number, currency, gross paid, VAT collected, VAT rate, net paid, customer
+country, shipping country, B2B?, VAT number; plus a totals row. It emails a CSV to **Settings → VAT
+export recipients** (Brent first; add the VAT broker's representative when ready) and keeps a copy
+in the app. Check against the November file before switching off the script.
+
+### 20. ShipHero: send POs without typing (added 2026-12-11)
+
+When a PO is Ordered (or on a "Send to ShipHero" button), the app creates the matching purchase order
+in ShipHero through its API, so the US warehouse expects the stock with no manual entry: vendor,
+SKUs, quantities for the US warehouse, expected date. ShipHero's PO number is saved on the PO; edits
+and cancels sync. Later: read received quantities back from ShipHero to mark lines Received. Needs a
+ShipHero API account (Brent).
+
+### 21. Monthly directional report (added 2026-12-11)
+
+A monthly PDF like the "Avant Retail Sales Reports" slides (`1c6i2A1d…`), one per month, saved in the
+app (and Drive once there's a Shared Drive) and emailed:
+- Retail sales by product for the month (units, sales, gross profit share), retail sales by month vs
+  last year, US vs EU split, top profit drivers by category (TRS, LRS, multipitch).
+- **Key takeaways** drafted by Claude from the numbers (big moves, seasonality vs last year, products
+  rising or falling, stock that's slow to sell), which Brent edits before it's final, the way he
+  writes them on the slides today.
+- Frozen once final, so past months stay as they were.
+
+### 22. A sturdier database (added 2026-12-11)
+
+Google Sheets is fine for today's tables (thousands of rows, a few people), and the app already
+guards it: every column through a schema, header and row checks on each write, a read cache. It
+gets fragile as the app grows:
+- **Limits:** the Sheets API allows a fixed number of reads and writes a minute, and a busy page or job
+  can hit it. A spreadsheet tops out at 10 million cells.
+- **No transactions:** two writes that must happen together (a ticket and its log line) can half fail.
+- **Anyone can edit the sheet by hand**, and a typed-over formula or moved row is only caught on the
+  next write.
+- **Slow at volume:** reading a whole tab on each page doesn't scale to invoice lines (phase 18) or years
+  of orders.
+
+Recommendation: move to **PostgreSQL on Google Cloud SQL** (same project and region as the app) before
+phase 18, keeping Google Sheets as a read-only **export** for anyone who wants to look at or chart the
+data in a sheet. The move is contained, because all reads and writes already go through `SheetsDb` and
+the table schemas: add a Postgres version of that layer, copy each table over, run both side by side
+for a week comparing, then switch. Nightly backups come with Cloud SQL. It adds a monthly Cloud SQL cost
+and Brent would no longer edit data in the sheet directly (only in the app, or in the export copy).
 
 ### Later
 
