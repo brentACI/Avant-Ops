@@ -320,19 +320,6 @@ export async function fetchCustomerIdsWithTag(client: ShopifyClient, tags: strin
   return new Set(nodes.map((n) => n.id));
 }
 
-/** Paid, open, unfulfilled orders created before `beforeDate` (YYYY-MM-DD). */
-export async function countUnfulfilledBefore(client: ShopifyClient, beforeDate: string): Promise<number> {
-  const nodes = await paginate<{ id: string }, { orders: Page<never> }>(
-    client,
-    `query($cursor: String, $query: String!) {
-      orders(first: 250, after: $cursor, query: $query) { pageInfo { hasNextPage endCursor } nodes { id } }
-    }`,
-    { query: `fulfillment_status:unfulfilled financial_status:paid status:open created_at:<${beforeDate}` },
-    (d) => d.orders,
-  );
-  return nodes.length;
-}
-
 export interface UnfulfilledOrder {
   id: string;
   name: string;

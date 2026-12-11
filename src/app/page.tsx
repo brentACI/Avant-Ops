@@ -6,7 +6,10 @@ import { getAppUser, getCurrentUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
 import { loadInventory } from "@/lib/inventory-data";
 import { latestDailyReport } from "@/lib/jobs/report";
-import { lowCoverAlerts, usd, type LowCover } from "@/lib/reports";
+import { ageUnfulfilled, lowCoverAlerts, reportTimeZone, usd, type LowCover } from "@/lib/reports";
+import { listUnfulfilled } from "@/lib/shopify";
+import { getShopify } from "@/lib/services";
+import { connection } from "next/server";
 import { computeKpis } from "@/lib/kpis";
 import { fmtMoney } from "@/lib/po";
 import { todayIso } from "@/lib/forms";
@@ -233,11 +236,9 @@ async function DailyReportView() {
         {report ? (
           <>
             <div className="kpis">
-              <Link href="/orders/unfulfilled" className={`kpi ${report.unfulfilledLate ? "alert" : "good"}`}>
-                <span className="kpi-label">Unfulfilled &gt; 2 business days</span>
-                <strong className="kpi-value">{report.unfulfilledLate}</strong>
-                <span className="kpi-note">Paid, open, created before {fmtDay(report.unfulfilledBefore)} · see the list</span>
-              </Link>
+              <Suspense fallback={<UnfulfilledTile late={report.unfulfilledLate} note="As of this morning's report" />}>
+                <LiveUnfulfilledTile fallback={report.unfulfilledLate} />
+              </Suspense>
               <div className="kpi">
                 <span className="kpi-label">Retail · yesterday</span>
                 <strong className="kpi-value">{usd(report.retail.yesterday)}</strong>
@@ -300,4 +301,33 @@ async function SkuLink({ sku }: { sku: string }) {
   const user = await getAppUser();
   if (!user?.can("products.view")) return <>{sku}</>;
   return <Link className="po-link" href={`/products/${encodeURIComponent(sku)}`}>{sku}</Link>;
+}
+
+function UnfulfilledTile({ late, note }: { late: number; note: string }) {
+  return (
+    <Link href="/orders/unfulfilled" className={`kpi ${late ? "alert" : "good"}`}>
+      <span className="kpi-label">Unfulfilled &gt; 2 business days</span>
+      <strong className="kpi-value">{late}</strong>
+      <span className="kpi-note">{note} · see the list</span>
+    </Link>
+  );
+}
+
+/**
+ * Counted live from Shopify, the same way as the Unfulfilled orders page, so the two always
+ * agree (the morning report's number goes stale as orders ship). Falls back to that number.
+ */
+async function LiveUnfulfilledTile({ fallback }: { fallback: number }) {
+  await connection();
+  let late: number | null = null;
+  try {
+    late = ageUnfulfilled(await listUnfulfilled(getShopify()), reportTimeZone(), new Date()).filter((o) => o.late).length;
+  } catch {
+    late = null;
+  }
+  return late === null ? (
+    <UnfulfilledTile late={fallback} note="As of this morning's report (Shopify didn't answer)" />
+  ) : (
+    <UnfulfilledTile late={late} note="Paid, open, not shipped, live from Shopify" />
+  );
 }
