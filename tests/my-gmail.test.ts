@@ -105,3 +105,13 @@ describe("My Gmail", () => {
     expect(remindAtFor(new Date("2026-06-01T18:00:00Z"), 7)).toBe("2026-06-08T14:00:00.000Z"); // PDT
   });
 });
+
+describe("My Gmail playbook", () => {
+  it("gives Claude Brent's inbox playbook, without em dashes or a signature", async () => {
+    const { MY_GMAIL_SYSTEM } = await import("@/lib/my-gmail");
+    expect(MY_GMAIL_SYSTEM).toContain("Wholesale shops");
+    expect(MY_GMAIL_SYSTEM).toContain("Cold pitch");
+    expect(MY_GMAIL_SYSTEM).not.toContain("—");
+    expect(MY_GMAIL_SYSTEM).not.toContain("Product Designer & Founder");
+  });
+});
