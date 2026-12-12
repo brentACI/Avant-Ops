@@ -124,8 +124,13 @@ export const JOBS = {
     schedule: "4:00 AM, every 14 days",
     text: "Copies every app table into a dated Google Sheet, and Shopify products, customers, orders and inventory into CSV files, in the Shared drive \"Avant HQ backups\". Keeps the newest 12 copies. Read only everywhere else.",
   },
+  "wise-sync": {
+    title: "Wise payments check",
+    schedule: "Daily, 4:00 AM",
+    text: "Adds a bill for any 3PL NL invoice that doesn't have one yet, then reads each Wise draft's status: paid ones are marked Paid (a PO deposit or balance also goes on the PO timeline), cancelled ones go back to To pay. Read only in Wise; it never pays anything.",
+  },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, VAT, monthly report draft, database copy, backup when due)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, Wise check, VAT, monthly report draft, database copy, backup when due)",
     schedule: "Daily, 4:00 AM",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -154,6 +159,8 @@ export interface JobDeps {
   shiphero?: <T>(query: string, variables?: Record<string, unknown>) => Promise<T>;
   /** Claude reading a PDF (3PL invoices without XML). */
   readPdf?: (system: string, prompt: string, pdf: Buffer) => Promise<unknown>;
+  /** Wise (Finance → Invoices & payments): null when no token is pasted. Reads and drafts only. */
+  wise?: () => Promise<{ client: import("../wise").WiseClient } | null>;
 }
 
 /** When the last backup was saved, from the Job Runs log (it can run alone or inside the morning run). */
@@ -214,6 +221,7 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
         db: deps.db,
         mail,
         readPdf,
+        billPayee: settings["wise.nlPayee"] || "3PL Service Netherlands B.V.",
         query: settings["fulfillment.nlQuery"] || "from:(klantmail.snelstart.nl OR 3plnl.com) has:attachment (invoice OR factuur)",
       });
       const us = await importUsBills({ db: deps.db, mail, query: settings["fulfillment.usQuery"] || 'from:hq.bill.com "OTW Shipping" filename:csv' });
@@ -223,6 +231,15 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
       const [{ syncShipheroPos }, { todayIso }, { reportTimeZone }] = await Promise.all([import("./shiphero-sync"), import("../forms"), import("../reports")]);
       const gql = deps.shiphero ?? (await import("../shiphero")).shipheroGraphql;
       return syncShipheroPos(deps.db, gql, { by: "Scheduled job", today: todayIso(reportTimeZone()) });
+    }
+    case "wise-sync": {
+      const [{ backfillNlBills, refreshFromWise }, { readSettings: rs }] = await Promise.all([import("../bills"), import("../records")]);
+      const payee = (await rs(deps.db)).values["wise.nlPayee"] || "3PL Service Netherlands B.V.";
+      const added = await backfillNlBills(deps.db, payee);
+      const head = added ? `Added ${added} 3PL NL invoice${added === 1 ? "" : "s"} to Invoices to pay.` : "";
+      const wise = deps.wise ? await deps.wise() : null;
+      if (!wise) return `${head} Wise isn't connected (no API token), so drafts weren't checked.`.trim();
+      return `${head} ${await refreshFromWise(deps.db, wise.client, "wise@hq")}`.trim();
     }
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
@@ -249,6 +266,8 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
       const { shipheroConfigured } = await import("../shiphero");
       if (deps.shiphero || (await shipheroConfigured().catch(() => false))) steps.push("shiphero-po-sync");
       if (deps.deskMail) steps.push("import-3pl-invoices");
+      // After the invoice import, so new invoices are bills before the Wise check.
+      steps.push("wise-sync");
       if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
       if (!(await monthlyReportDone(deps.db).catch(() => true))) steps.push("monthly-report");
       // Last, so the copy has this morning's sync and sample updates.

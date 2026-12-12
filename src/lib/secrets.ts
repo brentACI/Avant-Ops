@@ -53,6 +53,14 @@ export const KEYS = {
     hint: "From ShipHero, sent with the access token. It doesn't expire on its own; it stops working only if ShipHero revokes it or the API user's password changes.",
     pattern: /^\S{20,}$/,
   },
+  // Finance → Invoices & payments: drafts Wise transfers. A personal API token (Wise → Settings → Integrations and tools → API tokens).
+  wise: {
+    secret: "wise-api-token",
+    env: "WISE_API_TOKEN",
+    label: "Wise API token",
+    hint: "Wise → Settings → Integrations and tools → API tokens → Add new token. Pick Full access so HQ can make draft transfers (it never funds them: you pay each one in Wise). For a trial, use a sandbox token and set Settings → Wise payments → environment to Sandbox.",
+    pattern: /^[A-Za-z0-9-]{30,}$/,
+  },
   // Stored now, used by roadmap 24 (Finance → P&L). After both are saved, a "Connect QuickBooks" button will do the Intuit sign-in.
   quickbooksClientId: {
     secret: "quickbooks-client-id",

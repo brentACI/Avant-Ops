@@ -310,3 +310,15 @@ POs must not go out from support@. "Email PO to vendor" stays off until this is 
    gcloud run services update avant-ops --region us-west1 --update-env-vars PO_MAIL_FROM=po@avantclimbing.com
    ```
    The PO page then shows "From po@avantclimbing.com" next to Email PO to vendor.
+
+## 14. Wise (draft payments)
+
+HQ only drafts transfers; you approve and pay each one in Wise. It never funds a transfer.
+
+1. In Wise: Settings → Developer tools → API tokens → Add new token. Start with a **Sandbox** token
+   (wise-sandbox.com) if you want to try it with test money. HQ needs read access and the ability to
+   create transfers.
+2. In Avant HQ → Settings → Connections, paste it in the Wise box.
+3. Settings → Wise payments: environment (Live or Sandbox), and leave the profile blank to use your
+   business profile. Then on Finance → Invoices & payments, pick the Wise recipient for 3PL NL (and for
+   each vendor you pay) from your saved Wise recipients.

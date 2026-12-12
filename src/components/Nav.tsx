@@ -10,6 +10,7 @@ import { feedback, jobRuns, marketingWeekly, monthlyReports, notes, productIssue
 import { readSuggestions, posWithNew } from "@/lib/po-suggest";
 import { brokenConnections, dueChecklists, failedJobs, paymentsDue, poActions, reportToFinalize, ticketsNeedingYou } from "@/lib/menu-badges";
 import { readPoEvents } from "@/lib/po-timeline";
+import { billsToDraft, readBills } from "@/lib/bills";
 import { canSeeNote } from "@/lib/note-access";
 import type { AppUser } from "@/lib/user";
 import { peekShopifyGaps } from "@/lib/gap-count";
@@ -81,7 +82,7 @@ const BADGE_TITLE: Record<Badge, string> = {
   asap: "open Fix ASAP issue(s)",
   gaps: "gap(s) between the app and Shopify (cleanup, not urgent)",
   report: "monthly report to finalize",
-  payments: "PO balance payment(s) due",
+  payments: "payment(s) to make: invoices to draft in Wise and PO balances due",
   connections: "connection(s) failing",
   jobs: "scheduled job(s) that failed",
   feedback: "new feedback item(s)",
@@ -110,7 +111,10 @@ async function counts(user: AppUser): Promise<Partial<Record<Badge, number>>> {
     safe(can("products.view"), async () => (await db.readTableIfExists(productIssues)).filter((r) => r.values.priority === "Fix ASAP" && r.values.status !== "Done").length),
     safe(can("products.view"), () => peekShopifyGaps()),
     safe(can("notes.view"), async () => dueChecklists((await db.readTableIfExists(notes)).filter((r) => canSeeNote(user, r.values)).map((r) => r.values), today).length),
-    safe(can("finance.view"), async () => reportToFinalize((await db.readTableIfExists(monthlyReports)).map((r) => r.values), today)),
+    safe(can("finance.view"), async () => ({
+      report: reportToFinalize((await db.readTableIfExists(monthlyReports)).map((r) => r.values), today),
+      bills: billsToDraft(await readBills(db).catch(() => [])).length,
+    })),
     safe(can("settings.edit") || can("jobs.view") || can("users"), async () => {
       const [runs, fb] = await Promise.all([db.readTableIfExists(jobRuns), can("users") ? db.readTableIfExists(feedback) : Promise.resolve([])]);
       const rv = runs.map((r) => r.values);
@@ -123,8 +127,8 @@ async function counts(user: AppUser): Promise<Partial<Record<Badge, number>>> {
   ]);
   return {
     tickets, marketingDue, followUps, asap, gaps, checklists,
-    toOrder: po?.toOrder, poActions: po?.poActions, payments: can("finance.view") ? po?.payments : undefined,
-    report: finance, connections: admin?.connections, jobs: admin?.jobs, feedback: admin?.feedback,
+    toOrder: po?.toOrder, poActions: po?.poActions, payments: can("finance.view") ? (po?.payments ?? 0) + (finance?.bills ?? 0) || undefined : undefined,
+    report: finance?.report, connections: admin?.connections, jobs: admin?.jobs, feedback: admin?.feedback,
   };
 }
 

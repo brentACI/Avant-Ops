@@ -8,6 +8,7 @@ import { fieldDefs } from "@/lib/fields";
 import { RecordForm } from "@/components/RecordForm";
 import { SheetError } from "@/components/SheetError";
 import { ExternalLink, webUrl } from "@/components/ExternalLink";
+import { PAYMENT_TERMS } from "@/lib/payment-terms";
 
 export default function VendorPage({ params }: PageProps<"/vendors/[name]">) {
   return (
@@ -44,7 +45,7 @@ async function Vendor({ params }: { params: PageProps<"/vendors/[name]">["params
         )}
         {user.can("po.edit") && <Link className="button" href={`/po/new?vendor=${encodeURIComponent(name)}`}>New PO for this vendor</Link>}
       </div>
-      <RecordForm mode="edit" table="vendors" id={name} rowNumber={vendor.rowNumber} values={vendor.values} fields={fieldDefs(vendors, VENDOR_EDITABLE_FIELDS)} readOnly={!user.can("vendors.edit")} />
+      <RecordForm mode="edit" table="vendors" id={name} rowNumber={vendor.rowNumber} values={vendor.values} fields={fieldDefs(vendors, VENDOR_EDITABLE_FIELDS, { paymentTerms: [...PAYMENT_TERMS] })} readOnly={!user.can("vendors.edit")} />
       <h2>Products ({theirs.length})</h2>
       <ul className="small">
         {theirs.map((p) => (

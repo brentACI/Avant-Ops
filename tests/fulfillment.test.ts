@@ -58,6 +58,8 @@ describe("3PL NL invoices", () => {
       date: "2026-12-08",
       currency: "EUR",
       lines: [{ lineNo: 1, description: "Pick fee", quantity: null, unitPrice: null, amount: 12.5, orderRef: "" }],
+      payable: null,
+      dueDate: null,
     });
   });
 
