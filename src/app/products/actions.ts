@@ -241,3 +241,26 @@ export async function setUpDocsFolderAction(_prev: ActionResult | null, form: Fo
     return { ok: false, message: msg(e) };
   }
 }
+
+/**
+ * Target launch from a development tile (Brent, 2026-12-11): sets the date on the product and the
+ * rest of its launch group, so the tile (which shows the group's earliest date) matches. Blank clears it.
+ */
+export async function setTargetLaunch(form: FormData): Promise<void> {
+  const user = await getCurrentUser("products.edit");
+  if (!user) return;
+  const sku = String(form.get("sku") ?? "");
+  const raw = String(form.get("date") ?? "").trim();
+  if (raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return;
+  const date = raw || null;
+  const db = getDb();
+  const rows = await db.readTable(products);
+  if (!rows.some((r) => r.values.sku === sku)) return;
+  const kin = new Set(launchSiblings(rows.map((r) => r.values), sku).map((v) => String(v.sku)));
+  for (const r of rows.filter((x) => x.values.sku === sku || kin.has(String(x.values.sku)))) {
+    const cur = r.values.targetLaunch === null || r.values.targetLaunch === undefined ? null : String(r.values.targetLaunch);
+    if ((cur ?? "").slice(0, 10) === (date ?? "")) continue;
+    await saveRecord(db, user.email, products, r, { targetLaunch: date, ...stamps(products, user.email) }, { targetLaunch: r.values.targetLaunch ?? null });
+  }
+  refresh();
+}
