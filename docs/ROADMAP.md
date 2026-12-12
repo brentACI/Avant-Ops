@@ -422,12 +422,15 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 - Read only, kept 10 minutes per server. While the Intuit app has development keys, the numbers come from a sandbox company and the page says so.
 - Later: label (categorize) bank and card transactions in HQ instead of in QuickBooks.
 
-### Production documents (first step shipped 2026-12-11)
+### Production documents (shipped 2026-12-11)
 
-Brent's Drive folder "Production Documents" (one subfolder per SKU family, named by its number).
-- Shipped: a "Production documents" card on each product page listing the family folder's files (two subfolder levels), with links. Folder set in Settings → Products; the app's service account needs Viewer on that folder only (never on the private folder above it). Read only.
-- Shipped: "Email PO to vendor" attaches each SKU family's production spec (newest file with "spec" in its name; Slides and Docs exported to PDF). Families without one are named in the result; the email still goes.
-- Next: Claude spec-vs-product check (UPC, vendor, materials); flags for missing or stale specs; save generated labels into the family folder.
+Shared drive "Avant Products" → "Production Documents": one folder per SKU family, named by its number. The app's service account is Content manager there; it never renames, moves or deletes.
+- Product page card: the family's files with links, which file is the spec sent with POs, missing template folders, and one-click "Create folder" / "Add them".
+- Template (Brent): 01 Specs, 02 Design Files (+ ARCHIVE), 03 Vendor Communications & Samples. No Labels folder: labels stay a live generator in HQ. A product with a new family number gets the folder when it's created.
+- Spec = newest file with "spec" in its name, 01 Specs first. "Email PO to vendor" exports it to PDF named "<deck> - Rev <last edit date>.pdf" so vendors can tell versions apart, keeps a copy in 01 Specs/Sent as "PO <n> - <file>", and logs it on the PO timeline.
+- Version control: keep one live file per thing and save over it (Drive keeps versions; mark the ones sent to factories "Keep forever"); old copies go in ARCHIVE.
+- Stale spec warning: a change to a spec field (name, vendor, barcodes, case qty, origin, HS code, weight, dimensions) after the spec's last edit shows on the product page and in the PO email result.
+- Next: Claude spec-vs-product check (reads the deck, compares UPC, vendor, materials).
 
 ### Later
 

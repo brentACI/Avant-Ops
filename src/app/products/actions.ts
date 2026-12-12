@@ -15,10 +15,12 @@ import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
 import { nextIssueId } from "@/lib/issues";
 import { getColumn } from "@/lib/schema";
 import { products, SETTING_DEFS } from "@/schema/db";
+import { driveLister, driveWriter, ensureFamilyFolder, folderIdOf } from "@/lib/production-docs";
+import { clearDocsCache } from "@/lib/docs-cache";
 import { PRODUCT_COLUMN_KEYS } from "@/lib/product-columns";
 import { writePref } from "@/lib/prefs";
 import { syncLeadTimes } from "@/lib/po-sync";
-import { groupChecklist, launchSiblings } from "@/lib/product-notes";
+import { groupChecklist, launchSiblings, skuFamily } from "@/lib/product-notes";
 import { checklistFromSteps, setItem } from "@/lib/checklist";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 
@@ -136,6 +138,8 @@ export async function createRecordAction(_prev: ActionResult | null, form: FormD
     const problems = [...validateNew(table, values, existing), ...(hasLookups(key, Object.keys(values)) ? lookupProblems(key, values, await readLookupLists(db)) : [])];
     if (problems.length) return { ok: false, message: problems.join(" ") };
     await createRecords(db, user.email, table, [values]);
+    // A product with a new family number gets its Production Documents folder (best effort).
+    if (key === "products") await setUpDocsFolder(db, id, String(values.name ?? "")).catch(() => null);
   } catch (e) {
     return { ok: false, message: msg(e) };
   }
@@ -198,4 +202,30 @@ export async function saveProductColumns(form: FormData): Promise<void> {
   const cols = form.getAll("col").map(String).filter((k) => (PRODUCT_COLUMN_KEYS as readonly string[]).includes(k));
   await writePref(getDb(), user.email, "products.columns", form.get("reset") ? "" : cols.join(","));
   refresh();
+}
+
+/** Makes (or completes) the family's Production Documents folder from the template. */
+async function setUpDocsFolder(db: ReturnType<typeof getDb>, sku: string, name: string) {
+  const { values: settings } = await readSettings(db);
+  const root = folderIdOf(settings["products.docsFolder"] ?? "");
+  if (!root) throw new Error("Set the Production Documents folder in Settings → Products first.");
+  return ensureFamilyFolder(root, skuFamily(sku), name, driveLister(), driveWriter());
+}
+
+/** "Set up folders" on a product page: the family folder and any template folders it's missing. */
+export async function setUpDocsFolderAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("products.edit");
+  if (!user) return NO_USER;
+  const sku = String(form.get("sku") ?? "");
+  try {
+    const db = getDb();
+    const p = (await db.readTable(products)).find((r) => r.values.sku === sku);
+    if (!p) return { ok: false, message: `No product ${sku}.` };
+    const r = await setUpDocsFolder(db, sku, String(p.values.name ?? ""));
+    clearDocsCache();
+    refresh();
+    return { ok: true, message: r.created.length ? `Created: ${r.created.join(", ")}.` : "All folders were already there." };
+  } catch (e) {
+    return { ok: false, message: msg(e) };
+  }
 }

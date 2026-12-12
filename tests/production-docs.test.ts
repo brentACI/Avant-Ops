@@ -39,7 +39,41 @@ describe("spec attachments", () => {
       { id: "3", name: "Photo", mimeType: "image/png", modified: "2026-05-01", url: "", path: "" },
     ])?.id).toBe("2");
     const r = await specAttachments("root", ["1016", "1016", "1001"], list, async () => Buffer.from("%PDF"));
-    expect(r.attachments.map((a) => a.filename)).toEqual(["Spec.pdf"]);
+    expect(r.attachments.map((a) => a.filename)).toEqual(["Spec - Rev 2026-02-01.pdf"]);
     expect(r.missing).toEqual(["1001"]);
+  });
+});
+
+describe("family folder template", () => {
+  it("creates the family folder and template once, then only what's missing", async () => {
+    const { ensureFamilyFolder, familyDocs, DOC_TEMPLATE } = await import("@/lib/production-docs");
+    const tree = new Map<string, { id: string; name: string; mimeType: string; modifiedTime: string; webViewLink: string }[]>([["root", []]]);
+    let n = 0;
+    const lister: ListChildren = async (id) => tree.get(id) ?? [];
+    const writer = {
+      async createFolder(parent: string, name: string) {
+        const id = `id${++n}`;
+        tree.set(parent, [...(tree.get(parent) ?? []), { id, name, mimeType: F, modifiedTime: "2026-12-11T00:00:00Z", webViewLink: `u/${id}` }]);
+        tree.set(id, []);
+        return { id, url: `u/${id}` };
+      },
+      async upload() {},
+    };
+    const first = await ensureFamilyFolder("root", "1031", "Nano Knife", lister, writer);
+    expect(first.created).toEqual(["1031 Nano Knife", ...DOC_TEMPLATE]);
+    expect((await familyDocs("root", "1031", lister)).missing).toEqual([]);
+    expect((await ensureFamilyFolder("root", "1031", "Nano Knife", lister, writer)).created).toEqual([]);
+  });
+
+  it("flags a spec older than a change to a spec field", async () => {
+    const { staleSpec } = await import("@/lib/production-docs");
+    const spec = { id: "s", name: "Spec", mimeType: "application/pdf", modified: "2026-03-01", url: "", path: "01 Specs" };
+    const log = [
+      { timestamp: "2026-04-02T10:00:00Z", table: "Products", recordId: "1016-BLK", field: "Case Qty" },
+      { timestamp: "2026-05-02T10:00:00Z", table: "Products", recordId: "1016-BLK", field: "Retail Price (USD)" },
+      { timestamp: "2026-06-02T10:00:00Z", table: "Products", recordId: "1001", field: "Case Qty" },
+    ];
+    expect(staleSpec(spec, "1016", log)).toEqual({ date: "2026-04-02", field: "Case Qty", sku: "1016-BLK" });
+    expect(staleSpec({ ...spec, modified: "2026-04-03" }, "1016", log)).toBeNull();
   });
 });

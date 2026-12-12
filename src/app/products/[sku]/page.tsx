@@ -93,7 +93,7 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
         highlightEmpty
       />
       <Suspense fallback={<p className="muted">Loading production documents…</p>}>
-        <ProductFiles family={family} folderSetting={settings["products.docsFolder"] ?? ""} />
+        <ProductFiles sku={sku} family={family} folderSetting={settings["products.docsFolder"] ?? ""} log={log.map((r) => r.values)} canEdit={user.can("products.edit")} />
       </Suspense>
       <h2>COGS history</h2>
       {cogs.length ? (
