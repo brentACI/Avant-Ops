@@ -563,7 +563,12 @@ keeps the cover's number (V1 on a new deck, V4 on an older one). PO emails attac
 under that name (vendors see the version in the file and on the cover); the live deck is sent only when
 nothing is published yet, and the email result says so. A deck edited after its last publish shows
 "edited after V3 was published" on the card and tile. HQ lists every published version with links; the
-PDFs live in Drive. Decided: **no parts library** (more complicated than it's worth), and the app says
+PDFs live in Drive.
+**Folder tidy (2026-12-12, one time):** a pop-up only Brent sees offers "Apply": 98 renames and moves across
+23 families that bring Production Documents to the template (old ARCHIVE / Vendor Comments / Design Files
+folders renamed, loose files moved in, live decks into 01 Specs without a version in the name, versioned
+PDFs into 01 Specs/Published). Plan in src/data/docs-tidy-plan.json, code in src/lib/docs-tidy.ts; nothing
+is deleted, files that moved since are skipped, and it can be pressed again safely. Remove both once applied. Decided: **no parts library** (more complicated than it's worth), and the app says
 "production specifications", never "spec deck". The plan below is the original review; steps 2 (parts library
 and BOM in HQ) and the "Update" half of step 3 are dropped for now.
 

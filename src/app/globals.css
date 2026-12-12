@@ -1105,3 +1105,5 @@ a.card:hover::after { color: var(--red-2); }
 }
 .specs-status { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 6px; }
 .specs-status.small { margin: 4px 0 6px; }
+.tidy-popup { position: fixed; right: 20px; bottom: 90px; z-index: 60; width: min(440px, calc(100vw - 40px)); max-height: 70vh; overflow: auto; background: #fff; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.18); padding: 14px 16px; }
+.tidy-popup details ul { max-height: 30vh; overflow: auto; padding-left: 18px; }
