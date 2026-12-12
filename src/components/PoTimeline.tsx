@@ -22,9 +22,11 @@ export function PoTimeline({
   total,
   canEdit,
   vendorEmail,
+  poMail,
   inShiphero,
   today,
 }: {
+  poMail: { from: string; off: string };
   poNumber: string;
   events: PoEvent[];
   reached: Partial<Record<Step, string>>;
@@ -75,7 +77,7 @@ export function PoTimeline({
       {canEdit && (
         <div className="tl-actions">
           <AddStep poNumber={poNumber} today={today} next={MILESTONES.find((m) => !reached[m]) ?? "Note"} />
-          <EmailPo poNumber={poNumber} vendorEmail={vendorEmail} sent={!!reached.Sent} />
+          <EmailPo poNumber={poNumber} vendorEmail={vendorEmail} sent={!!reached.Sent} poMail={poMail} />
           {inShiphero && <CheckShiphero poNumber={poNumber} />}
         </div>
       )}
@@ -109,16 +111,17 @@ function AddStep({ poNumber, today, next }: { poNumber: string; today: string; n
   );
 }
 
-function EmailPo({ poNumber, vendorEmail, sent }: { poNumber: string; vendorEmail: string; sent: boolean }) {
+function EmailPo({ poNumber, vendorEmail, sent, poMail }: { poNumber: string; vendorEmail: string; sent: boolean; poMail: { from: string; off: string } }) {
   const [asking, setAsking] = useState(false);
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(emailPoAction, null);
   if (state?.ok) return <p className="ok small" role="status">{state.message}</p>;
   if (!vendorEmail) return <p className="muted small">To email this PO, add the vendor&apos;s email on its vendor page.</p>;
+  if (poMail.off) return <p className="muted small">Email PO to vendor: {poMail.off}</p>;
   if (!asking) {
     return (
       <p>
         <button type="button" className="secondary" onClick={() => setAsking(true)}>{sent ? "Email PO again" : "Email PO to vendor"}</button>
-        <span className="muted small"> To {vendorEmail}, with a reply checklist (confirm quantities and price, ready date, invoice, tracking) and each product&apos;s production spec PDF from Drive.</span>
+        <span className="muted small"> From {poMail.from} to {vendorEmail}, with a reply checklist (confirm quantities and price, ready date, invoice, tracking) and each product&apos;s production spec PDF from Drive.</span>
       </p>
     );
   }
@@ -126,7 +129,7 @@ function EmailPo({ poNumber, vendorEmail, sent }: { poNumber: string; vendorEmai
     <form action={action} className="delete-note confirm" role="alertdialog" aria-label="Email this PO to the vendor?">
       <input type="hidden" name="poNumber" value={poNumber} />
       <input type="hidden" name="confirm" value="yes" />
-      <p><strong>Email PO {poNumber} to {vendorEmail}?</strong> It goes from the app&apos;s mailbox, signed with your name, with the production spec PDFs attached, and is logged as Sent.</p>
+      <p><strong>Email PO {poNumber} to {vendorEmail}?</strong> It goes from {poMail.from}, signed with your name, with the production spec PDFs attached, and is logged as Sent.</p>
       <div className="row-actions">
         <button type="submit" disabled={pending}>{pending ? "Sending…" : "Yes, email it"}</button>
         <button type="button" className="secondary" onClick={() => setAsking(false)} disabled={pending}>Cancel</button>

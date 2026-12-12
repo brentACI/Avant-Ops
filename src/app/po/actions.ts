@@ -19,7 +19,7 @@ import { sendPoToShiphero, usLines } from "@/lib/shiphero-po";
 import { addPoEvent, type PoStep } from "@/lib/po-timeline";
 import { poEmailHtml, poEmailSubject, vendorEmails } from "@/lib/po-email";
 import { signerFor } from "@/lib/cs/signature";
-import { getMailer } from "@/lib/services";
+import { getPoMailer } from "@/lib/services";
 import { syncShipheroPos } from "@/lib/jobs/shiphero-sync";
 import { vendors, PO_EVENT_STEPS } from "@/schema/db";
 import type { CellValue, SheetRecord } from "@/schema/types";
@@ -571,6 +571,8 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
   if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
   const poNumber = String(form.get("poNumber") ?? "");
   if (form.get("confirm") !== "yes") return { ok: false, message: "Confirm first." };
+  const po = getPoMailer();
+  if (!po.mailer) return { ok: false, message: po.reason };
   const db = getDb();
   try {
     const [all, vendorRows, { values: settings }, signer] = await Promise.all([db.readTable(poLines), db.readTable(vendors), readSettings(db), signerFor(db, user.email)]);
@@ -585,7 +587,7 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
     // Each SKU family's production spec PDF goes with the PO (Settings → Products folder). Best effort.
     const root = folderIdOf(settings["products.docsFolder"] ?? "");
     const specs = root ? await specAttachments(root, lines.map((l) => skuFamily(String(l.sku ?? ""))), driveLister(), drivePdfFetcher(), { save: { writer: driveWriter(), poNumber }, log: (await db.readTable(changeLog).catch(() => [])).map((r) => r.values) }) : { attachments: [], missing: [], saved: [], stale: [] };
-    await getMailer().send({
+    await po.mailer.send({
       to,
       cc,
       subject: poEmailSubject(poNumber, settings["company.name"]),
@@ -597,9 +599,9 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
     const missNote = specs.missing.length ? ` No spec found for ${specs.missing.join(", ")}.` : "";
     const savedNote = specs.saved.length ? ` Copies kept in 01 Specs/Sent.` : "";
     const staleNote = specs.stale.length ? ` Check: the spec may be out of date for ${specs.stale.join(", ")}.` : "";
-    await addPoEvent(db, { poNumber, step: "Sent", date: todayIso(), amount: null, currency: "", fees: null, tracking: "", note: `Emailed to ${to.join(", ")}.${specNote}`, by: user.name ?? user.email });
+    await addPoEvent(db, { poNumber, step: "Sent", date: todayIso(), amount: null, currency: "", fees: null, tracking: "", note: `Emailed from ${po.address} to ${to.join(", ")}.${specNote}`, by: user.name ?? user.email });
     refresh();
-    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${specNote}${missNote}${savedNote}${staleNote} Replies come to the app's mailbox.` };
+    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${specNote}${missNote}${savedNote}${staleNote} Sent from ${po.address}.` };
   } catch (e) {
     return { ok: false, message: `Couldn't email PO ${poNumber}: ${errorMessage(e)}` };
   }

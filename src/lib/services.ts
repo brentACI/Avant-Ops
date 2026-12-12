@@ -5,6 +5,7 @@
 import { getDb } from "./sheets";
 import { createShopifyClient, shopifyConfigured, type ShopifyClient } from "./shopify";
 import { GmailMailer, MemoryMailer, type Mailer } from "./mail";
+import { poMailbox } from "./po-mailbox";
 import type { JobDeps } from "./jobs";
 import { GmailDesk, type CsMail } from "./cs/gmail";
 import { GcsFiles, MemoryFiles, type FileStore } from "./files";
@@ -42,6 +43,13 @@ export function getShopify(): ShopifyClient {
 export function getMailer(): Mailer {
   if (demo()) return (demoMailer ??= new MemoryMailer());
   return new GmailMailer();
+}
+
+/** The PO mailbox (po@, PO_MAIL_FROM), never support@. Null with the reason when it isn't set up. */
+export function getPoMailer(): { mailer: Mailer; address: string } | { mailer: null; reason: string } {
+  if (demo()) return { mailer: (demoMailer ??= new MemoryMailer()), address: "po@demo.avantclimbing.com" };
+  const box = poMailbox();
+  return box.ok ? { mailer: new GmailMailer(box.address), address: box.address } : { mailer: null, reason: box.reason };
 }
 
 /** The customer service mailbox (Gmail with gmail.modify), or an in-memory inbox in demo mode. */
