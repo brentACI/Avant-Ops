@@ -801,6 +801,7 @@ don't ask again"; the outcome is saved in their prefs (`oneTime.<id>`) so it nev
 no menu item. Delete the file and its registry line once it has run. First use: the Production Documents tidy.
 
 ### Later
+- Separate, limited Claude connector (Brent, 2026-12-12): today's connector runs with the app's full service account, which is fine while only Brent uses it. If anyone else ever connects Claude, give them their own connector service with a narrower service account first.
 - Concept products without a SKU: placeholder IDs, "No SKU yet", and an "Assign SKU" button that renames the product and carries its notes and issues (only while it has no POs).
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags

@@ -10,10 +10,12 @@ import { todayIso } from "@/lib/forms";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { fieldDefs } from "@/lib/fields";
+import { getColumn } from "@/lib/schema";
 import { fmtMoney } from "@/lib/po";
 import { RecordForm } from "@/components/RecordForm";
 import { SheetError } from "@/components/SheetError";
 import { cogsMismatch } from "@/lib/cogs-check";
+import { maskProductCosts, PRODUCT_COST_FIELDS, seesProductCosts } from "@/lib/access";
 import { groupChecklist, readProductNotes, skuFamily } from "@/lib/product-notes";
 import { ProductNotes } from "@/components/ProductNotes";
 import { ProductFiles } from "@/components/ProductFiles";
@@ -56,14 +58,20 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
   } catch (e) {
     return <SheetError error={e} />;
   }
-  const product = all.find((r) => r.values.sku === sku);
-  if (!product) return <p className="error">No product with SKU {sku}.</p>;
+  const found = all.find((r) => r.values.sku === sku);
+  if (!found) return <p className="error">No product with SKU {sku}.</p>;
+  // Sales and other roles without Vendors access see no costs or vendors (Brent, 2026-12-12).
+  const costs = seesProductCosts(user);
+  const product = costs ? found : { ...found, values: maskProductCosts(found.values) };
+  const costHeaders = new Set(PRODUCT_COST_FIELDS.flatMap((k) => { const c = getColumn(products, k); return [c.header, c.label ?? c.header]; }));
+  const costChange = (r: { values: Record<string, unknown> }) => costHeaders.has(String(r.values.field)) || (r.values.table === "Shopify" && /cost|cogs|vendor/i.test(String(r.values.field)));
   const vendorNames = vendorRows.map((r) => String(r.values.name));
   const cogs = history.filter((r) => r.values.sku === sku).reverse();
   // Every change to this product, from the Change Log: edits here and pushes to Shopify.
   const changes = log
     .filter((r) => (r.values.table === products.name || r.values.table === "Shopify") && r.values.recordId === sku)
     .filter((r) => !["Last Updated", "Updated By"].includes(String(r.values.field)))
+    .filter((r) => costs || !costChange(r))
     .reverse()
     .slice(0, 100);
 
@@ -79,30 +87,30 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
           <Link className="button secondary" href={`/products/otw-upload?sku=${encodeURIComponent(sku)}`}>OTW upload</Link>
         </span>}
       </div>
-      <VendorLinks primary={product.values.primaryVendor} subs={product.values.subvendors} known={vendorNames} canView={user.can("vendors.view")} />
-      {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
+      {costs && <VendorLinks primary={product.values.primaryVendor} subs={product.values.subvendors} known={vendorNames} canView={user.can("vendors.view")} />}
+      {costs && cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
       <OpenIssues sku={sku} rows={issueRows.filter((r) => r.values.sku === sku)} canEdit={user.can("products.edit")} />
       {(product.values.status === "Draft" || product.values.status === "Concept") && (
         <Suspense fallback={null}>
           <LaunchChecklist sku={sku} {...groupChecklist(all.map((r) => r.values), sku, checklistFromSteps(settings["products.launchChecklist"] ?? ""))} products={all.map((r) => r.values)} docsSetting={settings["products.docsFolder"]} canEdit={user.can("products.edit")} />
         </Suspense>
       )}
-      <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
+      {costs && <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>}
       <RecordForm
         mode="edit"
         table="products"
         id={sku}
         rowNumber={product.rowNumber}
         values={product.values}
-        fields={fieldDefs(products, PRODUCT_EDITABLE_FIELDS, { primaryVendor: vendorNames }, { subvendors: vendorNames })}
+        fields={fieldDefs(products, costs ? PRODUCT_EDITABLE_FIELDS : PRODUCT_EDITABLE_FIELDS.filter((k) => !(PRODUCT_COST_FIELDS as readonly string[]).includes(k)), { primaryVendor: vendorNames }, { subvendors: vendorNames })}
         readOnly={!user.can("products.edit")}
         highlightEmpty
       />
       <Suspense fallback={<p className="muted">Loading production documents…</p>}>
         <ProductFiles sku={sku} family={family} folderSetting={settings["products.docsFolder"] ?? ""} log={log.map((r) => r.values)} canEdit={user.can("products.edit")} />
       </Suspense>
-      <h2>COGS history</h2>
-      {cogs.length ? (
+      {costs && <h2>COGS history</h2>}
+      {!costs ? null : cogs.length ? (
         <table className="grid narrow">
           <thead><tr><th>When</th><th className="num">Previous</th><th className="num">New</th><th>By</th><th>Notes</th></tr></thead>
           <tbody>

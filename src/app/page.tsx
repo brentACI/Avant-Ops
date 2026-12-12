@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { getDb } from "@/lib/sheets";
+import { seesProductCosts } from "@/lib/access";
 import { getAppUser, getCurrentUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
 import { loadInventory } from "@/lib/inventory-data";
@@ -232,8 +233,10 @@ async function HomeKpis() {
   // Ordering and stock tiles are purchasing work: they need Inventory and POs.
   const purch = po && user.can("inventory.view");
   // Inventory value is at COGS, so it shows only to people who can already see product costs.
-  const prod = user.can("products.view");
+  // Sales sees no costs or vendors (Brent, 2026-12-12), so neither of the products tiles.
+  const prod = user.can("products.view") && seesProductCosts(user);
   const inv = user.can("inventory.view");
+  if (!po && !prod) return null;
   await io(); // reads today's date below
   const db = getDb();
   let k;

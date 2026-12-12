@@ -15,7 +15,8 @@ import { heatScale } from "@/lib/heat";
 import { parseSort, sortBy } from "@/lib/sort";
 import { cogsMismatch } from "@/lib/cogs-check";
 import { pickColumns, readPref } from "@/lib/prefs";
-import { DEFAULT_PRODUCT_COLUMNS, PRODUCT_COLUMN_KEYS, PRODUCT_COLUMN_LABELS, type ProductColumn } from "@/lib/product-columns";
+import { DEFAULT_PRODUCT_COLUMNS, PRODUCT_COLUMN_KEYS, PRODUCT_COLUMN_LABELS, PRODUCT_COST_COLUMNS, type ProductColumn } from "@/lib/product-columns";
+import { maskProductCosts, seesProductCosts } from "@/lib/access";
 import { saveProductColumns } from "./actions";
 
 export const metadata: Metadata = { title: "Products" };
@@ -50,7 +51,11 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
   } catch (e) {
     return <SheetError error={e} />;
   }
-  const cols = pickColumns(savedCols, PRODUCT_COLUMN_KEYS, DEFAULT_PRODUCT_COLUMNS) as ProductColumn[];
+  // Sales and other roles without Vendors access see no costs or vendors (Brent, 2026-12-12).
+  const costs = seesProductCosts(user);
+  if (!costs) rows = rows.map((r) => ({ ...r, values: maskProductCosts(r.values) }));
+  const columnKeys = costs ? PRODUCT_COLUMN_KEYS : PRODUCT_COLUMN_KEYS.filter((c) => !PRODUCT_COST_COLUMNS.has(c));
+  const cols = (pickColumns(savedCols, PRODUCT_COLUMN_KEYS, DEFAULT_PRODUCT_COLUMNS) as ProductColumn[]).filter((c) => costs || !PRODUCT_COST_COLUMNS.has(c));
   const shown = rows.filter((r) => {
     if (status !== "all" && r.values.status !== status) return false;
     if (!q) return true;
@@ -82,14 +87,14 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
       case "weight": return <td className="num">{fmtNum(v.weightLbs)}</td>;
       case "dims": return <td className="num">{dims(v)}</td>;
       case "launchGroup": return <td>{String(v.launchGroup ?? "")}</td>;
-      case "gaps": { const g = productGaps(v); return <td className="warn small">{g.length ? `No ${g.join(", ")}` : ""}</td>; }
+      case "gaps": { const g = productGaps(v, costs); return <td className="warn small">{g.length ? `No ${g.join(", ")}` : ""}</td>; }
     }
   };
 
   return (
     <>
       <form className="search">
-        <input name="q" defaultValue={q} placeholder="Search SKU, name or vendor" />
+        <input name="q" defaultValue={q} placeholder={costs ? "Search SKU, name or vendor" : "Search SKU or name"} />
         <input type="hidden" name="status" value={status} />
         {typeof params.sort === "string" && <><input type="hidden" name="sort" value={sort.key} /><input type="hidden" name="dir" value={sort.dir} /></>}
         <button type="submit" className="secondary">Search</button>
@@ -102,7 +107,7 @@ async function ProductList({ searchParams }: { searchParams: PageProps<"/product
           </Link>
         ))}
       </nav>
-      <ColumnPicker all={PRODUCT_COLUMN_KEYS} labels={PRODUCT_COLUMN_LABELS} chosen={cols} save={saveProductColumns} />
+      <ColumnPicker all={columnKeys} labels={PRODUCT_COLUMN_LABELS} chosen={cols} save={saveProductColumns} />
       <form method="get" action="/labels">
       <div className="bulk-bar sel-toolbar">
         <span className="sel-hint muted">{shown.length} products. Tick rows (shift-click for a range) to act on them.</span>
@@ -175,11 +180,11 @@ function margin(v: Values): number | null {
 
 const fmtPct = (n: number | null) => (n === null ? "" : `${Math.round(n * 100)}%`);
 
-function productGaps(v: Values): string[] {
+function productGaps(v: Values, costs = true): string[] {
   return [
     missing(v.unitBarcode) && "barcode",
-    missing(v.unitCost) && "cost",
-    missing(v.primaryVendor) && "vendor",
+    costs && missing(v.unitCost) && "cost",
+    costs && missing(v.primaryVendor) && "vendor",
     missing(v.caseQty) && "case qty",
   ].filter((g): g is string => Boolean(g));
 }

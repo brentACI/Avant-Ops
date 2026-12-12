@@ -118,3 +118,24 @@ describe("merged Purchasing & product role (2026-12-11)", () => {
     expect(p.has("costs.view")).toBe(false);
   });
 });
+
+describe("product costs and vendors (Sales can't see them)", () => {
+  it("shows them only to roles that can open Vendors", async () => {
+    const { seesProductCosts, maskProductCosts } = await import("@/lib/access");
+    const as = (roles: string) => { const p = permissionsFor(parseRoles(roles)); return { can: (x: never) => p.has(x) }; };
+    expect(seesProductCosts(as("Sales"))).toBe(false);
+    expect(seesProductCosts(as("Finance"))).toBe(true);
+    expect(seesProductCosts(as("Purchasing & product"))).toBe(true);
+    expect(seesProductCosts(as("Admin"))).toBe(true);
+    expect(maskProductCosts({ sku: "1001", name: "Cam Release", cogs: 1.2, unitCost: 1, primaryVendor: "Northwind", retailPrice: 10 })).toEqual({ sku: "1001", name: "Cam Release", cogs: null, unitCost: null, primaryVendor: null, retailPrice: 10 });
+  });
+  it("empties them in what Claude reads for Sales, and keeps COGS History away", async () => {
+    const { ASK_SOURCES, visibleTo } = await import("@/lib/ask");
+    const p = permissionsFor(parseRoles("Sales"));
+    const sales = { email: "s@avantclimbing.com", roles: parseRoles("Sales"), can: (x: never) => p.has(x) };
+    const src = ASK_SOURCES.find((s) => s.id === "products")!;
+    const [r] = visibleTo(src, sales, [{ rowNumber: 2, values: { sku: "1001", cogs: 1.2, primaryVendor: "Northwind" } }]);
+    expect(r.values).toEqual({ sku: "1001", cogs: null, primaryVendor: null });
+    expect(sales.can(ASK_SOURCES.find((s) => s.id === "cogs_history")!.perm as never)).toBe(false);
+  });
+});

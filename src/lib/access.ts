@@ -39,7 +39,8 @@ export const ROLE_DEFAULTS: Record<Exclude<Role, "Admin">, Record<Area, AccessLe
   "Customer service": { cs: "Edit", sales: "None", po: "None", inventory: "View", products: "None", costs: "None", labels: "None", vendors: "None", notes: "Edit", jobs: "None", marketing: "None", outreach: "None", finance: "None" },
   // Marketing sees sales numbers only in its own weekly report (Brent, 2026-12-11).
   Marketing: { cs: "None", sales: "None", po: "None", inventory: "None", products: "None", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "Edit", outreach: "None", finance: "None" },
-  // Wholesale shop outreach: the Wholesale tab (shops, follow-ups, sample boxes). No sales report or costs.
+  // Wholesale shop outreach: the Wholesale tab (shops, follow-ups, sample boxes). No sales report, and no product
+  // costs or vendors (Products hides them from anyone without Vendors access, Brent 2026-12-12).
   Sales: { cs: "None", sales: "None", po: "None", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "None", notes: "View", jobs: "None", marketing: "None", outreach: "Edit", finance: "None" },
   // Finance: books, payments and VAT. Sees POs and product costs (what gets paid), not the desk or marketing.
   Finance: { cs: "None", sales: "View", po: "View", inventory: "View", products: "View", costs: "None", labels: "None", vendors: "View", notes: "View", jobs: "None", marketing: "None", outreach: "None", finance: "Edit" },
@@ -172,4 +173,20 @@ export function viewAsRoles(v: ViewAs, rows: UserRow[], admins = adminEmails()):
   const roles = new Set<Role>(row?.roles ?? []);
   if (admins.includes(v.value)) roles.add("Admin");
   return ROLES.filter((r) => roles.has(r));
+}
+
+/**
+ * Product costs and vendors (Brent, 2026-12-12: Sales must not see COGS or vendors on Products).
+ * Shown only to roles that can open Vendors (Purchasing & product, Finance, Admin), the same rule
+ * Inventory already used for its vendor column.
+ */
+export const PRODUCT_COST_FIELDS = ["primaryVendor", "subvendors", "unitCost", "shippingCostEstimate", "cogs", "vendorCostNotes", "moldFee"] as const;
+export function seesProductCosts(user: { can(p: Permission): boolean }): boolean {
+  return user.can("vendors.view");
+}
+/** A product's values with the cost and vendor fields emptied, for someone who may not see them. */
+export function maskProductCosts<T extends Record<string, unknown>>(values: T): T {
+  const out: Record<string, unknown> = { ...values };
+  for (const k of PRODUCT_COST_FIELDS) if (k in out) out[k] = null;
+  return out as T;
 }

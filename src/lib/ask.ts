@@ -5,7 +5,7 @@
  * Feedback, User Prefs) are never offered. Nothing here writes.
  */
 import type Anthropic from "@anthropic-ai/sdk";
-import type { Permission } from "@/lib/access";
+import { maskProductCosts, seesProductCosts, type Permission } from "@/lib/access";
 import { canSeeNote } from "@/lib/note-access";
 import type { Role } from "@/schema/db";
 import type { SheetsDb } from "@/lib/sheets";
@@ -35,14 +35,24 @@ export interface AskSource {
   about: string;
   /** Rows this person may see (e.g. Team Notes assigned to another role are left out). */
   rows?: (user: Asker, values: Record<string, CellValue>) => boolean;
+  /** Values this person may not see, emptied (e.g. product costs and vendors for Sales). */
+  mask?: (user: Asker, values: Record<string, CellValue>) => Record<string, CellValue>;
+}
+
+const productMask = (user: Asker, v: Record<string, CellValue>) => (seesProductCosts(user) ? v : maskProductCosts(v));
+
+/** The rows of a source this person may see, with hidden values emptied. */
+export function visibleTo(src: Pick<AskSource, "rows" | "mask">, user: Asker, rows: SheetRecord[]): SheetRecord[] {
+  const kept = src.rows ? rows.filter((r) => src.rows!(user, r.values)) : rows;
+  return src.mask ? kept.map((r) => ({ ...r, values: src.mask!(user, r.values) })) : kept;
 }
 
 export const ASK_SOURCES: AskSource[] = [
-  { id: "products", table: products, perm: "products.view", about: "Product master: SKU, name, status, vendor, costs/COGS, retail price, lead time, case pack, barcode, HS code, origin, weight, dimensions, launch group" },
+  { id: "products", table: products, perm: "products.view", about: "Product master: SKU, name, status, vendor, costs/COGS, retail price, lead time, case pack, barcode, HS code, origin, weight, dimensions, launch group", mask: productMask },
   { id: "product_issues", table: productIssues, perm: "products.view", about: "Product issues board (problems to fix per SKU)" },
   { id: "issue_comments", table: issueComments, perm: "products.view", about: "Comments on product issues" },
   { id: "product_notes", table: productNotes, perm: "products.view", about: "Developer Zone (product developer notes), a feed per SKU family" },
-  { id: "cogs_history", table: cogsHistory, perm: "products.view", about: "Every change to a product's COGS over time" },
+  { id: "cogs_history", table: cogsHistory, perm: "vendors.view", about: "Every change to a product's COGS over time" },
   { id: "vendors", table: vendors, perm: "vendors.view", about: "Vendors: contacts, terms, website" },
   { id: "po_lines", table: poLines, perm: "po.view", about: "Purchase orders, one row per PO line: PO number, SKU, vendor, status, quantities, costs, dates, received counts" },
   { id: "inventory", table: shopifyInventory, perm: "inventory.view", about: "Nightly Shopify inventory snapshot per SKU (US and NL warehouses, sales)" },
@@ -166,7 +176,7 @@ export async function answerQuestion(client: Anthropic, db: SheetsDb, user: Aske
       try {
         let rows = cache.get(src.id);
         if (!rows) {
-          rows = (await db.readTableIfExists(src.table)).filter((r) => !src.rows || src.rows(user, r.values));
+          rows = visibleTo(src, user, await db.readTableIfExists(src.table));
           cache.set(src.id, rows);
         }
         read.add(src.table.tab);
