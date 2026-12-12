@@ -1,7 +1,9 @@
 /**
  * Production documents (Brent's Drive folder "Production Documents"): one subfolder per SKU family,
  * named by its number ("1016 Rip Strip Rope Protector"). The product page lists the family's files.
- * Read only: the app's service account needs Viewer on that folder (not on the private folder above it).
+ * The app's service account is Content manager on the "Avant Products" shared drive: it reads files, makes
+ * the template folders for new families, and keeps a copy of each spec PDF it emails. It never renames,
+ * moves or deletes anything there.
  */
 import { GoogleAuth } from "google-auth-library";
 
@@ -15,8 +17,22 @@ export interface DocFile {
   path: string;
 }
 export interface FamilyDocs {
-  folder: { name: string; url: string } | null;
+  folder: { id: string; name: string; url: string } | null;
   files: DocFile[];
+  /** Template folders (DOC_TEMPLATE) the family folder doesn't have yet. */
+  missing: string[];
+}
+
+/**
+ * The folders every family gets (Brent, 2026-12-11). Labels stay in HQ (live generator), so no Labels
+ * folder. "01 Specs/Sent" is made when HQ first saves a sent spec there.
+ */
+export const DOC_TEMPLATE = ["01 Specs", "02 Design Files", "02 Design Files/ARCHIVE", "03 Vendor Communications & Samples"] as const;
+
+/** Creates folders and uploads files (service account, full Drive scope: it's Content manager on the shared drive). */
+export interface DriveWriter {
+  createFolder(parentId: string, name: string): Promise<{ id: string; url: string }>;
+  upload(parentId: string, name: string, mimeType: string, data: Buffer): Promise<void>;
 }
 
 /** Lists a folder's children (files and folders). */
@@ -37,18 +53,63 @@ export const familyOfFolder = (name: string) => /^(\d{3,})\b/.exec(name.trim())?
 export async function familyDocs(rootId: string, family: string, list: ListChildren): Promise<FamilyDocs> {
   const top = await list(rootId);
   const folder = top.find((f) => f.mimeType === FOLDER && familyOfFolder(f.name) === family);
-  if (!folder) return { folder: null, files: [] };
+  if (!folder) return { folder: null, files: [], missing: [...DOC_TEMPLATE] };
   const files: DocFile[] = [];
+  const folders = new Set<string>();
   const walk = async (id: string, path: string, depth: number) => {
     for (const f of await list(id)) {
       if (f.mimeType === FOLDER) {
-        if (depth < 2) await walk(f.id, path ? `${path} / ${f.name}` : f.name, depth + 1);
+        const sub = path ? `${path} / ${f.name}` : f.name;
+        folders.add(sub.replace(/ \/ /g, "/"));
+        if (depth < 2) await walk(f.id, sub, depth + 1);
       } else files.push({ id: f.id, name: f.name, url: f.webViewLink, mimeType: f.mimeType, modified: f.modifiedTime.slice(0, 10), path });
     }
   };
   await walk(folder.id, "", 0);
   files.sort((a, b) => a.path.localeCompare(b.path) || b.modified.localeCompare(a.modified));
-  return { folder: { name: folder.name, url: folder.webViewLink }, files };
+  const missing = DOC_TEMPLATE.filter((t) => !folders.has(t));
+  return { folder: { id: folder.id, name: folder.name, url: folder.webViewLink }, files, missing };
+}
+
+/** Finds a child folder by name, or makes it. */
+async function childFolder(parentId: string, name: string, list: ListChildren, writer: DriveWriter): Promise<string> {
+  const hit = (await list(parentId)).find((f) => f.mimeType === FOLDER && f.name === name);
+  return hit ? hit.id : (await writer.createFolder(parentId, name)).id;
+}
+
+/**
+ * Makes the family folder ("1016 Rip Strip Rope Protector") with the template inside, or adds the template
+ * folders an existing family folder is missing. Never renames, moves or deletes anything.
+ */
+export async function ensureFamilyFolder(rootId: string, family: string, productName: string, list: ListChildren, writer: DriveWriter): Promise<{ url: string; created: string[] }> {
+  const created: string[] = [];
+  const top = await list(rootId);
+  const fam = top.find((f) => f.mimeType === FOLDER && familyOfFolder(f.name) === family);
+  let famId: string;
+  let url: string;
+  if (fam) {
+    famId = fam.id;
+    url = fam.webViewLink;
+  } else {
+    const name = `${family} ${productName.replace(/[\\/]+/g, " ").trim()}`.trim();
+    const made = await writer.createFolder(rootId, name);
+    famId = made.id;
+    url = made.url;
+    created.push(name);
+  }
+  for (const path of DOC_TEMPLATE) {
+    let parent = famId;
+    const parts = path.split("/");
+    for (const part of parts) {
+      const before = (await list(parent)).find((f) => f.mimeType === FOLDER && f.name === part);
+      if (before) parent = before.id;
+      else {
+        parent = (await writer.createFolder(parent, part)).id;
+        created.push(path);
+      }
+    }
+  }
+  return { url, created };
 }
 
 /** Drive's files.list for one folder, as the app's service account (read-only scope). */
@@ -76,17 +137,20 @@ export function driveLister(): ListChildren {
   };
 }
 
-/** Demo files (DEMO_DATA=1). */
+/** Demo files (DEMO_DATA=1): 1016 follows the template, 1001 is an older folder missing some of it. */
 export const demoLister: ListChildren = async (id) => {
   const t = "2026-11-02T10:00:00Z";
-  if (id === "demo-root") return [{ id: "f1016", name: "1016 Rip Strip Rope Protector", mimeType: FOLDER, modifiedTime: t, webViewLink: "#" }, { id: "f1001", name: "1001 Quick Fire Cam Release", mimeType: FOLDER, modifiedTime: t, webViewLink: "#" }];
-  if (id === "f1016" || id === "f1001")
-    return [
-      { id: `${id}-s`, name: `${id.slice(1)} Production Specifications`, mimeType: "application/vnd.google-apps.presentation", modifiedTime: t, webViewLink: "#" },
-      { id: `${id}-l`, name: "Labels", mimeType: FOLDER, modifiedTime: t, webViewLink: "#" },
-    ];
-  if (id.endsWith("-l")) return [{ id: `${id}-1`, name: "Case label.pdf", mimeType: "application/pdf", modifiedTime: "2026-10-12T10:00:00Z", webViewLink: "#" }];
-  return [];
+  const folder = (fid: string, name: string) => ({ id: fid, name, mimeType: FOLDER, modifiedTime: t, webViewLink: "#" });
+  const file = (fid: string, name: string, mimeType: string, modifiedTime = t) => ({ id: fid, name, mimeType, modifiedTime, webViewLink: "#" });
+  switch (id) {
+    case "demo-root": return [folder("f1016", "1016 Rip Strip Rope Protector"), folder("f1001", "1001 Quick Fire Cam Release")];
+    case "f1016": return [folder("f1016-s", "01 Specs"), folder("f1016-d", "02 Design Files"), folder("f1016-v", "03 Vendor Communications & Samples")];
+    case "f1016-s": return [file("spec1016", "1016 Production Specifications", "application/vnd.google-apps.presentation")];
+    case "f1016-d": return [folder("f1016-a", "ARCHIVE"), file("cad1016", "Rope Protector Clamp v7.step", "application/octet-stream")];
+    case "f1016-v": return [file("v1016", "Sample 02 Comments", "application/vnd.google-apps.presentation", "2026-10-12T10:00:00Z")];
+    case "f1001": return [file("spec1001", "1001 Production Specifications", "application/vnd.google-apps.presentation", "2025-06-01T10:00:00Z")];
+    default: return [];
+  }
 };
 
 /** Fetches a file's bytes as PDF (Google Slides/Docs are exported). */
@@ -99,8 +163,10 @@ const EXPORTABLE = ["application/vnd.google-apps.presentation", "application/vnd
  * Google Slides/Doc (exported to PDF). Top level of the family folder first, then subfolders.
  */
 export function pickSpec(files: DocFile[]): DocFile | null {
-  const ok = files.filter((f) => /spec/i.test(f.name) && (f.mimeType === "application/pdf" || EXPORTABLE.includes(f.mimeType)));
-  ok.sort((a, b) => (a.path === "" ? 0 : 1) - (b.path === "" ? 0 : 1) || b.modified.localeCompare(a.modified));
+  const ok = files.filter((f) => /spec/i.test(f.name) && !/sent|archive/i.test(f.path) && (f.mimeType === "application/pdf" || EXPORTABLE.includes(f.mimeType)));
+  // "01 Specs" first, then the top of the family folder, then anywhere else; newest first.
+  const rank = (f: DocFile) => (/^01 Specs/i.test(f.path) ? 0 : f.path === "" ? 1 : 2);
+  ok.sort((a, b) => rank(a) - rank(b) || b.modified.localeCompare(a.modified));
   return ok[0] ?? null;
 }
 
@@ -108,32 +174,111 @@ export interface SpecAttachments {
   attachments: { filename: string; mimeType: string; content: Buffer }[];
   /** Families with no spec found (or that failed to download), for the result message. */
   missing: string[];
+  /** Copies saved to "01 Specs/Sent". */
+  saved: string[];
+  /** Specs older than a later change to the product (see staleSpec), as "1016 (Case Qty changed 2026-04-02)". */
+  stale: string[];
 }
 
-/** Spec PDFs for the SKU families on a PO, for attaching to the PO email. Never throws: failures go to `missing`. */
-export async function specAttachments(rootId: string, families: string[], list: ListChildren, fetchPdf: FetchPdf, maxBytes = 20_000_000): Promise<SpecAttachments> {
-  const out: SpecAttachments = { attachments: [], missing: [] };
+/** "1016 Production Specifications - Rev 2026-12-11.pdf": the deck's last edit date tells versions apart. */
+export function specFilename(spec: DocFile): string {
+  const base = spec.name.replace(/\.pdf$/i, "").replace(/\s*-\s*Rev\s+\S+$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim();
+  return `${base} - Rev ${spec.modified}.pdf`;
+}
+
+/**
+ * Spec PDFs for the SKU families on a PO, for attaching to the PO email. Never throws: failures go to
+ * `missing`. With `save`, each PDF sent is also kept in the family's "01 Specs/Sent" as "PO 85 - <file>".
+ */
+export async function specAttachments(
+  rootId: string,
+  families: string[],
+  list: ListChildren,
+  fetchPdf: FetchPdf,
+  opts: { maxBytes?: number; save?: { writer: DriveWriter; poNumber: string }; log?: Parameters<typeof staleSpec>[2] } = {},
+): Promise<SpecAttachments> {
+  const maxBytes = opts.maxBytes ?? 20_000_000;
+  const out: SpecAttachments = { attachments: [], missing: [], saved: [], stale: [] };
   let total = 0;
   for (const fam of [...new Set(families)]) {
     try {
-      const spec = pickSpec((await familyDocs(rootId, fam, list)).files);
-      if (!spec) {
+      const docs = await familyDocs(rootId, fam, list);
+      const spec = pickSpec(docs.files);
+      if (!spec || !docs.folder) {
         out.missing.push(fam);
         continue;
       }
+      const old = opts.log ? staleSpec(spec, fam, opts.log) : null;
+      if (old) out.stale.push(`${fam} (${old.field} changed ${old.date})`);
       const data = await fetchPdf(spec);
       if (total + data.length > maxBytes) {
         out.missing.push(`${fam} (too large to attach)`);
         continue;
       }
       total += data.length;
-      const base = spec.name.replace(/\.pdf$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim();
-      out.attachments.push({ filename: `${base}.pdf`, mimeType: "application/pdf", content: data });
+      const filename = specFilename(spec);
+      out.attachments.push({ filename, mimeType: "application/pdf", content: data });
+      if (opts.save) {
+        try {
+          const specs = await childFolder(docs.folder.id, "01 Specs", list, opts.save.writer);
+          const sent = await childFolder(specs, "Sent", list, opts.save.writer);
+          const name = `PO ${opts.save.poNumber} - ${filename}`;
+          if (!(await list(sent)).some((f) => f.name === name)) await opts.save.writer.upload(sent, name, "application/pdf", data);
+          out.saved.push(name);
+        } catch {
+          /* the email still goes; saving a copy is a bonus */
+        }
+      }
     } catch {
       out.missing.push(fam);
     }
   }
   return out;
+}
+
+/** Product fields a spec describes: a change after the spec's last edit means the spec may be stale. */
+export const SPEC_FIELDS = ["Name", "Primary Vendor", "Unit Barcode", "Case Qty", "Case ID Barcode", "Country of Origin", "HS Code", "Weight (lbs)", "Height (in)", "Width (in)", "Length (in)"];
+
+/**
+ * The newest Change Log change to a spec field on the family's SKUs that is later than the spec's last
+ * edit, or null when the spec is up to date.
+ */
+export function staleSpec(spec: DocFile | null, family: string, log: { timestamp?: unknown; table?: unknown; recordId?: unknown; field?: unknown }[]): { date: string; field: string; sku: string } | null {
+  if (!spec) return null;
+  let best: { date: string; field: string; sku: string } | null = null;
+  for (const r of log) {
+    const sku = String(r.recordId ?? "");
+    if (r.table !== "Products" || (/^(\d+)/.exec(sku)?.[1] ?? sku) !== family || !SPEC_FIELDS.includes(String(r.field))) continue;
+    const date = String(r.timestamp ?? "").slice(0, 10);
+    if (date > spec.modified && (!best || date > best.date)) best = { date, field: String(r.field), sku };
+  }
+  return best;
+}
+
+/** Folder creation and uploads as the app's service account. */
+export function driveWriter(): DriveWriter {
+  const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/drive"] });
+  return {
+    async createFolder(parentId, name) {
+      const client = await auth.getClient();
+      const r = await client.request<{ id: string; webViewLink: string }>({
+        url: "https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id,webViewLink",
+        method: "POST",
+        data: { name, mimeType: FOLDER, parents: [parentId] },
+      });
+      return { id: r.data.id, url: r.data.webViewLink };
+    },
+    async upload(parentId, name, mimeType, data) {
+      const client = await auth.getClient();
+      const boundary = `avant${Date.now()}`;
+      const body = Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [parentId] })}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`),
+        data,
+        Buffer.from(`\r\n--${boundary}--`),
+      ]);
+      await client.request({ url: "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id", method: "POST", headers: { "Content-Type": `multipart/related; boundary=${boundary}` }, body });
+    },
+  };
 }
 
 /** Downloads a file as PDF with the app's service account (read-only scope). */
