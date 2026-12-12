@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { refreshNav } from "@/app/nav-actions";
 
 export type NavEntry = { href: string; label: string; count?: number; countTitle?: string; subs: { href: string; label: string; count?: number; countTitle?: string; gray?: boolean }[] };
 
@@ -33,9 +34,43 @@ function activeSub(path: string, subs: NavEntry["subs"]) {
  * Main menu. On a computer it's a sidebar down the left, with the open section's pages listed under it.
  * On a phone it folds behind a Menu button and closes again after each page change.
  */
-export function NavMenu({ total, items }: { total: number; items: NavEntry[] }) {
+/** Badge counts go stale while pages change under the layout; refetch at most this often on page changes. */
+const MIN_GAP_MS = 15_000;
+const POLL_MS = 3 * 60_000;
+
+export function NavMenu({ total: total0, items: items0 }: { total: number; items: NavEntry[] }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  const [data, setData] = useState({ total: total0, items: items0, from: items0 });
+  // A server refresh (e.g. after a desk action) hands down new counts: use them.
+  if (data.from !== items0) setData({ total: total0, items: items0, from: items0 });
+  const { total, items } = data;
+  const last = useRef(0);
+  useEffect(() => {
+    last.current = Date.now();
+  }, [items0]);
+  useEffect(() => {
+    let alive = true;
+    const pull = (force = false) => {
+      if (document.visibilityState !== "visible") return;
+      if (!force && Date.now() - last.current < MIN_GAP_MS) return;
+      last.current = Date.now();
+      refreshNav()
+        .then((d) => {
+          if (alive && d) setData((cur) => ({ total: d.total, items: d.items, from: cur.from }));
+        })
+        .catch(() => {});
+    };
+    pull();
+    const onShow = () => pull();
+    document.addEventListener("visibilitychange", onShow);
+    const t = setInterval(() => pull(true), POLL_MS);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", onShow);
+      clearInterval(t);
+    };
+  }, [path]);
   const [lastPath, setLastPath] = useState(path);
   if (path !== lastPath) {
     setLastPath(path);
