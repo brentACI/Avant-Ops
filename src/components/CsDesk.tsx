@@ -527,7 +527,8 @@ function FullText({ id }: { id: string }) {
       <button type="button" className="linkish" onClick={() => setState(null)}>
         Hide full text
       </button>
-      {state.messages!.map((m, i) => (
+      {/* Newest first (Brent, 2026-12-11). */}
+      {[...state.messages!].reverse().map((m, i) => (
         <div key={i} className="fulltext-msg">
           <div className="hint">
             <b>{m.from}</b> · {m.date}
