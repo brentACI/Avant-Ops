@@ -6,8 +6,8 @@ import { getCurrentUser } from "@/lib/user";
 import { getDb } from "@/lib/sheets";
 import { getShopify } from "@/lib/services";
 import { products, vendors } from "@/schema/db";
-import { cogsMap, dealSkus, fetchRoyaltyLines, periodRange, readDeals, royaltyReport, type DealRoyalty } from "@/lib/licensing";
-import { readBills } from "@/lib/bills";
+import { cogsMap, dealPaidSummary, dealPayments, dealSkus, fetchRoyaltyLines, periodRange, readDeals, royaltyReport, type DealRoyalty } from "@/lib/licensing";
+import { readBills, type Bill } from "@/lib/bills";
 import { skuFamily } from "@/lib/product-notes";
 import { todayIso } from "@/lib/forms";
 import { FinanceNav } from "@/components/FinanceNav";
@@ -63,14 +63,15 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
   await io(); // today's date
   const today = todayIso();
   const period = periodRange(typeof params.period === "string" ? params.period : undefined, today);
-  let deals, prods, vendorRows, billIds: Set<string>;
+  let deals, prods, vendorRows, allBills: Bill[];
   try {
     const db = getDb();
-    [deals, prods, vendorRows, billIds] = await Promise.all([readDeals(db), db.readTableIfExists(products), db.readTable(vendors), readBills(db).then((b) => new Set(b.map((x) => x.id))).catch(() => new Set<string>())]);
+    [deals, prods, vendorRows, allBills] = await Promise.all([readDeals(db), db.readTableIfExists(products), db.readTable(vendors), readBills(db).catch(() => [] as Bill[])]);
   } catch (e) {
     return <SheetError error={e} />;
   }
   const canEdit = user.can("finance.edit");
+  const billIds = new Set(allBills.map((b) => b.id));
   // Each deal's papers (signed contract and the like) live in file storage under licensing/<deal>/.
   const store = getFiles();
   const filesOf = new Map<string, StoredFile[]>(
@@ -113,22 +114,28 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
                 <th>SKU or family</th>
                 <th className="num">% of net sales</th>
                 <th>Dates</th>
+                <th className="num">Paid to date</th>
+                <th className="num">Paid last month</th>
                 <th>Note</th>
                 <th>Contract and files</th>
                 {canEdit && <th></th>}
               </tr>
             </thead>
             <tbody>
-              {deals.map((d) => (
+              {deals.map((d) => {
+                const paid = dealPaidSummary(dealPayments(d.id, allBills), today);
+                return (
                 <tr key={d.id}>
                   <td>
-                    <Link href={`/vendors/${encodeURIComponent(d.licensor)}`}>{d.licensor}</Link>
+                    <Link href={`/finance/licensing/${encodeURIComponent(d.id)}`}>{d.licensor}</Link>
                   </td>
                   <td>
                     {d.sku} <span className="muted small">{/^\d+$/.test(d.sku) ? `family (${dealSkus(d, allSkus).length} SKUs)` : nameOf.get(d.sku) ?? ""}</span>
                   </td>
                   <td className="num">{d.ratePct}%</td>
-                  <td className="small">{d.startDate || d.endDate ? `${d.startDate || "…"} to ${d.endDate || "open"}` : "Open-ended"}</td>
+                  <td className="small">{d.startDate || d.endDate ? `${d.startDate || "…"} to ${d.endDate || "no end"}` : "No end"}</td>
+                  <td className="num">{usd(paid.total)}</td>
+                  <td className="num">{usd(paid.lastMonth)}</td>
                   <td className="small">{d.note}</td>
                   <td className="small deal-files">
                     {(filesOf.get(d.id) ?? []).map((f) => (
@@ -148,7 +155,8 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
                     </td>
                   )}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         ) : (

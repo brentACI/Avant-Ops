@@ -27,7 +27,7 @@ export async function addDealAction(_prev: LicResult | null, form: FormData): Pr
   const sku = String(form.get("sku") ?? "").trim().toUpperCase();
   const rate = pct(form.get("ratePct"));
   const startDate = String(form.get("startDate") ?? "").trim();
-  const endDate = String(form.get("endDate") ?? "").trim();
+  const endDate = form.get("noEnd") ? "" : String(form.get("endDate") ?? "").trim();
   if (!licensor || !sku) return { ok: false, message: "Pick the licensor and the SKU or family." };
   if (!(rate > 0 && rate <= 100)) return { ok: false, message: "The royalty is a percentage between 0 and 100." };
   if (endDate && startDate && endDate < startDate) return { ok: false, message: "The end date is before the start date." };
@@ -61,7 +61,7 @@ export async function editDealAction(_prev: LicResult | null, form: FormData): P
     await saveRecord(db, user.email, licenseDeals, deal.record, {
       ratePct: rate,
       startDate: String(form.get("startDate") ?? "").trim() || null,
-      endDate: String(form.get("endDate") ?? "").trim() || null,
+      endDate: form.get("noEnd") ? null : String(form.get("endDate") ?? "").trim() || null,
       note: String(form.get("note") ?? "").trim() || null,
     });
     refresh();

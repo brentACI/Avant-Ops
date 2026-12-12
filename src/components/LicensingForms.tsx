@@ -1,7 +1,23 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { addDealAction, editDealAction, removeDealFileAction, royaltyBillAction, uploadDealFilesAction, type LicResult } from "@/app/finance/licensing/actions";
+
+/** End date with a "No end" box: an open-ended deal has no end date at all. */
+function EndDate({ defaultValue }: { defaultValue?: string }) {
+  const [noEnd, setNoEnd] = useState(!defaultValue);
+  return (
+    <>
+      <label>
+        End
+        <input type="date" name="endDate" defaultValue={defaultValue} disabled={noEnd} required={!noEnd} />
+      </label>
+      <label className="check">
+        <input type="checkbox" name="noEnd" checked={noEnd} onChange={(e) => setNoEnd(e.target.checked)} /> No end
+      </label>
+    </>
+  );
+}
 
 const Status = ({ s }: { s: LicResult | null }) => (s ? <span className={s.ok ? "ok small" : "fail small"} role="status"> {s.message}</span> : null);
 
@@ -29,10 +45,7 @@ export function AddDealForm({ vendors, skus }: { vendors: string[]; skus: { valu
         Start
         <input type="date" name="startDate" />
       </label>
-      <label>
-        End
-        <input type="date" name="endDate" />
-      </label>
+      <EndDate />
       <label className="grow">
         Note
         <input name="note" placeholder="Contract, minimums, anything to remember" />
@@ -56,10 +69,7 @@ export function EditDealForm({ id, ratePct, startDate, endDate, note }: { id: st
         Start
         <input type="date" name="startDate" defaultValue={startDate} />
       </label>
-      <label>
-        End
-        <input type="date" name="endDate" defaultValue={endDate} />
-      </label>
+      <EndDate defaultValue={endDate} />
       <label className="grow">
         Note
         <input name="note" defaultValue={note} />
