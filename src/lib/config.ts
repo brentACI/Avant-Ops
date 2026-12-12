@@ -21,3 +21,16 @@ export function spreadsheetId(key: SpreadsheetKey): string {
 export function allowedDomain(): string {
   return (process.env.ALLOWED_EMAIL_DOMAIN ?? "avantclimbing.com").toLowerCase();
 }
+
+/**
+ * The Claude connector service's public address (docs/SETUP.md §12). It runs without IAP, so it's
+ * also where outside services (ShipHero's webhook) reach HQ. CONNECTOR_URL overrides it.
+ */
+export function connectorUrl(): string {
+  return (process.env.CONNECTOR_URL || process.env.MCP_BASE_URL || "https://avant-hq-connector-1099317411441.us-west1.run.app").replace(/\/+$/, "");
+}
+
+/** Where ShipHero sends PO updates (instant receipts). SHIPHERO_WEBHOOK_URL overrides it. */
+export function shipheroWebhookUrl(): string {
+  return (process.env.SHIPHERO_WEBHOOK_URL || `${connectorUrl()}/api/shiphero/webhook`).trim();
+}

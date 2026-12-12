@@ -239,6 +239,13 @@ Replaces the "Winter 2026 Shop Outreach List" sheet (`1ELpDz2-…`, owned by the
   FedEx DDP cost) into **"Fulfillment Charges"**, one row per charge with the Shopify order number.
 - **US:** OTW's weekly Bill.com bill emails; the CSV has every charge of the week by order (setting
   fulfillment.usQuery).
+- **US, emailed CSVs (shipped 2026-12-12):** OTW bills on its own platform but will email fulfillment data
+  CSVs (no sample yet). The same job reads any CSV/XLSX from otwshipping.com (setting fulfillment.usCsvQuery),
+  maps columns by header name (amount or price × qty, order #, date, fee, category, country, invoice #),
+  imports each file once and skips charges already in from a Bill.com bill (same order, date, amount). A file
+  it can't map fails the job (Settings badge, one alert email) with its sender and headers, and stays in
+  Gmail to retry; non-billing files go on fulfillment.usCsvIgnore. When the first real file arrives, check
+  the job log's column mapping.
 
 **Finance → Fulfillment costs** (both warehouses, by year): headline **shipping cost deficit** = (shipping +
 duties collected − fulfillment cost) ÷ gross sales, cost per order, collected ÷ cost, and **% of shipped orders
@@ -285,7 +292,18 @@ PO number and date, the vendor if a ShipHero vendor has the same name, and the w
 ShipHero warehouse, or the account's only one). The ShipHero PO id is saved on each line and blocks a
 second send. **Light touch (Brent, important):** the only write is `purchase_order_create`; no product,
 vendor or inventory data is ever written, and a test fails if any other ShipHero mutation appears.
-Not yet: syncing edits/cancels and reading received quantities back.
+Not yet: syncing edits/cancels.
+
+**Shipped (2026-12-12): instant receipts.** ShipHero's "PO Update" webhook calls
+`/api/shiphero/webhook` on the connector service (public, outside IAP) whenever a PO changes. Every call
+must carry ShipHero's HMAC-SHA256 signature (secret saved by Settings → Connections → *Turn on instant
+receipts*, which registers the webhook). HQ never trusts the payload's numbers: it re-reads that PO from the
+ShipHero API and applies it with the morning sync's code (US units received, Received lines, tracking on the
+timeline). Duplicate deliveries are skipped, updates for one PO run one at a time, and a failure answers 503
+so ShipHero retries; the morning sync stays as the catch-up. Changes and failures are logged in Job Runs
+(ShipHero PO sync, trigger "ShipHero webhook"); the ShipHero status card shows whether instant receipts are on
+and healthy. The only ShipHero writes remain `purchase_order_create` plus `webhook_create`/`webhook_delete`
+for this one webhook, and the mutation test enforces that list.
 
 
 When a PO is Ordered (or on a "Send to ShipHero" button), the app creates the matching purchase order
@@ -360,7 +378,8 @@ Ready, Balance paid, Shipped (tracking), Received, plus dated **notes** with who
 vendor** sends the PO as an HTML email from the app's mailbox, signed by the sender, with the reply
 checklist (confirm qty and price, ready date, proforma invoice, tracking), and logs Sent. Late steps show
 on the PO (no confirmation after 3 days, ready date passed with no shipment). **ShipHero PO sync** (morning
-run + "Check ShipHero now", read only) records US units received, Received lines, and tracking.
+run + "Check ShipHero now", read only, plus instant updates from ShipHero's webhook since 2026-12-12) records
+US units received, Received lines, and tracking.
 Next: Claude reads vendor replies and proposes timeline and line updates; nudge emails.
 
 
@@ -656,7 +675,101 @@ hangcard or box artwork (made in a design tool and named in the deck).
 **Not worth automating:** CAD renders and hangcard or box art (keep the design tool, the deck just names
 the file and shows a picture), and sewing photos (people take them; Claude only adds the callouts).
 
-### 31. Live package tracking with 17TRACK (added and built 2026-12-12)
+### 31. Wholesale moves from Wholesale Gorilla to Shopify B2B (added 2026-12-12; plan only)
+
+Brent: shops must **log in with their shop account and land in a simplified ordering portal**. Nothing is
+built or changed in Shopify yet. Brent will show the current Wholesale Gorilla portal; this plan guesses its
+shape from Wholesale Gorilla's features (quick order form, tier pricing, net terms, flat-rate wholesale
+shipping) and gets corrected after that.
+
+**What's there today (read from Shopify, 2026-12-12):**
+- Store on **Basic**, already on **new customer accounts** (so "Sign in with Shop" and email codes already
+  work), 0 B2B companies, 5 regular markets (US, EU via NL Fulfillment, International, two DDP markets).
+- **54 customers tagged `wg_wholesale`** (1 is a Wholesale Gorilla test record): mostly US, then CA, AU, GB,
+  NO, SE, NL, NZ, JP, FR, LU. 52 also carry `net30`. Most are tax exempt. About 30 orders in the last 6 weeks.
+- Two price levels: **`wholesale`** (about 40% off retail, e.g. SKU 1016 at $32.50 retail → $19.50 or
+  $19.31) and **`wholesale-DDP`** (UK/EU shops, duties paid, priced near retail, shipped from NL).
+- Orders come in through the Wholesale Gorilla app with the **manual** payment method (net 30; later paid by
+  card on the invoice), "Wholesale Flat Rate" shipping ($20), and the tags `wg_wholesale`, `wholesale`,
+  `net30` (plus `NL Fulfillment` / `wholesale-DDP` for UK/EU).
+- HQ finds wholesale by the **customer tag** (Settings → `shopify.wholesaleTag`, default `wholesale`): the
+  daily report, monthly report, marketing split, Wholesale tab sync and the CS desk "wholesale is never a
+  ticket" rule all use it. Checked 2026-12-12: the live setting is `wholesale, wholesale-DDP` and every
+  reader splits the comma list, so DDP shops count as wholesale.
+
+**What Shopify B2B gives on Basic (since April 2026, no extra fee; [Help Center](https://help.shopify.com/en/manual/b2b/getting-started/plan-features)):**
+companies with locations and contacts, net terms with payment reminders, vaulted cards, ACH (US), quantity
+rules (minimum, increment = case packs) and quantity price breaks, PO numbers, draft order → invoice,
+easy reorder, the quick order list, the Trade theme and Shopify Flow. Limits: **3 active catalogs** across all
+B2B markets, catalogs go to B2B markets (not straight onto a company), no deposits or partial payments, and no
+market-specific storefront or checkout (that starts at Advanced). Two levels today fit in 3 catalogs.
+
+**Target setup:**
+1. **One company per shop**, one location (its ship-to and bill-to), and the **existing customer record as
+   the contact** (same email). Keeping the same customer keeps their order history, their Shop sign-in and
+   HQ's links. Tax exempt per location, copied from today's customer flag.
+2. **Catalogs:** "Wholesale" (40% off, USD) and "Wholesale DDP" (NL-shipped, duties paid). The third slot
+   stays free (e.g. distributors). Fixed prices only where a SKU differs from the percentage. Case-pack
+   minimums and increments as quantity rules where Brent wants them.
+3. **Net 30** on each location that has `net30` today. Checkout shows "pay later"; Shopify emails the
+   invoice and reminders, and the order shows the due date (replaces the manual payment method).
+4. **Shipping:** recreate the $20 wholesale flat rate for B2B orders. Check first on a test company that a
+   B2B-only rate works on Basic; if not, use free shipping over a minimum for the B2B market.
+5. **Shopify Flow** keeps the old tags on B2B orders (`wholesale`, `net30`, and `NL Fulfillment` for EU), so
+   ShipHero rules, the NL warehouse, the VAT export, reports and the CS desk keep working unchanged.
+
+**Login and the ordering portal:**
+- A "Wholesale login" link (footer and the wholesale insert card) opens the Shopify sign-in with a return
+  link to `/pages/wholesale-order`. Shops sign in with Shop or an email code; no passwords.
+- **Portal = a page in the current theme**, shown only to signed-in B2B buyers (the theme checks
+  `customer.b2b?`): one table of every product in their catalog with photo, SKU, their price, retail price,
+  stock (in stock / low / out), case pack and a quantity box (Shopify's quick order list section), "Add all
+  to cart", then the normal B2B checkout with net terms. Plus "Reorder" from past orders in their account.
+- Signed-in B2B buyers who land on the home page go straight to the portal, and retail popups (newsletter,
+  discount bars) are hidden for them. A non-B2B visitor on the portal page sees "Apply for wholesale".
+- Options weighed: **theme page (recommended)**: smallest, all native, free. **Headless (Hydrogen)**: full
+  control but a second site to run; not needed for ~20 orders a month. **Portal inside HQ**: no, HQ is staff
+  only behind Google sign-in and should stay that way; it would also mean rebuilding cart and checkout.
+
+**HQ's part (built after Brent's go):**
+- **Applications:** an "Apply for wholesale" form (Shopify Forms or a small public HQ endpoint) lands in a new
+  Applications list on the Wholesale tab. **Approve** creates the company, location, contact, catalog,
+  net terms and tax status in one click and sends the Shopify invite; Decline sends a polite note. Needs the
+  Shopify token to get the companies scopes (Settings → Connections card shows it).
+- **HQ owns the tiers** (Brent's "custom solution"): today the tags exist to pick a Wholesale Gorilla price
+  list. After the move, each shop's tier (Wholesale, Wholesale DDP, a third slot) is a field on the Wholesale
+  tab, and HQ keeps the matching Shopify company and catalog in step with it. The tier prices (percent off
+  plus any per-SKU fixed price and case-pack rules) are edited in HQ and pushed to the Shopify price lists,
+  so a price change or a shop changing tier is one edit in HQ. Shopify still does the login, cart, checkout
+  and net terms; HQ never builds its own checkout.
+- Wholesale tab shows each shop's company, catalog, terms and **open invoices with due dates** (overdue =
+  red badge on the menu, like the other badges).
+- Later, HQ detects wholesale orders by their company (`purchasingEntity`) instead of tags; tags stay until
+  then.
+
+**Cutover (about 3 weeks):**
+1. Week 1: build catalogs, the portal page on an **unpublished copy of the theme**, Flow tagging and one
+   test company (Brent's own second email). Place test orders on terms; check tags, ShipHero, NL tag, VAT
+   export, reports.
+2. Week 2: **pilot 2 friendly shops** (one US, one DDP). Remove `wg_wholesale` from just those two so
+   Wholesale Gorilla stops pricing them (no double discount), make them companies, send the portal link.
+3. Week 3: move everyone else in one batch (HQ script from the tags, with a dry-run list first), publish
+   the theme, email all shops the new login link. Wholesale Gorilla stays installed but unused for 2 weeks.
+4. Week 5: uninstall Wholesale Gorilla once no order has come through it for 2 weeks; open WG net-30
+   invoices are still collected as today.
+
+**Rollback:** per shop, delete its company contact and put `wg_wholesale` back; it's on Wholesale Gorilla
+again at its next login. The theme rolls back by republishing the old theme. Nothing about past orders
+changes either way.
+
+**Cost:** Shopify B2B is included in Basic, no upgrade. Saves the Wholesale Gorilla subscription (amount to
+read off the Shopify bill) and the manual net-30 chasing.
+
+**Questions for Brent (when he shows the portal):** what the current portal page shows; whether the two US
+prices (e.g. $19.31 vs $19.50) are one tier or two; any order minimum; keep the $20 flat rate; which two shops
+pilot; and what the application form should ask.
+
+### 32. Live package tracking with 17TRACK (added and built 2026-12-12)
 
 Brent, 2026-12-12: set it all up; he makes the 17TRACK account and key himself. 17TRACK Tracking API v2.4
 (register a number once, 17TRACK detects the carrier and follows it, pushes each change to a webhook).

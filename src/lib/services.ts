@@ -181,7 +181,15 @@ export function checkDeps(): CheckDeps {
           return { version, migrationsApplied: applied.filter((id) => MIGRATIONS.some((m) => m.id === id)).length, migrationsTotal: MIGRATIONS.length, tablesOnDb: DB_TABLES.filter((t) => onDb.has(t.name)).length, tablesTotal: DB_TABLES.length };
         }
       : null,
-    shiphero: { configured: () => shipheroConfigured(), ping: () => shipheroPing() },
+    shiphero: {
+      configured: () => shipheroConfigured(),
+      ping: () => shipheroPing(),
+      webhook: async () => {
+        const [{ poWebhooks }, { shipheroWebhookUrl }, { secretInfo }] = await Promise.all([import("./shiphero-webhook"), import("./config"), import("./secrets")]);
+        const [registered, info] = await Promise.all([poWebhooks((q, v) => shipheroGraphql(q, v)), secretInfo("shipheroWebhook")]);
+        return { registered, url: shipheroWebhookUrl(), secretSet: info.set };
+      },
+    },
     quickbooks: { status: () => qbStatus(), ping: () => qbPing() },
     wise: {
       configured: async () => !!(await getSecret("wise")),

@@ -57,7 +57,12 @@ export interface CheckDeps {
   /** Cloud SQL: null when it's turned off (demo, CLOUD_SQL_DISABLED); else a ping (a table count, or the full status). */
   database?: (() => Promise<number | DatabaseStatus>) | null;
   /** ShipHero: whether a token is saved, and a read-only ping (renews the access token if needed). */
-  shiphero?: { configured: () => Promise<boolean>; ping: () => Promise<{ account: string; renewed: boolean; expiresAt: number | null }> };
+  shiphero?: {
+    configured: () => Promise<boolean>;
+    ping: () => Promise<{ account: string; renewed: boolean; expiresAt: number | null }>;
+    /** Instant receipts: the registered PO Update webhooks, where HQ wants them, and whether the signing secret is saved. */
+    webhook?: () => Promise<{ registered: { url: string; enabled: boolean | null; health: string }[]; url: string; secretSet: boolean }>;
+  };
   /** QuickBooks Online: setup state and a read-only ping returning the company name. */
   quickbooks?: { status: () => Promise<"no-keys" | "not-connected" | "connected">; ping: () => Promise<string> };
   /** Wise: whether a token is saved, and a read-only ping returning the profile it pays from. */
@@ -185,7 +190,17 @@ export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
         if (!(await sh.configured())) return { state: "off", detail: "No ShipHero tokens yet.", fix: "Paste the ShipHero access and refresh tokens below." };
         const r = await sh.ping();
         const exp = r.expiresAt ? ` Access token good until ${new Date(r.expiresAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium" })}.` : "";
-        return { state: "ok", detail: `Connected as ${r.account}.${r.renewed ? " Renewed the access token just now." : ""}${exp} Read only for now; the app will only create POs there, never touch products.` };
+        const base = `Connected as ${r.account}.${r.renewed ? " Renewed the access token just now." : ""}${exp} HQ only creates POs there, never touches products.`;
+        if (!sh.webhook) return { state: "ok", detail: base };
+        const w = await sh.webhook().catch((e) => ({ error: msg(e) }));
+        if ("error" in w) return { state: "warn", detail: `${base} Couldn't read the instant receipts webhook: ${w.error}` };
+        const mine = w.registered.find((x) => x.url === w.url);
+        if (!w.registered.length) return { state: "warn", detail: `${base} Instant receipts are off, so POs update only in the morning sync.`, fix: "Click Turn on instant receipts under ShipHero below." };
+        if (!mine) return { state: "warn", detail: `${base} ShipHero sends PO updates to ${w.registered[0].url}, not to HQ.`, fix: "Click Turn on instant receipts under ShipHero below to point it at HQ." };
+        if (!w.secretSet) return { state: "warn", detail: `${base} The webhook is registered but HQ has no signing secret for it, so its calls are refused.`, fix: "Click Turn on instant receipts under ShipHero below (it registers again and saves a new secret)." };
+        if (mine.enabled === false) return { state: "warn", detail: `${base} ShipHero has turned the instant receipts webhook off${mine.health ? ` (${mine.health.toLowerCase()})` : ""}.`, fix: "Click Turn on instant receipts under ShipHero below. The morning sync still catches everything." };
+        if (/unhealthy/i.test(mine.health)) return { state: "warn", detail: `${base} ShipHero reports the instant receipts webhook as unhealthy (recent calls failed).`, fix: "Check Scheduled jobs for a failed ShipHero PO sync. The morning sync still catches everything." };
+        return { state: "ok", detail: `${base} Instant receipts are on: POs update the moment the warehouse receives stock.` };
       }),
     );
   }

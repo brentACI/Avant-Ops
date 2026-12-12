@@ -112,12 +112,12 @@ export const JOBS = {
   "import-3pl-invoices": {
     title: "Import warehouse invoices (NL and US)",
     schedule: "Daily, 4:00 AM",
-    text: "Reads new 3PL Service Netherlands invoice emails (XML, or the PDF read by Claude, plus the per-order billing files) and the US warehouse's weekly Bill.com bills (CSV) into Finance → Fulfillment costs. Read only in Gmail.",
+    text: "Reads new 3PL Service Netherlands invoice emails (XML, or the PDF read by Claude, plus the per-order billing files) the US warehouse's weekly Bill.com bills (CSV), and the fulfillment CSVs OTW emails (any column layout) into Finance → Fulfillment costs. A CSV it can't read fails the job (kept in Gmail, listed here) so nothing is dropped. Read only in Gmail.",
   },
   "shiphero-po-sync": {
     title: "ShipHero PO sync",
     schedule: "Daily, 4:00 AM",
-    text: "Reads each open PO sent to ShipHero and records US units received, Received lines, and the tracking number on the PO timeline. Read only in ShipHero.",
+    text: "Reads each open PO sent to ShipHero and records US units received, Received lines, and the tracking number on the PO timeline. Read only in ShipHero. With instant receipts on (Settings → Connections), ShipHero also triggers this for one PO the moment it changes; the daily run catches anything missed.",
   },
   "tracking-sync": {
     title: "Package tracking (17TRACK)",
@@ -239,7 +239,17 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
         query: settings["fulfillment.nlQuery"] || "from:(klantmail.snelstart.nl OR 3plnl.com) has:attachment (invoice OR factuur)",
       });
       const us = await importUsBills({ db: deps.db, mail, query: settings["fulfillment.usQuery"] || 'from:hq.bill.com "OTW Shipping" filename:csv' });
-      return `NL: ${nl} US: ${us}`;
+      const { importUsFulfillmentCsvs, describeUnknown } = await import("../fulfillment-us-csv");
+      const otw = await importUsFulfillmentCsvs({
+        db: deps.db,
+        mail,
+        query: settings["fulfillment.usCsvQuery"] || "filename:(csv OR xlsx) (from:otwshipping.com OR subject:(OTW fulfillment)) -from:hq.bill.com",
+        ignore: settings["fulfillment.usCsvIgnore"] ?? "",
+      });
+      const summary = `NL: ${nl} US: ${us} ${otw.summary}`;
+      // A file nobody can read yet fails the job (Settings badge + one alert email) instead of being skipped.
+      if (otw.unknown.length) throw new Error(`${summary} ${describeUnknown(otw.unknown)}`);
+      return summary;
     }
     case "shiphero-po-sync": {
       const [{ syncShipheroPos }, { todayIso }, { reportTimeZone }] = await Promise.all([import("./shiphero-sync"), import("../forms"), import("../reports")]);

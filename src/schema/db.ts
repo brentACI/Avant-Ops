@@ -257,6 +257,8 @@ export const SETTING_DEFS = [
   { key: "sales.sampleShippingEu", group: "sales", label: "Shipping method for EU sample boxes (blank = the one Free Offer rate Shopify offers)", default: "" },
   { key: "fulfillment.eurUsd", group: "fulfillment", label: "EUR → USD rate for the fulfillment dashboard (estimate)", default: "1.08" },
   { key: "fulfillment.usQuery", group: "fulfillment", label: "Gmail search that finds the US warehouse's (OTW) bill emails with the CSV", default: "from:hq.bill.com \"OTW Shipping\" filename:csv" },
+  { key: "fulfillment.usCsvQuery", group: "fulfillment", label: "Gmail search that finds the fulfillment data CSVs OTW emails (any column layout; files it can't read show as a failed job)", default: "filename:(csv OR xlsx) (from:otwshipping.com OR subject:(OTW fulfillment)) -from:hq.bill.com" },
+  { key: "fulfillment.usCsvIgnore", group: "fulfillment", label: "OTW CSVs to ignore (file names or Gmail message ids, comma-separated): files that aren't billing data", default: "" },
   { key: "fulfillment.nlQuery", group: "fulfillment", label: "Gmail search that finds 3PL NL invoice emails", default: "from:(klantmail.snelstart.nl OR 3plnl.com) has:attachment (invoice OR factuur)" },
   { key: "wise.env", group: "wise", label: "Wise environment: Live (real money) or Sandbox (Wise's test site, for trying it out)", default: "Live" },
   { key: "wise.profileId", group: "wise", label: "Wise profile id (blank = the business profile on the token)", default: "" },
@@ -932,7 +934,8 @@ export const fulfillmentInvoiceLines: TableSchema = {
 /**
  * Per-order fulfillment charges (roadmap 18): one row per charge in a billing detail file. NL: the
  * spreadsheets attached to 3PL NL invoices (carrier shipments, outbound picks, storage, inbound, FedEx
- * DDP duties). US: the bill CSV OTW attaches to each weekly invoice. Order # links a charge to its
+ * DDP duties). US: the bill CSV OTW attaches to each weekly invoice, and the fulfillment CSVs OTW emails
+ * (any layout, src/lib/fulfillment-us-csv.ts). Order # links a charge to its
  * Shopify order.
  */
 export const fulfillmentCharges: TableSchema = {

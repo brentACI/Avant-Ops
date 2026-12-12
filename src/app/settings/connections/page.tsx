@@ -13,6 +13,8 @@ import { headers } from "next/headers";
 import { qbRedirectUri, qbStatus } from "@/lib/quickbooks";
 import { readSettings } from "@/lib/records";
 import { getDb } from "@/lib/sheets";
+import { shipheroWebhookUrl } from "@/lib/config";
+import { ShipheroWebhookButtons } from "@/components/ShipheroWebhookButtons";
 
 export const metadata: Metadata = { title: "Connections" };
 
@@ -78,6 +80,20 @@ async function Connections({ searchParams }: { searchParams: PageProps<"/setting
           The morning run does this every day; use it after an update that adds a migration.
         </p>
         <RunJobButton job="db-mirror" emails={false} />
+      </div>
+
+      <h2 id="shiphero">ShipHero instant receipts</h2>
+      <div className="key-card">
+        <p>
+          ShipHero tells HQ the moment a PO changes (units received, tracking added), and HQ updates the PO right away instead of
+          waiting for the morning sync. HQ re-reads the PO from ShipHero itself and only ever writes POs there. Turning it on registers
+          one webhook in ShipHero; doing it again replaces it.
+        </p>
+        <ShipheroWebhookButtons />
+        <p className="muted small">
+          ShipHero calls <code>{shipheroWebhookUrl()}</code> (the connector service, outside IAP). Every call must carry ShipHero&apos;s
+          signature, so nobody else can use it.
+        </p>
       </div>
 
       <h2 id="quickbooks">QuickBooks Online</h2>
