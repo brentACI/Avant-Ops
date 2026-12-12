@@ -242,9 +242,34 @@ export function royaltyBill(d: DealRoyalty, period: { key: string; label: string
     wiseRecipient: wiseRecipient || null,
     note: `${d.deal.ratePct}% of net sales $${d.net.toFixed(2)} on ${d.deal.sku} (${d.units} units, ${d.orders} orders).`,
     source: "Licensing",
+    detail: statementText(d, period),
     createdAt: now.toISOString(),
     createdBy: by,
   };
+}
+
+/** The reconciliation as plain text: page 2 of the statement PDF, and kept on the bill. */
+export function statementText(d: DealRoyalty, period: { label: string; from?: string; to: string }): string {
+  const m = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const lines = [
+    `Royalty reconciliation: ${period.label}${period.from ? ` (${period.from} to ${period.to})` : ""}`,
+    `Licensor: ${d.deal.licensor}`,
+    `Deal: ${d.deal.ratePct}% of net sales on ${d.deal.sku}${/^\d+$/.test(d.deal.sku) ? " (all SKUs of the family)" : ""}`,
+    "Net sales = collected (price - discounts - refunds) - cost of goods",
+    "",
+    ...(d.skus.length
+      ? d.skus.flatMap((x) => [
+          `${x.sku}: ${x.units} units`,
+          `  Gross ${m(x.gross)}, discounts ${m(x.discounts)}, refunds ${m(x.refunds)}, collected ${m(x.collected)}`,
+          `  Cost of goods ${x.cogsEach == null ? "not set" : `${m(x.cogsEach)} each`} = ${m(x.cogs)}; net sales ${m(x.net)}`,
+        ])
+      : ["No sales in this period."]),
+    "",
+    `Orders: ${d.orders}   Units: ${d.units}`,
+    `Collected: ${m(d.collected)}   Cost of goods: ${m(d.cogs)}   Net sales: ${m(d.net)}`,
+    `Royalty: ${d.deal.ratePct}% x ${m(Math.max(0, d.net))} = ${m(d.royalty)}`,
+  ];
+  return lines.join("\n");
 }
 
 /** A statement for the licensor: CSV, one row per SKU and a total. */

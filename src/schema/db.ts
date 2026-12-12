@@ -840,6 +840,10 @@ export const bills: TableSchema = {
     { key: "draftedAt", header: "Drafted At", type: "string" },
     { key: "draftedBy", header: "Drafted By", type: "string" },
     { key: "paidAt", header: "Paid At", type: "string" },
+    // Royalty bills: the month's reconciliation in plain text (page 2 of the statement PDF).
+    { key: "detail", header: "Statement", type: "string", addedLater: true },
+    // When the statement went to the payee (once, after Wise marks it paid).
+    { key: "notifiedAt", header: "Statement Sent At", type: "string", addedLater: true },
   ],
 };
 

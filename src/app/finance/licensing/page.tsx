@@ -93,7 +93,7 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
       <p className="muted">
         License deals pay an inventor a percentage of <strong>net sales</strong> on a SKU or a whole family. Net sales = what was collected (price −
         discounts − refunds) − COGS, line by line from Shopify orders, so retail and wholesale each count at their own price. Orders count in the period
-        they were placed; cancelled orders don&apos;t count. COGS comes from Products (COGS, else unit cost).
+        they were placed; cancelled orders don&apos;t count. COGS comes from Products (COGS, else unit cost). Each month, once it ends, the morning run adds every deal&apos;s royalty to Invoices to pay with the reconciliation; when Wise shows it paid, the inventor gets one email with a short summary and the statement PDF (page 2 is the reconciliation).
       </p>
 
       <article className="card">

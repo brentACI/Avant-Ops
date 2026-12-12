@@ -310,7 +310,9 @@ POs must not go out from support@. "Email PO to vendor" stays off until this is 
    nothing changes there. Set the address on the service:
    ```
    gcloud run services update avant-ops --region us-west1 --update-env-vars PO_MAIL_FROM=po@avantclimbing.com
+   gcloud run jobs update avant-ops-jobs --region us-west1 --update-env-vars PO_MAIL_FROM=po@avantclimbing.com
    ```
+   (The job sends royalty statements from po@ after Wise shows a royalty paid.)
    The PO page then shows "From po@avantclimbing.com" next to Email PO to vendor.
 
 ## 14. Wise (draft payments)

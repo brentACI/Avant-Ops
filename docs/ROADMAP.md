@@ -499,6 +499,10 @@ period, statements to send the inventor, and a "Draft Wise payment" like other b
 month, quarter or year (gross, discounts, refunds, collected, COGS, net per SKU), CSV statement, and
 "Add royalty to Invoices to pay" (a Royalty bill that becomes a Wise draft). Refunds count on the
 order's period; COGS = product COGS, else unit cost.
+**Monthly (shipped 2026-12-12):** job `royalties` (morning run) adds last month's Royalty bill per deal
+with the reconciliation text; months with nothing owed are saved as Ignored. When Wise shows the bill
+paid, the inventor gets ONE email from po@: summary in the body, statement PDF attached (page 1 the
+payment, page 2 the reconciliation). "Statement PDF" link on each royalty bill.
 
 ### Product notes photos (shipped 2026-12-12)
 
