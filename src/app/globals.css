@@ -668,10 +668,14 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .fab { width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 26px; line-height: 1; font-weight: 400; background: #1f8a3b; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); opacity: .9; }
 .fab:hover, .fab[aria-expanded="true"] { background: #17702f; opacity: 1; }
 .fab-panel { width: min(340px, calc(100vw - 36px)); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.fab-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.fab-kinds button { background: #fff; color: var(--charcoal); border: 1px solid #cfcfca; }
-.fab-kinds button.on { background: var(--charcoal); color: #fff; border-color: var(--charcoal); }
-.fab-page { margin: 0; word-break: break-all; }
+.fab-panel[hidden] { display: none; }
+.fab-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fab-head strong { font-size: 15px; }
+.fab-close { width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; background: #1f8a3b; color: #fff; font-size: 22px; line-height: 1; display: grid; place-items: center; flex: none; }
+.fab-close:hover { background: #17702f; }
+/* Clicks outside the open panel close it instead of landing on the page. */
+.fab-backdrop { position: fixed; inset: 0; z-index: -1; background: rgba(0, 0, 0, .08); }
+.fab-toast { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--charcoal); color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .2); max-width: min(320px, calc(100vw - 36px)); }
 .fab-foot { display: flex; align-items: center; justify-content: space-between; }
 .fab-foot a { color: var(--accent); }
 .fb-list { list-style: none; max-width: 900px; }
@@ -680,6 +684,11 @@ a.overdue-link { color: var(--red); font-weight: 600; }
 .fb-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .fb-status input[name="note"] { flex: 1 1 220px; }
 @media print { .fab-wrap { display: none; } }
+/* Phones: the open panel sits at the top of the screen, so the keyboard can't cover it or its close button. */
+@media (max-width: 760px) {
+  .fab-panel { position: fixed; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto; max-height: calc(100dvh - 20px); overflow-y: auto; }
+  .fab-panel textarea { min-height: 96px; }
+}
 /* Delete note, with an "Are you sure?" step */
 .delete-note { margin-top: 12px; }
 .delete-note .danger-link { background: none; border: 0; padding: 0; min-height: 0; color: var(--danger); text-decoration: underline; cursor: pointer; font-size: 13px; }
@@ -742,10 +751,14 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .ask-big input { flex: 1; font-size: 16px; padding: 10px 14px; }
 .ask-answer { max-width: 760px; margin-top: 16px; }
 .ask-text { white-space: pre-wrap; line-height: 1.5; }
+.askbar-menu { display: none; }
+/* Phones (Brent, 2026-12-12): Menu on the left, logo on the right, and Ask Claude at the bottom of the menu. */
 @media (max-width: 760px) {
-  .topbar { flex-wrap: wrap; }
-  .askbar { order: 3; flex-basis: 100%; margin-left: 0; }
-  .askbar input, .askbar input:focus { width: 100%; }
+  .topbar > .askbar { display: none; }
+  .navwrap { order: -1; margin-left: 0; }
+  .brand { margin-left: auto; }
+  .navwrap.open nav .askbar-menu { display: block; margin: 10px 0 2px; }
+  .askbar-menu input, .askbar-menu input:focus { width: 100%; }
 }
 .bulk-email label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
 .bulk-email input, .bulk-email textarea { font-size: 14px; }
@@ -981,3 +994,112 @@ html[data-busy] .busy-bar { opacity: 1; }
 
 /* A clear break between Home sections (Brent: divider before the daily sales report). */
 .section-divider { border: 0; border-top: 2px solid var(--line); margin: 28px 0 18px; }
+
+/* ---------- Space pass (Brent, 2026-12-12: "Mobile really needs a space efficiency pass") ---------- */
+/* Home "At a glance": small tiles, so the numbers fit in a glance instead of a scroll. */
+.glance .home-h { font-size: 17px; margin: 8px 0 0; }
+.glance .home-sub { font-size: 14px; margin: 10px 0 0; color: var(--muted); }
+.glance .kpis { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; margin: 6px 0 8px; }
+.glance .kpi { padding: 6px 10px; border-left-width: 4px; gap: 0; }
+.glance a.kpi:hover { border-width: 1px 1px 1px 5px; padding: 6px 10px 6px 9px; }
+.glance .kpi-label { font-size: 11.5px; }
+.glance .kpi-value { font-size: 18px; line-height: 1.25; }
+.glance .kpi-note { font-size: 11px; line-height: 1.3; }
+@media (max-width: 760px) {
+  .glance .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .glance .kpi, .glance a.kpi:hover { padding: 5px 7px; border-width: 1px 1px 1px 3px; }
+  .glance .kpi-value { font-size: 16px; }
+  .glance .kpi-label { font-size: 11px; line-height: 1.2; }
+  /* The detail line is one tap away (each tile links to its list). */
+  .glance .kpi-note { display: none; }
+  .home-h { font-size: 17px; margin-top: 14px; }
+
+  /* Checklist ticks are square, not stretched to the 40px phone tap height. */
+  .checklist .tick { min-height: 0; padding: 0; width: 22px; height: 22px; }
+  .launch-checklist .checklist .tick { width: 18px; height: 18px; }
+
+  /* Sub-tab bars and filter chips scroll sideways only. */
+  .subnav, .filters { overflow-y: hidden; touch-action: pan-x; overscroll-behavior-x: contain; }
+  .subnav { margin: 0 0 8px; }
+  .subnav a { padding: 7px 10px; font-size: 14px; }
+
+  /* Nothing on a page can drag the whole screen sideways; long names and links wrap. */
+  .content { overflow-x: clip; padding-top: 10px; }
+  .conn-list { padding: 0; margin: 8px 0; }
+  .conn-list li { padding: 8px 10px; gap: 10px; }
+  .conn-list, .key-card, .notice { overflow-wrap: anywhere; }
+  .card, .line { overscroll-behavior-x: contain; }
+
+  /* Tighter page tops: title and its buttons share a row, search sits on one line. */
+  h1 { font-size: 19px; margin: 2px 0 6px; }
+  .page-head { flex-wrap: nowrap; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .page-head h1 { margin: 0; }
+  .page-head .head-actions { flex-wrap: nowrap; }
+  .page-head .head-actions .button, .page-head .head-actions button { min-height: 36px; padding: 6px 10px; font-size: 14px; white-space: nowrap; }
+  .search { flex-wrap: nowrap; margin: 6px 0; }
+  .search input { flex: 1 1 auto; width: auto; min-width: 0; }
+  .search button { flex: none; }
+  .filters { margin-top: 0; margin-bottom: 6px; }
+  /* Bulk tools appear once rows are ticked; the hint text is for computers. */
+  form[data-selected="0"] .sel-toolbar, .sel-hint { display: none; }
+  .sel-toolbar { padding: 6px 8px; margin: 6px 0; }
+  .sel-actions { gap: 8px; margin-left: 0; }
+  .tool-group + .tool-group { border-left: 0; padding-left: 0; }
+}
+
+/* ---------- Header "HQ", buttons that look like buttons, denser tables (Brent, 2026-12-12) ---------- */
+.brand span { font-size: 20px; font-weight: 700; color: var(--charcoal); letter-spacing: 0.02em; }
+@media (max-width: 760px) { .brand span { font-size: 18px; } }
+/* Secondary buttons: a light fill, a firmer border and a small shadow, so they read as buttons, not tiles. */
+.button.secondary, button.secondary, summary.button.secondary { background: #f4f3f0; border: 1px solid #b9b7b1; box-shadow: 0 1px 0 rgba(0, 0, 0, .1); }
+.button.secondary:hover, button.secondary:hover { background: #fff; }
+.button.secondary:active, button.secondary:active { box-shadow: none; transform: translateY(1px); }
+/* Link cards (Brand assets and the like) show an arrow, so they look clickable. */
+a.card { position: relative; padding-right: 36px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+a.card::after { content: "›"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 24px; color: var(--muted); }
+a.card:hover::after { color: var(--red-2); }
+/* Tables: tight between columns; the left padding of the first column stays as it was. */
+.grid th, .grid td { padding: 5px 6px; }
+.grid th:first-child, .grid td:first-child { padding-left: 10px; }
+.grid td:first-child { min-width: 0; }
+@media (max-width: 760px) {
+  .grid th, .grid td { padding: 6px 6px; }
+  .grid th:first-child, .grid td:first-child { padding-left: 8px; }
+  /* Table size control (TableZoom) shrinks every table on the page. */
+  .table-wrap > table, .content table.grid { zoom: var(--table-zoom, 1); }
+}
+.table-zoom { display: none; }
+@media (max-width: 760px) {
+  .table-zoom { display: flex; align-items: center; gap: 2px; position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 800; background: #fff; border: 1px solid #cfcfca; border-radius: 999px; box-shadow: 0 4px 14px rgba(0, 0, 0, .15); padding: 2px; font-size: 12px; }
+  .table-zoom button { min-height: 32px; width: 34px; padding: 0; border-radius: 999px; background: #fff; color: var(--charcoal); font-size: 18px; line-height: 1; }
+  .table-zoom span { min-width: 36px; text-align: center; color: var(--muted); }
+}
+
+/* ---------- Menu and notifications layers ---------- */
+.layer-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .18); }
+@media (min-width: 761px) { .navwrap:not(:has(.notif-drawer)) .layer-backdrop { display: none; } }
+.bell { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: var(--charcoal); border: 1px solid #cfcfca; padding: 6px 10px; border-radius: 8px; position: relative; z-index: 61; }
+.bell:hover, .bell.on { background: #f3e6e8; color: var(--red-2); border-color: #ecd5d9; }
+.bell .nav-badge { margin-left: auto; }
+.notif-drawer { position: fixed; z-index: 70; top: 0; bottom: 0; width: min(360px, 92vw); background: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); padding: 14px 16px; padding-top: max(14px, env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.notif-head { display: flex; align-items: center; justify-content: space-between; }
+.notif-head strong { font-size: 18px; }
+.notif-close { width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; background: #f4f3f0; color: var(--charcoal); font-size: 22px; line-height: 1; }
+.notif-group h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 8px 0 4px; }
+.notif-group ul { list-style: none; padding: 0; margin: 0; }
+.notif-group a { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px solid #f0eeec; color: var(--charcoal); text-decoration: none; }
+.notif-group a:hover { background: #f8f2f3; }
+.notif-group .nav-badge { flex: none; min-width: 26px; text-align: center; }
+.notif-foot { margin-top: auto; }
+@media (min-width: 761px) {
+  .bell { order: 1; width: 100%; }
+  .notif-drawer { left: 232px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) { .notif-drawer { left: 204px; } }
+@media (max-width: 760px) {
+  .navwrap { display: flex; align-items: center; gap: 6px; }
+  .bell { min-height: 40px; padding: 8px 10px; }
+  .bell-label { display: none; }
+  .notif-drawer { right: 0; }
+  .navwrap.open nav { z-index: 55; }
+}

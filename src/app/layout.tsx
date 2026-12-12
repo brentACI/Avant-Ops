@@ -8,6 +8,8 @@ import { Nav } from "@/components/Nav";
 import { ViewAsFrame } from "@/components/ViewAsFrame";
 import { UpdateBar } from "@/components/UpdateBar";
 import { FeedbackFab } from "@/components/FeedbackFab";
+import { ClickOutside } from "@/components/ClickOutside";
+import { TableZoom } from "@/components/TableZoom";
 import "./globals.css";
 
 
@@ -47,10 +49,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <DraftKeeper />
         </Suspense>
         <BusyGuard />
+        <ClickOutside />
         <main className="content">{children}</main>
         <Suspense fallback={null}>
           <ViewAsFrame />
         </Suspense>
+        <TableZoom />
         <Suspense fallback={null}>
           <FeedbackFab />
         </Suspense>

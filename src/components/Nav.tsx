@@ -154,6 +154,8 @@ export async function navData(user: AppUser): Promise<NavData> {
       count: red || undefined,
       countTitle: red ? titles.join(", ") : undefined,
       subs: subs.map(({ href, label, badge: b }) => ({ href, label, ...badge(b) })),
+      // The section's own count (not its submenus'), for the notifications drawer.
+      own: i.badge && n[i.badge] ? { count: n[i.badge]!, title: `${n[i.badge]} ${BADGE_TITLE[i.badge]}`, gray: GRAY.has(i.badge) || undefined } : undefined,
     };
   });
   const total = entries.reduce((sum, e) => sum + (e.count ?? 0), 0);
@@ -162,7 +164,7 @@ export async function navData(user: AppUser): Promise<NavData> {
     const needs = await readMyGmail(getDb())
       .then((xs) => xs.filter((x) => x.status === "open" && x.bucket === "Needs you").length)
       .catch(() => 0);
-    entries.unshift({ href: "/my-gmail", label: "My Gmail", count: needs || undefined, countTitle: needs ? `${needs} email(s) that need you` : undefined, subs: [] });
+    entries.unshift({ href: "/my-gmail", label: "My Gmail", count: needs || undefined, countTitle: needs ? `${needs} email(s) that need you` : undefined, subs: [], own: needs ? { count: needs, title: `${needs} email(s) that need you` } : undefined });
     return { total: total + needs, items: entries };
   }
   return { total, items: entries };

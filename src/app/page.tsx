@@ -60,7 +60,7 @@ async function HomeFor() {
         </p>
       )}
       {["finance.view" as Permission, ...KPI_PERMS, ...ROLE_PERMS].some((perm) => user.can(perm)) && (
-        <>
+        <div className="glance">
           <h2 className="home-h">At a glance</h2>
           <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
             <RoleTiles
@@ -72,7 +72,7 @@ async function HomeFor() {
             />
             <HomeKpis />
           </Suspense>
-        </>
+        </div>
       )}
       {user.can("sales.view") && (
         <Suspense fallback={<p className="muted">Loading the daily report…</p>}>

@@ -16,6 +16,16 @@ export function checkFeedback(kind: unknown, text: unknown): string | null {
   return null;
 }
 
+/**
+ * One button for ideas and bugs (Brent, 2026-12-12: "I often forget to click Add feature versus Report bug").
+ * The type is read from the words: anything that sounds broken is a Bug, the rest is a Feature.
+ * Admins can still see the text, so a wrong guess costs nothing.
+ */
+const BUG_WORDS = /\b(bug|broken|breaks?|crash(es|ed)?|errors?|fail(s|ed|ing|ure)?|failed|wrong|stuck|freez(e|es|ing)|frozen|doesn'?t|does not|didn'?t|won'?t|can'?t|cannot|isn'?t|not working|no longer|missing|blank|glitch|quirk|weird|strange|covered|overlap(s|ping)?|cut off|typo|mistake|should (?:not|be|close|open|go|show)|instead of)\b/i;
+export function guessKind(text: string): FeedbackKind {
+  return BUG_WORDS.test(text) ? "Bug" : "Feature";
+}
+
 /** Only the app's own paths are kept (no full URLs, no query strings with secrets). */
 export function cleanPage(raw: unknown): string {
   const s = String(raw ?? "").trim();

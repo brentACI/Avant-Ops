@@ -5,7 +5,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { refreshNav } from "@/app/nav-actions";
 
-export type NavEntry = { href: string; label: string; count?: number; countTitle?: string; subs: { href: string; label: string; count?: number; countTitle?: string; gray?: boolean }[] };
+export type NavEntry = {
+  href: string;
+  label: string;
+  count?: number;
+  countTitle?: string;
+  subs: { href: string; label: string; count?: number; countTitle?: string; gray?: boolean }[];
+  /** The section's own badge, apart from its submenus' (for the notifications drawer). */
+  own?: { count: number; title: string; gray?: boolean };
+};
 
 const under = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
@@ -28,6 +36,24 @@ function activeSub(path: string, subs: NavEntry["subs"]) {
   let best = "";
   for (const s of subs) if (under(path, s.href) && s.href.length > best.length) best = s.href;
   return best;
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+type NotifRow = { href: string; title: string; count: number; gray?: boolean };
+
+/** Every badge, grouped by menu section, red first: what the notifications drawer lists. */
+export function notifications(items: NavEntry[]): { section: string; rows: NotifRow[] }[] {
+  const groups = items
+    .map((it) => {
+      const rows: NotifRow[] = [];
+      if (it.own) rows.push({ href: it.href, title: it.own.title, count: it.own.count, gray: it.own.gray });
+      for (const s of it.subs) if (s.count) rows.push({ href: s.href, title: s.countTitle ?? `${s.count} in ${s.label}`, count: s.count, gray: s.gray });
+      rows.sort((a, b) => Number(!!a.gray) - Number(!!b.gray));
+      return { section: it.label, rows };
+    })
+    .filter((g) => g.rows.length);
+  return groups.sort((a, b) => Number(a.rows.every((r) => r.gray)) - Number(b.rows.every((r) => r.gray)));
 }
 
 /**
@@ -71,33 +97,127 @@ export function NavMenu({ total: total0, items: items0 }: { total: number; items
       clearInterval(t);
     };
   }, [path]);
+  const [bell, setBell] = useState(false);
   const [lastPath, setLastPath] = useState(path);
   if (path !== lastPath) {
     setLastPath(path);
     setOpen(false);
+    setBell(false);
   }
+  const layer = open || bell;
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    if (!layer) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      setBell(false);
+    };
     addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [open]);
+    // While a menu or drawer is open the page behind it doesn't scroll (Brent, 2026-12-12).
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    if (window.matchMedia("(max-width: 760px)").matches || bell) root.style.overflow = "hidden";
+    return () => {
+      removeEventListener("keydown", onKey);
+      root.style.overflow = before;
+    };
+  }, [layer, bell]);
+  const notes = notifications(items);
   const current = activeSection(path, items);
+  // Phones: tapping a section with pages under it opens those pages first, so you can pick one
+  // precisely (Brent, 2026-12-12). Computers keep the plain link. Null = the section you're in.
+  const [expanded, setExpanded] = useState<number | null>(null);
+  if (!open && expanded !== null) setExpanded(null);
+  const shown = expanded ?? current;
+  const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 760px)").matches;
+  // Any link closes the menu, even one to the page you're already on (that doesn't change the address).
+  const close = () => setOpen(false);
   return (
     <div className={open ? "navwrap open" : "navwrap"}>
-      <button type="button" className="nav-toggle" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen((o) => !o)}>
+      {/* Tapping outside an open menu or drawer closes it; the tap never reaches the page. */}
+      {layer && (
+        <div
+          className="layer-backdrop"
+          aria-hidden="true"
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setOpen(false);
+            setBell(false);
+          }}
+        />
+      )}
+      <button type="button" className="nav-toggle" aria-expanded={open} aria-controls="main-nav" onClick={() => { setBell(false); setOpen((o) => !o); }}>
         <span className="burger" aria-hidden="true" />
         {open ? "Close" : "Menu"}
-        {total > 0 && !open ? <span className="nav-badge">{total > 99 ? "99+" : total}</span> : null}
       </button>
+      <button
+        type="button"
+        className={bell ? "bell on" : "bell"}
+        aria-expanded={bell}
+        aria-controls="notif-drawer"
+        aria-label={total ? `${total} notification${total === 1 ? "" : "s"} to act on` : "Notifications"}
+        title="Notifications"
+        onClick={() => { setOpen(false); setBell((b) => !b); }}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+        <span className="bell-label">Notifications</span>
+        {total > 0 ? <span className="nav-badge">{total > 99 ? "99+" : total}</span> : null}
+      </button>
+      {bell && (
+        <aside id="notif-drawer" className="notif-drawer" aria-label="Notifications">
+          <div className="notif-head">
+            <strong>Notifications</strong>
+            <button type="button" className="notif-close" aria-label="Close" onClick={() => setBell(false)}>×</button>
+          </div>
+          {notes.length === 0 ? (
+            <p className="muted small">Nothing to act on. Done for the day.</p>
+          ) : (
+            notes.map((g) => (
+              <section key={g.section} className="notif-group">
+                <h3>{g.section}</h3>
+                <ul>
+                  {g.rows.map((r) => (
+                    <li key={r.href + r.title}>
+                      <Link href={r.href} onClick={() => setBell(false)}>
+                        <span className={r.gray ? "nav-badge gray" : "nav-badge"}>{r.count > 99 ? "99+" : r.count}</span>
+                        <span>{cap(r.title.replace(/^\d+\s+/, ""))}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+          <p className="muted small notif-foot">Red = do today. Gray = FYI.</p>
+        </aside>
+      )}
       <nav id="main-nav" aria-label="Main">
         {items.map((it, i) => {
           const on = i === current;
-          const showSubs = on && it.subs.length > 1;
-          const sub = showSubs ? activeSub(path, it.subs) : "";
+          const hasSubs = it.subs.length > 1;
+          const showSubs = hasSubs && (open ? i === shown : on);
+          const sub = showSubs && on ? activeSub(path, it.subs) : "";
           return (
             <div key={it.href} className={on ? "nav-item on" : "nav-item"}>
-              <Link href={it.href} className={it.count ? "has-badge" : undefined} aria-current={on && !sub ? "page" : undefined}>
+              <Link
+                href={it.href}
+                className={it.count ? "has-badge" : undefined}
+                aria-current={on && !sub ? "page" : undefined}
+                aria-expanded={open && hasSubs ? showSubs : undefined}
+                onClick={(e) => {
+                  if (hasSubs && isPhone()) {
+                    e.preventDefault();
+                    setExpanded(showSubs ? -1 : i);
+                    return;
+                  }
+                  close();
+                }}
+              >
                 <span>{it.label}</span>
                 {it.count ? (
                   <span className="nav-badge" title={it.countTitle}>
@@ -108,7 +228,7 @@ export function NavMenu({ total: total0, items: items0 }: { total: number; items
               {showSubs ? (
                 <div className="nav-subs">
                   {it.subs.map((s) => (
-                    <Link key={s.href} href={s.href} aria-current={s.href === sub ? "page" : undefined}>
+                    <Link key={s.href} href={s.href} aria-current={s.href === sub ? "page" : undefined} onClick={close}>
                       {s.label}
                       {s.count ? (
                         <span className={s.gray ? "nav-badge gray" : "nav-badge"} title={s.countTitle} aria-label={s.countTitle}>
@@ -122,6 +242,10 @@ export function NavMenu({ total: total0, items: items0 }: { total: number; items
             </div>
           );
         })}
+        {/* Phones: Ask Claude lives at the bottom of the menu instead of taking a row of the screen. */}
+        <form action="/ask" className="askbar askbar-menu" role="search" onSubmit={close}>
+          <input name="q" type="search" placeholder="Ask Claude…" aria-label="Ask Claude a question" enterKeyHint="search" />
+        </form>
       </nav>
     </div>
   );

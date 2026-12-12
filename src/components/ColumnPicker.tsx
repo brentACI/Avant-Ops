@@ -27,7 +27,7 @@ export function ColumnPicker({ all, labels, chosen, save }: { all: readonly stri
     });
   };
   return (
-    <details className="col-picker" ref={ref}>
+    <details className="col-picker" ref={ref} data-popover="">
       <summary className="button secondary">Columns ({chosen.length})</summary>
       <form action={(fd) => submit(fd, "save")} className="col-picker-panel" key={chosen.join(",")}>
         <p className="muted small">Pick what the table shows. Saved for you on every device.</p>
