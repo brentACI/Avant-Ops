@@ -108,3 +108,20 @@ export async function userForEmail(email: string): Promise<AppUser | null> {
   const perms = permissionsFor(roles, matrix);
   return { email: e, name: names[e], roles, realRoles: roles, setupMode, can: (p) => perms.has(p) };
 }
+
+/**
+ * Everyone who may do `permission` (active Users rows plus ADMIN_EMAILS), with their names from Users:
+ * e.g. the marketing collaborators who approve each other's content. `names` maps lowercased email → name.
+ */
+export async function teamWith(permission: Permission): Promise<{ people: { email: string; name: string }[]; names: Record<string, string> }> {
+  const { rows, matrix, names } = await loadAccess();
+  const emails = new Set<string>();
+  for (const r of rows) if (r.active && r.email) emails.add(r.email.toLowerCase());
+  const { adminEmails } = await import("./access");
+  for (const e of adminEmails()) emails.add(e);
+  const people = [...emails]
+    .filter((e) => permissionsFor(resolveRoles(e, rows).roles, matrix).has(permission))
+    .map((email) => ({ email, name: names[email] ?? email.split("@")[0] }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { people, names };
+}
