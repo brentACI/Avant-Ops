@@ -1276,3 +1276,15 @@ body:has(.speedrun) .navwrap, body:has(.speedrun) .askbar, body:has(.speedrun) .
 .speedrun-return { position: fixed; z-index: 790; left: 50%; transform: translateX(-50%); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 52px); white-space: nowrap; display: flex; align-items: center; gap: 2px; background: var(--charcoal); border-radius: 999px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); padding: 2px 4px 2px 14px; }
 .speedrun-return a { color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; padding: 8px 4px; }
 .speedrun-return button { background: none; border: 0; color: #fff; font-size: 18px; min-height: 32px; width: 32px; padding: 0; }
+
+/* Fulfillment costs: US and EU stacked in each card, to compare. */
+.compare-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 8px 0 16px; }
+.compare-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.compare-row { display: grid; grid-template-columns: 28px auto 1fr; align-items: baseline; gap: 8px; }
+.compare-wh { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.compare-val { font-size: 20px; color: var(--charcoal); font-variant-numeric: tabular-nums; }
+.compare-val.bad { color: var(--red); }
+.compare-note { font-size: 11.5px; color: var(--muted); text-align: right; }
+.fulfill-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 760px) { .compare-cards { grid-template-columns: 1fr 1fr; gap: 6px; } .compare-val { font-size: 16px; } .compare-note { display: none; } }
+@media (max-width: 760px) { .session-timer { font-size: 12px; padding: 3px 6px; } .navwrap { gap: 4px; } .nav-toggle { padding-left: 10px; padding-right: 10px; } }

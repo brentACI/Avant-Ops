@@ -845,4 +845,24 @@ create table if not exists "phone_devices" (
 create index if not exists "phone_devices_identity" on "phone_devices" ("id");
 `,
   },
+  {
+    id: "0026_fulfillment_orders",
+    // Daily snapshot of Shopify orders for Finance → Fulfillment costs.
+    sql: `
+create table if not exists "fulfillment_orders" (
+  "_sheet_row" integer,
+  "name" text,
+  "created_at" text,
+  "subtotal" double precision,
+  "shipping" double precision,
+  "duties" double precision,
+  "country" text,
+  "warehouse" text,
+  "shipped" text,
+  "synced_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "fulfillment_orders_identity" on "fulfillment_orders" ("name");
+`,
+  },
 ];

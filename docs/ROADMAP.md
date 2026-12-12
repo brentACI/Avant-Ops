@@ -265,6 +265,12 @@ else year); non-EU NL orders without DDP charges get the year's average; months 
 are overhead with no estimates; charges for last year's orders are left out; **import duties on inbound stock
 are inventory cost, shown apart and left out** (the old sheet counted them as DDP).
 
+**2026-12-12 pass (Brent's feedback):** orders come from a daily snapshot (job `fulfillment-orders` in the
+morning run, plus Sync now on the page) instead of a live Shopify read on every open. KPI cards stack US and
+EU side by side to compare (no combined average). "Full cost data" counts only the costs a warehouse bills per
+order (detected from the data: a part billed per order for at least a fifth of shipped orders); EU pick &
+pack comes only as invoice totals, so it's overhead and no longer drags coverage to 0%.
+
 Replaces the "Avant Fulfillment Costs Tracker" sheet (`1b2WwQ_…`): one dashboard of what fulfillment
 really costs against what customers paid, per month, warehouse and destination country.
 - **Invoices in:** 3PL NL (shipping and fulfillment fees, DDP customs, DDP broker fees, in EUR), the
