@@ -245,7 +245,8 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
                     Royalty owed: <strong>{usd(r.royalty)}</strong> <span className="muted small">({r.deal.ratePct}% of {usd(Math.max(0, r.net))})</span>
                   </p>
                   {r.missingCogs.length > 0 && <p className="fail small">COGS isn&apos;t set for {r.missingCogs.join(", ")}, so it counts as $0 here. Set it on the product page.</p>}
-                  <p className="row-actions">
+                  {/* A div, not a p: the bill button is a form. */}
+                  <div className="row-actions">
                     <a className="plain-link small" href={`/finance/licensing/statement?id=${encodeURIComponent(r.deal.id)}&period=${encodeURIComponent(period.key)}`}>
                       Download statement (CSV)
                     </a>
@@ -257,7 +258,7 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
                         disabled={billed ? `${period.label} is already in Invoices to pay.` : !over ? `${period.label} isn't over yet.` : !(r.royalty > 0) ? "Nothing owed." : undefined}
                       />
                     )}
-                  </p>
+                  </div>
                 </section>
               );
             })

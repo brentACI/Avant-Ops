@@ -10,6 +10,7 @@ import type { CellValue, SheetRecord } from "@/schema/types";
 import type { SheetsDb } from "./sheets";
 import { typeFromTitle } from "./content";
 import { todayIso } from "./forms";
+import { readSettings, setSetting } from "./records";
 
 type Values = Record<string, CellValue>;
 export const CONTENT_TABLES = [contentCards, contentComments, shoots, shootItems, todos] as const;
@@ -43,18 +44,37 @@ export function seedRows(data: SeedFile = seed as unknown as SeedFile, today = t
 
 let ready: Promise<void> | null = null;
 
-/** Creates the tables if needed and seeds the empty ones, once per server start. */
+/** The setting that remembers which tables were seeded, so emptying one later never brings Trello's rows back. */
+export const SEEDED_KEY = "marketing.seeded";
+
+/**
+ * Creates the tables if needed and seeds each one once, the first time it's seen empty. A table that
+ * already has rows counts as seeded too. Once per server start.
+ */
 export function ensureContentTables(db: SheetsDb): Promise<void> {
   ready ??= (async () => {
     await db.ensureTables(CONTENT_TABLES);
-    const [c, s, t] = await Promise.all([db.readTable(contentCards), db.readTable(shoots), db.readTable(todos)]);
+    const [c, s, t, st] = await Promise.all([db.readTable(contentCards), db.readTable(shoots), db.readTable(todos), readSettings(db)]);
+    const before = st.values[SEEDED_KEY] ?? "";
+    const done = new Set(before.split(",").map((x) => x.trim()).filter(Boolean));
     const rows = seedRows();
-    if (!c.length) await db.appendRows(contentCards, rows.cards);
-    if (!s.length) {
-      await db.appendRows(shoots, rows.shoots);
-      if (!(await db.readTable(shootItems)).length) await db.appendRows(shootItems, rows.items);
+    if (!done.has("cards")) {
+      if (!c.length) await db.appendRows(contentCards, rows.cards);
+      done.add("cards");
     }
-    if (!t.length) await db.appendRows(todos, rows.todos);
+    if (!done.has("shoots")) {
+      if (!s.length) {
+        await db.appendRows(shoots, rows.shoots);
+        if (!(await db.readTable(shootItems)).length) await db.appendRows(shootItems, rows.items);
+      }
+      done.add("shoots");
+    }
+    if (!done.has("todos")) {
+      if (!t.length) await db.appendRows(todos, rows.todos);
+      done.add("todos");
+    }
+    const after = [...done].sort().join(",");
+    if (after !== before) await setSetting(db, "hq@system", SEEDED_KEY, after, before, st.records);
   })().catch((e) => {
     ready = null;
     throw e;

@@ -273,6 +273,8 @@ export const SETTING_DEFS = [
   { key: "qb.playbook", group: "quickbooks", label: "Categorizing rules Claude follows (Finance → Transactions writes the first version from your history; edit freely)", default: "" },
   // When HQ last read all of QuickBooks' history (the weekly relearn). Not on the Settings page.
   { key: "qb.historySyncedAt", group: "system", label: "QuickBooks history last read", default: "" },
+  // Which Marketing content tables got their one-time Trello rows (src/lib/marketing-content.ts). Not on the Settings page.
+  { key: "marketing.seeded", group: "system", label: "Marketing content tables already seeded from Trello", default: "" },
   { key: "vat.to", group: "vat", label: "Send the monthly VAT CSV to (comma-separated emails)", default: "" },
   { key: "vat.cc", group: "vat", label: "CC (e.g. the VAT broker, once you're happy with the file)", default: "" },
   { key: "vat.tag", group: "vat", label: "Order tag that marks EU (NL-fulfilled) orders", default: "NL Fulfillment" },
