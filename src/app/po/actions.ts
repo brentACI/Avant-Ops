@@ -595,10 +595,10 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
       fromName: senderName,
       attachments: specs.attachments,
     });
-    const specNote = specs.attachments.length ? ` Specs attached: ${specs.attachments.map((a) => a.filename).join(", ")}.` : "";
-    const missNote = specs.missing.length ? ` No spec found for ${specs.missing.join(", ")}.` : "";
+    const specNote = specs.attachments.length ? ` Production specifications attached: ${specs.attachments.map((a) => a.filename).join(", ")}.` : "";
+    const missNote = specs.missing.length ? ` No production specifications found for ${specs.missing.join(", ")}.` : "";
     const savedNote = specs.saved.length ? ` Copies kept in 01 Specs/Sent.` : "";
-    const staleNote = specs.stale.length ? ` Check: the spec may be out of date for ${specs.stale.join(", ")}.` : "";
+    const staleNote = specs.stale.length ? ` Check: the production specifications may be out of date for ${specs.stale.join(", ")}.` : "";
     await addPoEvent(db, { poNumber, step: "Sent", date: todayIso(), amount: null, currency: "", fees: null, tracking: "", note: `Emailed from ${po.address} to ${to.join(", ")}.${specNote}`, by: user.name ?? user.email });
     refresh();
     return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${specNote}${missNote}${savedNote}${staleNote} Sent from ${po.address}.` };

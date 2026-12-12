@@ -543,10 +543,24 @@ it does, whether HQ already does it or could (an automation here), whether it co
 app on top of Shopify, or whether it stays. Output: a ranked list by monthly savings and effort, then
 build the top picks.
 
-### 30. Production spec decks with Claude Cowork (added 2026-12-12, plan)
+### 30. Production specifications with Claude Cowork (added 2026-12-12; first pass shipped 2026-12-12)
+
+**Shipped (Brent, 2026-12-12):** the master template is the
+[Master Production Specifications](https://docs.google.com/presentation/d/1nLResnb35Kq8aTVISYomdFvIleifAGc93hAfDIJ7QR4/edit)
+deck at the top of Production Documents (13 slides: cover, revision log, overview, BOM, molding, assembly
+detail, packaging, UPC barcodes, logo sticker, thank-you card, approved source, case packing, inspection).
+Fields in `{{double braces}}` come from HQ; red `[bracketed]` text is filled in by hand; speaker notes say
+what each slide is for. **"Create production specifications"** on a product page's Production documents
+card copies it to the family's 01 Specs as "<Product> Production Specifications" and fills it (all of the
+family's SKUs and UPCs, case qty and barcode, origin, primary vendor's contact and addresses, author,
+date). It only shows, and only works, while the family has no production specifications yet. Needs the
+Slides API on (SETUP §15). Decided: **no parts library** (more complicated than it's worth), and the app says
+"production specifications", never "spec deck". The plan below is the original review; steps 2 (parts library
+and BOM in HQ) and the "Update" half of step 3 are dropped for now.
+
 
 Brent asked how to automate making the "… Production Specifications" Google Slides decks. Reviewed all 18
-current decks in Production Documents (archive folders skipped): 16 spec decks, the Snack Pack G2 "Production Updates"
+current decks in Production Documents (archive folders skipped): 16 production specifications decks, the Snack Pack G2 "Production Updates"
 deck and the Gear Roll tech pack.
 
 **What the decks have in common**
@@ -598,14 +612,14 @@ hangcard or box artwork (made in a design tool and named in the deck).
      after that gets the new source card.
    - **BOM per product**: letter, part or free text, qty or length.
    The Gaps page can flag Active products with no BOM.
-3. **"Create spec deck" button** on the product page's Production documents card. HQ copies the master
+3. **"Create production specifications" button** on the product page's Production documents card. HQ copies the master
    with the Slides API (the service account is already Content manager), fills every field, adds one slide
    per BOM part, source and variant, and drops in the barcode images HQ already draws. It saves as
-   "<Product> Production Specifications" in 01 Specs. "Update spec deck" refills the fields in the live
+   "<Product> Production Specifications" in 01 Specs. "Update production specifications" refills the fields in the live
    deck and adds a revision log row, so the G2-style separate update deck isn't needed. This part is plain
    code, not Claude, so it gives the same result every time and costs nothing per run. The stale spec
    warning already tells you when to press it.
-4. **A Claude Cowork skill ("Avant spec deck")** for the parts that need judgment, working through the
+4. **A Claude Cowork skill ("Avant production specifications")** for the parts that need judgment, working through the
    Avant HQ connector (product, BOM, vendors, notes) and Google Drive:
    - Fill a new product's spec fields and BOM from its product notes export (notes.md plus photos) and
      design files, for Brent to check before saving.

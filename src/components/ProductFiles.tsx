@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import { folderIdOf, pickSpec, staleSpec, type FamilyDocs } from "@/lib/production-docs";
 import { cachedFamilyDocs } from "@/lib/docs-cache";
 import { SetUpDocsButton } from "./SetUpDocsButton";
+import { CreateSpecsButton } from "./CreateSpecsButton";
 
 const demo = () => process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production";
 
@@ -26,10 +27,15 @@ export async function ProductFiles({ sku, family, folderSetting, log, canEdit }:
   return (
     <section className="card product-files">
       <h2>Production documents {docs.folder && <a className="small" href={docs.folder.url} target="_blank" rel="noreferrer">Open folder ↗</a>}</h2>
-      {docs.folder && !spec && <p className="cell-warn warn-line">⚠ No spec yet: add a file with &quot;spec&quot; in its name to 01 Specs. PO emails attach it automatically.</p>}
+      {!spec && (
+        <p className="cell-warn warn-line">
+          ⚠ No production specifications yet. PO emails attach them automatically once they&apos;re in 01 Specs.
+          {canEdit && " "}{canEdit && <CreateSpecsButton sku={sku} />}
+        </p>
+      )}
       {stale && (
         <p className="cell-warn warn-line">
-          ⚠ The spec ({spec?.name}, last edited {spec?.modified}) may be out of date: {stale.field} on {stale.sku} changed {stale.date}.
+          ⚠ The production specifications ({spec?.name}, last edited {spec?.modified}) may be out of date: {stale.field} on {stale.sku} changed {stale.date}.
         </p>
       )}
       {!docs.folder ? (
@@ -47,7 +53,7 @@ export async function ProductFiles({ sku, family, folderSetting, log, canEdit }:
               <tbody>
                 {docs.files.map((f) => (
                   <tr key={f.id}>
-                    <td><a href={f.url} target="_blank" rel="noreferrer">{f.name}</a>{spec?.id === f.id && <span className="muted small"> · spec sent with POs</span>}</td>
+                    <td><a href={f.url} target="_blank" rel="noreferrer">{f.name}</a>{spec?.id === f.id && <span className="muted small"> · production specifications sent with POs</span>}</td>
                     <td>{kind(f.mimeType)}</td>
                     <td className="small muted">{f.path}</td>
                     <td>{f.modified}</td>

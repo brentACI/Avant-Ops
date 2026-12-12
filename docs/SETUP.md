@@ -326,3 +326,18 @@ HQ only drafts transfers; you approve and pay each one in Wise. It never funds a
 3. Settings → Wise payments: environment (Live or Sandbox), and leave the profile blank to use your
    business profile. Then on Finance → Invoices & payments, pick the Wise recipient for 3PL NL (and for
    each vendor you pay) from your saved Wise recipients.
+
+## 15. Production specifications (Create production specifications)
+
+The product page's "Create production specifications" copies the **Master Production Specifications** deck
+(a Google Slides file at the top of the Production Documents folder) into the family's 01 Specs and fills its
+`{{fields}}` from HQ. Filling uses the Google Slides API. One time, in Cloud Shell:
+
+```bash
+gcloud services enable slides.googleapis.com --project avant-ops
+```
+
+Edit the master deck to change every new set of production specifications. Keep its name, and keep the
+fields in double braces: `{{productName}}`, `{{sku}}`, `{{skuList}}`, `{{upc}}`, `{{upcList}}`,
+`{{caseQty}}`, `{{caseBarcode}}`, `{{countryOfOrigin}}`, `{{hsCode}}`, `{{vendor}}`, `{{vendorContact}}`,
+`{{vendorEmail}}`, `{{vendorPhone}}`, `{{vendorAddress}}`, `{{vendorAddressChinese}}`, `{{author}}`, `{{date}}`.
