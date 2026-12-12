@@ -67,9 +67,9 @@ async function AsapBadge() {
 async function GapBadge() {
   const n = await countShopifyGaps().catch(() => 0);
   if (!n) return null;
-  const label = `${n} gap${n === 1 ? "" : "s"} between the app and Shopify`;
+  const label = `${n} gap${n === 1 ? "" : "s"} between the app and Shopify (cleanup, not urgent)`;
   return (
-    <span className="nav-badge" title={label} aria-label={label}>
+    <span className="nav-badge gray" title={label} aria-label={label}>
       {n > 99 ? "99+" : n}
     </span>
   );

@@ -873,3 +873,7 @@ html[data-busy] .busy-bar { opacity: 1; }
 @keyframes busy-spin { to { transform: rotate(360deg); } }
 @keyframes busy-slide { from { left: -35%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { button[data-busy]::before, .busy-bar::after, .busy-note::before { animation-duration: 3s; } }
+
+/* Gray = FYI, red = do it today (menu badges). */
+.nav-badge.gray { background: #b9b6b1; color: #fff; }
+.nav-badge.inline-badge { display: inline-block; margin-left: 8px; vertical-align: 2px; }

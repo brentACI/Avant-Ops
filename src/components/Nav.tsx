@@ -3,11 +3,14 @@ import { getAppUser } from "@/lib/user";
 import type { Permission } from "@/lib/access";
 import { getDb } from "@/lib/sheets";
 import { readTickets } from "@/lib/cs/store";
-import { openTickets } from "@/lib/cs/triage";
 import { loadInventory } from "@/lib/inventory-data";
 import { computeKpis } from "@/lib/kpis";
 import { todayIso } from "@/lib/forms";
-import { marketingWeekly, productIssues, shops } from "@/schema/db";
+import { feedback, jobRuns, marketingWeekly, monthlyReports, notes, productIssues, shops } from "@/schema/db";
+import { brokenConnections, dueChecklists, failedJobs, paymentsDue, poActions, reportToFinalize, ticketsNeedingYou } from "@/lib/menu-badges";
+import { readPoEvents } from "@/lib/po-timeline";
+import { canSeeNote } from "@/lib/note-access";
+import type { AppUser } from "@/lib/user";
 import { peekShopifyGaps } from "@/lib/gap-count";
 import { isFollowUpDue } from "@/lib/sales";
 import { pendingWeeks } from "@/lib/marketing";
@@ -16,10 +19,11 @@ import { NavMenu, type NavEntry } from "@/components/NavMenu";
 import { readMyGmail } from "@/lib/my-gmail";
 import { myGmailOwner } from "@/lib/my-gmail-owner";
 
-type Badge = "tickets" | "toOrder" | "overduePos" | "marketingDue" | "followUps" | SubBadge;
+type Badge = "tickets" | "toOrder" | "poActions" | "marketingDue" | "followUps" | "checklists" | SubBadge;
 
 // Vendors lives under Products as a tab. Someone who can see vendors but not products still gets the menu item, pointing at Vendors.
-type SubBadge = "asap" | "gaps";
+type SubBadge = "asap" | "gaps" | "report" | "payments" | "connections" | "jobs" | "feedback";
+
 type Sub = { href: string; label: string; perm: Permission; badge?: SubBadge };
 const PRODUCTS_SUBS: Sub[] = [
   { href: "/products", label: "Products", perm: "products.view" },
@@ -38,97 +42,114 @@ const SUBS: Record<string, Sub[]> = {
   ],
   "/finance": [
     { href: "/finance", label: "Overview", perm: "finance.view" },
-    { href: "/finance/invoices", label: "Invoices & payments", perm: "finance.view" },
+    { href: "/finance/invoices", label: "Invoices & payments", perm: "finance.view", badge: "payments" },
     { href: "/finance/fulfillment", label: "Fulfillment costs", perm: "finance.view" },
-    { href: "/finance/monthly-report", label: "Monthly report", perm: "finance.view" },
+    { href: "/finance/monthly-report", label: "Monthly report", perm: "finance.view", badge: "report" },
     { href: "/finance/pl", label: "P&L", perm: "finance.view" },
     { href: "/finance/balance-sheet", label: "Balance sheet", perm: "finance.view" },
   ],
   "/settings": [
     { href: "/settings", label: "General", perm: "settings.edit" },
-    { href: "/settings/connections", label: "Connections", perm: "settings.edit" },
-    { href: "/admin/jobs", label: "Scheduled jobs", perm: "jobs.view" },
-    { href: "/feedback", label: "Feedback", perm: "users" },
+    { href: "/settings/connections", label: "Connections", perm: "settings.edit", badge: "connections" },
+    { href: "/admin/jobs", label: "Scheduled jobs", perm: "jobs.view", badge: "jobs" },
+    { href: "/feedback", label: "Feedback", perm: "users", badge: "feedback" },
     { href: "/admin/import", label: "Import data", perm: "import" },
   ],
 };
 
 const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge; orPerm?: Permission; orHref?: string }[] = [
   { href: "/customerservice", label: "Customer service", perm: "cs.view", badge: "tickets" },
-  { href: "/po", label: "POs", perm: "po.view", badge: "overduePos" },
+  { href: "/po", label: "POs", perm: "po.view", badge: "poActions" },
   { href: "/inventory", label: "Inventory", perm: "inventory.view", badge: "toOrder" },
   { href: "/products", label: "Products", perm: "products.view", orPerm: "vendors.view", orHref: "/vendors" },
   { href: "/wholesale", label: "Wholesale", perm: "outreach.view", badge: "followUps" },
   { href: "/marketing", label: "Marketing", perm: "marketing.view", badge: "marketingDue" },
   { href: "/finance", label: "Finance", perm: "finance.view" },
-  { href: "/notes", label: "Team Notes", perm: "notes.view" },
+  { href: "/notes", label: "Team Notes", perm: "notes.view", badge: "checklists" },
   { href: "/settings", label: "Settings", perm: "settings.edit" },
   { href: "/admin/users", label: "Users", perm: "users" },
 ];
 
-const BADGE_TITLE = { tickets: "open customer service tickets", toOrder: "SKUs to order now", overduePos: "overdue POs (past their expected date)", marketingDue: "marketing week(s) to submit", followUps: "shop follow-ups due", asap: "open Fix ASAP issue(s)", gaps: "gap(s) between the app and Shopify" } as const;
+const BADGE_TITLE: Record<Badge, string> = {
+  tickets: "customer service ticket(s) waiting on you",
+  toOrder: "SKUs to order now",
+  poActions: "PO(s) with a step to take (confirm, ship, receive or close)",
+  marketingDue: "marketing week(s) to submit",
+  followUps: "shop follow-ups due",
+  checklists: "checklist(s) due this month",
+  asap: "open Fix ASAP issue(s)",
+  gaps: "gap(s) between the app and Shopify (cleanup, not urgent)",
+  report: "monthly report to finalize",
+  payments: "PO balance payment(s) due",
+  connections: "connection(s) failing",
+  jobs: "scheduled job(s) that failed",
+  feedback: "new feedback item(s)",
+};
 
-/** Open desk tickets, and SKUs the Inventory page says to order now. A count that can't be read is left off. */
-async function counts(can: (p: Permission) => boolean): Promise<Partial<Record<Badge, number>>> {
+/** Red = do it today; gray = FYI (Brent, 2026-12-11). A main item adds up only its red counts. */
+const GRAY = new Set<Badge>(["gaps", "feedback"]);
+
+/** Every count this person's roles can see. A count that can't be read is left off. */
+async function counts(user: AppUser): Promise<Partial<Record<Badge, number>>> {
+  const can = user.can;
   const db = getDb();
-  const [tickets, po, marketingDue, followUps, asap, gaps] = await Promise.all([
-    can("cs.view") ? readTickets(db).then((ts) => openTickets(ts).length).catch(() => undefined) : undefined,
-    // Overdue POs need action from anyone who sees POs; SKUs to order go to people who see Inventory too.
-    can("po.view")
-      ? (async () => {
-          await io(); // today's date
-          const d = await loadInventory(db);
-          const k = computeKpis(d.poLines.map((r) => r.values), d.rows, d.products.map((r) => r.values), todayIso(), d.settings);
-          return { toOrder: can("inventory.view") ? k.skusToOrder : undefined, overduePos: k.overduePos.length };
-        })().catch(() => undefined)
-      : undefined,
-    // Weeks Marketing still has to submit (last week from Monday on), for people who enter them.
-    can("marketing.edit")
-      ? (async () => {
-          await io(); // today's date
-          const rows = (await db.readTableIfExists(marketingWeekly)).map((r) => r.values);
-          return pendingWeeks(rows, todayIso(reportTimeZone())).length;
-        })().catch(() => undefined)
-      : undefined,
-    // Shops whose follow-up date has come, for people who work the outreach list.
-    can("outreach.edit")
-      ? (async () => {
-          await io(); // today's date
-          const rows = await db.readTableIfExists(shops);
-          return rows.filter((r) => isFollowUpDue(r.values, todayIso(reportTimeZone()))).length;
-        })().catch(() => undefined)
-      : undefined,
-    // Same counts as the Products tabs show: open Fix ASAP issues, and the last known Shopify gap count (never waits on Shopify).
-    can("products.view")
-      ? db.readTableIfExists(productIssues).then((rows) => rows.filter((r) => r.values.priority === "Fix ASAP" && r.values.status !== "Done").length).catch(() => undefined)
-      : undefined,
-    can("products.view") ? peekShopifyGaps().catch(() => undefined) : undefined,
+  await io(); // today's date
+  const today = todayIso(reportTimeZone());
+  const safe = <T,>(on: boolean, f: () => Promise<T>) => (on ? f().catch(() => undefined) : Promise.resolve(undefined));
+  const [tickets, po, marketingDue, followUps, asap, gaps, checklists, finance, admin] = await Promise.all([
+    safe(can("cs.view"), async () => ticketsNeedingYou(await readTickets(db))),
+    safe(can("po.view"), async () => {
+      const [d, events] = await Promise.all([loadInventory(db), readPoEvents(db)]);
+      const lines = d.poLines.map((r) => r.values);
+      const k = computeKpis(lines, d.rows, d.products.map((r) => r.values), todayIso(), d.settings);
+      return { toOrder: can("inventory.view") ? k.skusToOrder : undefined, poActions: poActions(lines, events, today).length, payments: paymentsDue(lines, events).length };
+    }),
+    safe(can("marketing.edit"), async () => pendingWeeks((await db.readTableIfExists(marketingWeekly)).map((r) => r.values), today).length),
+    safe(can("outreach.edit"), async () => (await db.readTableIfExists(shops)).filter((r) => isFollowUpDue(r.values, today)).length),
+    safe(can("products.view"), async () => (await db.readTableIfExists(productIssues)).filter((r) => r.values.priority === "Fix ASAP" && r.values.status !== "Done").length),
+    safe(can("products.view"), () => peekShopifyGaps()),
+    safe(can("notes.view"), async () => dueChecklists((await db.readTableIfExists(notes)).filter((r) => canSeeNote(user, r.values)).map((r) => r.values), today).length),
+    safe(can("finance.view"), async () => reportToFinalize((await db.readTableIfExists(monthlyReports)).map((r) => r.values), today)),
+    safe(can("settings.edit") || can("jobs.view") || can("users"), async () => {
+      const [runs, fb] = await Promise.all([db.readTableIfExists(jobRuns), can("users") ? db.readTableIfExists(feedback) : Promise.resolve([])]);
+      const rv = runs.map((r) => r.values);
+      return {
+        connections: can("settings.edit") ? brokenConnections(rv).length : undefined,
+        jobs: can("jobs.view") ? failedJobs(rv, new Date()).length : undefined,
+        feedback: fb.filter((r) => r.values.status === "New").length,
+      };
+    }),
   ]);
-  return { tickets, toOrder: po?.toOrder, overduePos: po?.overduePos, marketingDue, followUps, asap, gaps };
+  return {
+    tickets, marketingDue, followUps, asap, gaps, checklists,
+    toOrder: po?.toOrder, poActions: po?.poActions, payments: can("finance.view") ? po?.payments : undefined,
+    report: finance, connections: admin?.connections, jobs: admin?.jobs, feedback: admin?.feedback,
+  };
 }
 
-/** Main menu (a sidebar on computers, a Menu button on phones): only the areas this person's roles can open, with counts (open tickets, overdue POs, SKUs to order, weeks and follow-ups due). */
 export async function Nav() {
   const user = await getAppUser().catch(() => null);
   if (!user) return <nav />;
-  const n = await counts(user.can);
+  const n = await counts(user);
   const items = ITEMS.filter((i) => user.can(i.perm) || (i.orPerm && user.can(i.orPerm)));
-  const total = items.reduce((sum, i) => sum + ((i.badge && n[i.badge]) || 0), 0);
+  const badge = (b: Badge | undefined) => {
+    const c = b ? n[b] : undefined;
+    return c ? { count: c, countTitle: `${c} ${BADGE_TITLE[b!]}`, gray: GRAY.has(b!) || undefined } : {};
+  };
   const entries: NavEntry[] = items.map((i) => {
-    const c = i.badge ? n[i.badge] : undefined;
+    const subs = (SUBS[i.href] ?? []).filter((x) => user.can(x.perm));
+    // The main item shows its own red count plus its submenus' red counts; gray counts stay on the submenu.
+    const red = [i.badge, ...subs.map((x) => x.badge)].reduce((sum, b) => sum + (b && !GRAY.has(b) ? (n[b] ?? 0) : 0), 0);
+    const titles = [i.badge, ...subs.map((x) => x.badge)].filter((b): b is Badge => !!b && !GRAY.has(b) && !!n[b]).map((b) => `${n[b]} ${BADGE_TITLE[b]}`);
     return {
       href: user.can(i.perm) ? i.href : (i.orHref ?? i.href),
       label: i.label,
-      count: c || undefined,
-      countTitle: c ? `${c} ${BADGE_TITLE[i.badge!]}` : undefined,
-      subs: (SUBS[i.href] ?? [])
-        .filter((x) => user.can(x.perm))
-        .map(({ href, label, badge }) => {
-          const sc = badge ? n[badge] : undefined;
-          return { href, label, count: sc || undefined, countTitle: sc ? `${sc} ${BADGE_TITLE[badge!]}` : undefined };
-        }),
+      count: red || undefined,
+      countTitle: red ? titles.join(", ") : undefined,
+      subs: subs.map(({ href, label, badge: b }) => ({ href, label, ...badge(b) })),
     };
   });
+  const total = entries.reduce((sum, e) => sum + (e.count ?? 0), 0);
   // My Gmail: only the mailbox owner sees it, first, with the emails that need them.
   if (await myGmailOwner().catch(() => null)) {
     const needs = await readMyGmail(getDb())

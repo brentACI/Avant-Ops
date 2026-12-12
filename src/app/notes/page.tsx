@@ -57,7 +57,11 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
     return (
       <li key={r.rowNumber}>
         <Link href={`/notes/${encodeURIComponent(String(r.values.id))}`}>
-          <strong>{r.values.title}</strong>
+          <strong>
+            {r.values.title}
+            {/* A monthly checklist with steps left counts as one thing to do today, however many steps it has. */}
+            {r.values.repeats === "Monthly" && p.total > 0 && p.done < p.total && !r.values.archivedAt ? <span className="nav-badge inline-badge" title="Checklist due this month">1</span> : null}
+          </strong>
           {(r.values.assignedRole || p.total > 0) && (
             <em className="note-tags">
               {r.values.assignedRole ? <span className="pill">{canonicalRole(r.values.assignedRole) ?? String(r.values.assignedRole)}</span> : null}
