@@ -42,7 +42,7 @@ jobs:
           fi
           # A short report on the run's page: what compiled and any Swift warnings in our own code.
           echo "::notice::Compiled $(grep -c -E 'SwiftCompile|CompileSwift' build.log || true) Swift steps; $(grep -E 'warning:' build.log | grep -c -E '/ios/(AvantHQ|Shared|Share)/' || true) warnings in the app's code."
-          grep -E "warning:" build.log | grep -E "/ios/(AvantHQ|Shared|Share)/" | sort -u | head -30 | while IFS= read -r line; do echo "::warning::${line}"; done
+          grep -E "warning:" build.log | grep -E "/ios/(AvantHQ|Shared|Share)/" | sort -u | head -30 | while IFS= read -r line; do echo "::warning::${line}"; done || true
 
   testflight:
     name: TestFlight upload

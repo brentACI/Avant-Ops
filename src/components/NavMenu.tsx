@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { refreshNav } from "@/app/nav-actions";
-import { notifications, type NavEntry } from "@/lib/nav-data";
+import { notifications, type NavEntry } from "@/lib/nav-notifications";
 
 export type { NavEntry };
 
