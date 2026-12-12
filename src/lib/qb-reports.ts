@@ -100,6 +100,46 @@ export async function balanceSheet(today: string, get = qbGet<QbReport>): Promis
   return flattenReport(await get(`reports/BalanceSheet?${q}`));
 }
 
+/** Reports kept 10 minutes per server: QuickBooks reports take a second or two. Shared by Finance and Home. */
+const cache = new Map<string, { at: number; value: Promise<FlatReport> }>();
+export function cachedReport(kind: "pl" | "bs", today: string): Promise<FlatReport> {
+  const key = `${kind}|${today}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
+  const value = (kind === "pl" ? profitAndLoss : balanceSheet)(today);
+  cache.set(key, { at: Date.now(), value });
+  value.catch(() => cache.delete(key));
+  return value;
+}
+
+export interface FinancePeriod {
+  /** Column title, e.g. "Nov 2026" or "Total". */
+  label: string;
+  /** Gross receipts: QuickBooks Total Income. Shown as "Product sales". */
+  sales: number;
+  netIncome: number;
+  /** Net income / sales, or null when there were no sales. */
+  margin: number | null;
+}
+
+/**
+ * Home's finance tiles from the monthly P&L: last full month (the column before Total) and the
+ * last 12 months (Total). Null when the report has no Total Income or Net Income line.
+ */
+export function financeKpis(r: FlatReport): { lastMonth: FinancePeriod; last12: FinancePeriod } | null {
+  const find = (label: string) => r.rows.find((x) => x.kind === "total" && x.label.trim().toLowerCase() === label);
+  const income = find("total income");
+  const net = find("net income");
+  const total = r.columns.findIndex((c) => c.toLowerCase() === "total");
+  if (!income || !net || total < 1) return null;
+  const at = (i: number): FinancePeriod => {
+    const sales = income.amounts[i] ?? 0;
+    const netIncome = net.amounts[i] ?? 0;
+    return { label: r.columns[i], sales, netIncome, margin: sales ? netIncome / sales : null };
+  };
+  return { lastMonth: at(total - 1), last12: at(total) };
+}
+
 /** A small made-up report for demo mode (DEMO_DATA=1), shaped like QuickBooks's. */
 export function demoReport(kind: "pl" | "bs", today: string): FlatReport {
   const months = Array.from({ length: 12 }, (_, i) => monthStart(today, 12 - i)).map((d) =>

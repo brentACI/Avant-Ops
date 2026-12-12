@@ -1,25 +1,13 @@
 import { io } from "next/cache";
 import { getCurrentUser } from "@/lib/user";
 import { qbIsSandbox, qbStatus } from "@/lib/quickbooks";
-import { balanceSheet, dayIn, demoReport, profitAndLoss, type FlatReport } from "@/lib/qb-reports";
+import { cachedReport, dayIn, demoReport, type FlatReport } from "@/lib/qb-reports";
 import { reportTimeZone } from "@/lib/reports";
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const demo = () => process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production";
 const fmt = (n: number | null) =>
   n === null ? "" : n < 0 ? `(${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 })})` : n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-
-/** Reports kept 10 minutes per server: QuickBooks reports take a second or two. */
-const cache = new Map<string, { at: number; value: Promise<FlatReport> }>();
-function cachedReport(kind: "pl" | "bs", today: string): Promise<FlatReport> {
-  const key = `${kind}|${today}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
-  const value = (kind === "pl" ? profitAndLoss : balanceSheet)(today);
-  cache.set(key, { at: Date.now(), value });
-  value.catch(() => cache.delete(key));
-  return value;
-}
 
 /** P&L or Balance sheet from QuickBooks Online, by month. Read only. */
 export async function QbReport({ kind }: { kind: "pl" | "bs" }) {
