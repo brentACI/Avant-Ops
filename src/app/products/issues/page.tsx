@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ProductsNav } from "@/components/ProductsNav";
 import type { Metadata } from "next";
-import { ISSUE_PRIORITIES, productIssues, products } from "@/schema/db";
+import { ISSUE_PRIORITIES, issuePriority, productIssues, products } from "@/schema/db";
 import type { SheetRecord } from "@/schema/types";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -81,7 +81,7 @@ async function Board({ searchParams }: { searchParams: PageProps<"/products/issu
           columns={COLUMNS.map((col) => ({
             name: col,
             cards: open
-              .filter((r) => (r.values.priority ?? ISSUE_PRIORITIES[ISSUE_PRIORITIES.length - 1]) === col)
+              .filter((r) => (issuePriority(r.values.priority) ?? ISSUE_PRIORITIES[ISSUE_PRIORITIES.length - 1]) === col)
               .sort((a, b) => String(a.values.createdAt ?? "").localeCompare(String(b.values.createdAt ?? "")))
               .map((r) => {
                 const v = r.values;

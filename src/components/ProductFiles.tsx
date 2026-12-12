@@ -33,11 +33,11 @@ export async function ProductFiles({ sku, family, folderSetting, log, canEdit }:
         </p>
       )}
       {!docs.folder ? (
-        <p className="muted">No folder for family {family} yet.{canEdit && " "}{canEdit && <SetUpDocsButton sku={sku} label="Create folder" />}</p>
+        <div className="muted">No folder for family {family} yet.{canEdit && " "}{canEdit && <SetUpDocsButton sku={sku} label="Create folder" />}</div>
       ) : (
         <>
           {docs.missing.length > 0 && canEdit && (
-            <p className="muted small">Missing template folders: {docs.missing.join(", ")}. <SetUpDocsButton sku={sku} label="Add them" /></p>
+            <div className="muted small">Missing template folders: {docs.missing.join(", ")}. <SetUpDocsButton sku={sku} label="Add them" /></div>
           )}
           {docs.files.length === 0 ? (
             <p className="muted">The folder {docs.folder.name} has no files yet.</p>

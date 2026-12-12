@@ -53,7 +53,7 @@ export function BulkEditForm({ rows, fields }: { rows: BulkRow[]; fields: BulkFi
         {f.options.map((o) => <option key={o} value={o}>{o || "(none)"}</option>)}
       </select>
     ) : (
-      <input {...common} inputMode={f.type === "number" ? "decimal" : undefined} />
+      <input {...common} type={f.type === "date" ? "date" : "text"} defaultValue={f.type === "date" ? value.slice(0, 10) : value} inputMode={f.type === "number" ? "decimal" : undefined} />
     );
   };
 
@@ -83,7 +83,7 @@ export function BulkEditForm({ rows, fields }: { rows: BulkRow[]; fields: BulkFi
                         {f.options.filter(Boolean).map((o) => <option key={o}>{o}</option>)}
                       </select>
                     ) : (
-                      <input data-all={f.key} aria-label={`Value for every ${f.label}`} inputMode={f.type === "number" ? "decimal" : undefined} />
+                      <input data-all={f.key} type={f.type === "date" ? "date" : "text"} aria-label={`Value for every ${f.label}`} inputMode={f.type === "number" ? "decimal" : undefined} />
                     )}
                     <button type="button" className="secondary small-btn" onClick={() => applyAll(f.key)} title={`Copy into every row's ${f.label}`}>↓</button>
                   </span>

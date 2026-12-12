@@ -71,7 +71,7 @@ export function demoSheet(): MemorySheet {
   } as (typeof n)[number]);
   const iss = [
     { id: "I-1", sku: "1016", title: "Loose threads in Velcro, edges fray", priority: "Fix ASAP", status: "Open", details: "Customer report: 2 months of use.", createdAt: "2025-09-12", createdBy: "Brent (Avant)" },
-    { id: "I-2", sku: "1004", title: "Buckle webbing slips under load", priority: "Fix Soon", status: "Open", createdAt: "2026-07-04" },
+    { id: "I-2", sku: "1004", title: "Buckle webbing slips under load", priority: "Fix on Next PO", status: "Open", createdAt: "2026-07-04" },
     { id: "I-3", sku: "1025", title: "Rubber clamp mold quality worsening", priority: "Monitor", status: "Open", createdAt: "2026-07-04" },
     { id: "I-4", sku: "1001", title: "Add country of origin to insert card", priority: "Fix ASAP", status: "Done", createdAt: "2025-09-12", closedAt: "2026-01-12" },
   ];

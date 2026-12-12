@@ -1,5 +1,5 @@
 /** Product issues: ids, and turning the old Trello "Product Issue Tracker" export into rows. */
-import { ISSUE_PRIORITIES } from "@/schema/db";
+import { ISSUE_PRIORITIES, issuePriority } from "@/schema/db";
 import type { CellValue } from "@/schema/types";
 import { issueComments, productIssues } from "@/schema/db";
 import type { SheetsDb } from "./sheets";
@@ -73,7 +73,7 @@ export function parseTrello(text: string): { issues: Row[]; comments: Row[] } {
       for (const a of acts) if (a.type === "commentCard" && a.data?.text) comments.push({ issueId: `I-${c.idShort}`, at: a.date, by: a.memberCreator?.fullName ?? null, text: a.data.text.slice(0, 20000) });
       const links = (c.attachments ?? []).filter((a) => a.url).map((a) => `${a.name || "Attachment"}: ${a.url}`);
       const details = [c.desc?.trim(), links.length ? `Attachments:\n${links.join("\n")}` : ""].filter(Boolean).join("\n\n");
-      const priority = (c.labels ?? []).map((l) => l.name ?? "").find((n): n is (typeof ISSUE_PRIORITIES)[number] => (ISSUE_PRIORITIES as readonly string[]).includes(n)) ?? null;
+      const priority = (c.labels ?? []).map((l) => issuePriority(l.name)).find((n): n is (typeof ISSUE_PRIORITIES)[number] => (ISSUE_PRIORITIES as readonly string[]).includes(n ?? "")) ?? null;
       return {
         id: `I-${c.idShort}`,
         sku: skuOf.get(c.idList) ?? "",
@@ -151,13 +151,16 @@ export interface OpenIssue {
 
 /** Open issues per SKU, worst first. Empty when the tab can't be read (a PO must never be blocked by it). */
 export async function openIssuesBySku(db: SheetsDb): Promise<Record<string, OpenIssue[]>> {
-  const order = ["Fix ASAP", "Fix Soon", "Monitor"];
+  const order = ["Fix ASAP", "Fix on Next PO"];
   const rank = (p: string | null) => (p && order.includes(p) ? order.indexOf(p) : order.length);
   const rows = await db.readTableIfExists(productIssues).catch(() => []);
   const out: Record<string, OpenIssue[]> = {};
   for (const r of rows) {
     if (r.values.status === "Done") continue;
-    (out[String(r.values.sku)] ??= []).push({ id: String(r.values.id), title: String(r.values.title ?? ""), priority: r.values.priority ? String(r.values.priority) : null });
+    // Only issues to fix before or on the next order (Brent, 2026-12-11): Monitor ones don't stop a PO.
+    const priority = issuePriority(r.values.priority);
+    if (!priority || !order.includes(priority)) continue;
+    (out[String(r.values.sku)] ??= []).push({ id: String(r.values.id), title: String(r.values.title ?? ""), priority });
   }
   for (const list of Object.values(out)) list.sort((a, b) => rank(a.priority) - rank(b.priority));
   return out;

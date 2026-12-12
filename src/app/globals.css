@@ -342,7 +342,7 @@ fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .board-col { background: #efedea; border-radius: 10px; padding: 10px; border-top: 4px solid var(--line); }
 .board-col h3 { margin: 2px 4px 10px; font-size: 15px; }
 .board-col.prio-fix-asap { border-top-color: var(--red); }
-.board-col.prio-fix-soon { border-top-color: #e8902a; }
+.board-col.prio-fix-on-next-po { border-top-color: #e8902a; }
 .board-col.prio-monitor { border-top-color: #e3c24a; }
 .issue-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
 .issue-card p { margin: 0; }
@@ -356,7 +356,7 @@ fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .product-issues ul { margin: 0; padding-left: 18px; }
 .issue-prio { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #eee; }
 .issue-prio.prio-fix-asap { background: var(--red); color: #fff; }
-.issue-prio.prio-fix-soon { background: #e8902a; color: #fff; }
+.issue-prio.prio-fix-on-next-po { background: #e8902a; color: #fff; }
 .issue-prio.prio-monitor { background: #f1dd8a; }
 button.pill { border: none; }
 .issue-actions .pill.good { background: #dff1e6; color: #1d6b3a; }
@@ -874,5 +874,5 @@ html[data-busy] .busy-bar { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { button[data-busy]::before, .busy-bar::after, .busy-note::before { animation-duration: 3s; } }
 
 /* Gray = FYI, red = do it today (menu badges). */
-.nav-badge.gray { background: #b9b6b1; color: #fff; }
+.nav-badge.gray { background: #8a8781; color: #fff; }
 .nav-badge.inline-badge { display: inline-block; margin-left: 8px; vertical-align: 2px; }

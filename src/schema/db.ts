@@ -386,7 +386,12 @@ export const notes: TableSchema = {
 export const NOTE_EDITABLE_FIELDS = ["title", "category", "assignedRole", "repeats", "body"] as const;
 
 /** Product issues (was the Trello "Product Issue Tracker" board): one card per problem to fix on a product. */
-export const ISSUE_PRIORITIES = ["Fix ASAP", "Fix Soon", "Monitor"] as const;
+export const ISSUE_PRIORITIES = ["Fix ASAP", "Fix on Next PO", "Monitor"] as const;
+/** "Fix Soon" was renamed "Fix on Next PO" (Brent, 2026-12-11); old rows and Trello labels still say it. */
+export const issuePriority = (p: unknown): string | null => {
+  const s = p === null || p === undefined ? "" : String(p).trim();
+  return s === "Fix Soon" ? "Fix on Next PO" : s || null;
+};
 export const ISSUE_STATUSES = ["Open", "Done"] as const;
 export const productIssues: TableSchema = {
   name: "Product Issues",

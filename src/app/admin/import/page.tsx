@@ -36,7 +36,7 @@ async function ImportTools() {
       <h2>Product issues from Trello</h2>
       <p className="muted">
         Adds the cards of the Trello &quot;Product Issue Tracker&quot; board export (.json) to Product Issues: the list gives
-        the SKU, the Fix ASAP / Fix Soon / Monitor label the priority, archived cards come in as Done. Safe to run twice.
+        the SKU, the Fix ASAP / Fix Soon (now Fix on Next PO) / Monitor label the priority, archived cards come in as Done. Safe to run twice.
       </p>
       <TicketImportForm kind="issues" />
       <h2>Team Notes and checklists</h2>

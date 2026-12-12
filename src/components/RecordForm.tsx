@@ -109,7 +109,7 @@ export function RecordForm({
                 name={`f_${f.key}`}
                 type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
                 step={f.type === "number" ? "any" : undefined}
-                defaultValue={str(values[f.key])}
+                defaultValue={f.type === "date" ? str(values[f.key]).slice(0, 10) : str(values[f.key])}
                 placeholder=" "
               />
             )}

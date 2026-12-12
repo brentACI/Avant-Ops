@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { splitVendors } from "@/lib/subvendors";
 import type { SheetRecord } from "@/schema/types";
-import { changeLog, cogsHistory, PRODUCT_EDITABLE_FIELDS, poLines, productIssues, products, shopifyInventory, vendors } from "@/schema/db";
+import { changeLog, cogsHistory, issuePriority, PRODUCT_EDITABLE_FIELDS, poLines, productIssues, products, shopifyInventory, vendors } from "@/schema/db";
 import type { CellValue } from "@/schema/types";
 import { applyAutoTicks, autoFacts, docsRootOf } from "@/lib/checklist-auto";
 import { connection } from "next/server";
@@ -178,8 +178,8 @@ function VendorLinks({ primary, subs, known, canView }: { primary: unknown; subs
 
 /** This product's open issues (the old Trello board), worst first, with a link to add one. */
 function OpenIssues({ sku, rows, canEdit }: { sku: string; rows: SheetRecord[]; canEdit: boolean }) {
-  const order = ["Fix ASAP", "Fix Soon", "Monitor"];
-  const rank = (p: unknown) => (order.includes(String(p)) ? order.indexOf(String(p)) : order.length);
+  const order = ["Fix ASAP", "Fix on Next PO", "Monitor"];
+  const rank = (p: unknown) => { const s = issuePriority(p) ?? ""; return order.includes(s) ? order.indexOf(s) : order.length; };
   const open = rows.filter((r) => r.values.status !== "Done").sort((a, b) => rank(a.values.priority) - rank(b.values.priority));
   const done = rows.length - open.length;
   const q = encodeURIComponent(sku);
