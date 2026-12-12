@@ -1103,3 +1103,5 @@ a.card:hover::after { color: var(--red-2); }
   .notif-drawer { right: 0; }
   .navwrap.open nav { z-index: 55; }
 }
+.specs-status { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.specs-status.small { margin: 4px 0 6px; }

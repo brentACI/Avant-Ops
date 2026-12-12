@@ -15,6 +15,7 @@ import { readSettings } from "@/lib/records";
 import { NoteChecklist } from "@/components/NoteChecklist";
 import { setTargetLaunch, tickLaunchItem } from "../actions";
 import { TargetLaunchPicker } from "@/components/TargetLaunchPicker";
+import { SpecsTile } from "@/components/SpecsTile";
 import { connection } from "next/server";
 import { todayIso } from "@/lib/forms";
 import { daysBetween } from "@/lib/po";
@@ -148,6 +149,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
                     <span className="small">{p.done}/{p.total}</span>
                   </div>
                 )}
+                <SpecsTile root={ctx.docsRoot} families={[...new Map(g.products.map((x) => [skuFamily(x.sku), { family: skuFamily(x.sku), sku: x.sku }])).values()]} canEdit={canEdit} />
                 <p className="small draft-skus">
                   {g.products.map((x, i) => (
                     <span key={x.sku}>{i ? " · " : ""}<Link className="plain-link" href={`/products/${encodeURIComponent(x.sku)}`} title={x.name}>{g.group ? `${x.sku} ${x.name}` : "Open product"}</Link></span>

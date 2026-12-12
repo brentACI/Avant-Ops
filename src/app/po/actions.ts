@@ -586,7 +586,7 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
     const senderName = signer.name ?? user.name ?? user.email;
     // Each SKU family's production spec PDF goes with the PO (Settings → Products folder). Best effort.
     const root = folderIdOf(settings["products.docsFolder"] ?? "");
-    const specs = root ? await specAttachments(root, lines.map((l) => skuFamily(String(l.sku ?? ""))), driveLister(), drivePdfFetcher(), { save: { writer: driveWriter(), poNumber }, log: (await db.readTable(changeLog).catch(() => [])).map((r) => r.values) }) : { attachments: [], missing: [], saved: [], stale: [] };
+    const specs = root ? await specAttachments(root, lines.map((l) => skuFamily(String(l.sku ?? ""))), driveLister(), drivePdfFetcher(), { save: { writer: driveWriter(), poNumber }, log: (await db.readTable(changeLog).catch(() => [])).map((r) => r.values) }) : { attachments: [], missing: [], saved: [], stale: [], unpublished: [], drafts: [] };
     await po.mailer.send({
       to,
       cc,
@@ -599,9 +599,11 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
     const missNote = specs.missing.length ? ` No production specifications found for ${specs.missing.join(", ")}.` : "";
     const savedNote = specs.saved.length ? ` Copies kept in 01 Specs/Sent.` : "";
     const staleNote = specs.stale.length ? ` Check: the production specifications may be out of date for ${specs.stale.join(", ")}.` : "";
+    const unpubNote = specs.unpublished.length ? ` Not published yet, so the live deck was sent: ${specs.unpublished.join(", ")}.` : "";
+    const draftNote = specs.drafts.length ? ` Unpublished deck changes not sent: ${specs.drafts.join(", ")}.` : "";
     await addPoEvent(db, { poNumber, step: "Sent", date: todayIso(), amount: null, currency: "", fees: null, tracking: "", note: `Emailed from ${po.address} to ${to.join(", ")}.${specNote}`, by: user.name ?? user.email });
     refresh();
-    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${specNote}${missNote}${savedNote}${staleNote} Sent from ${po.address}.` };
+    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${specNote}${missNote}${savedNote}${staleNote}${unpubNote}${draftNote} Sent from ${po.address}.` };
   } catch (e) {
     return { ok: false, message: `Couldn't email PO ${poNumber}: ${errorMessage(e)}` };
   }
