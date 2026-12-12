@@ -1076,6 +1076,30 @@ export const fulfillmentInvoiceLines: TableSchema = {
 };
 
 /**
+ * Shopify orders for Finance → Fulfillment costs (Brent, 2026-12-12: the page read a year of orders from
+ * Shopify on every open, which was too slow). Rebuilt daily by the fulfillment-orders job (and its Sync
+ * now button); the page reads only this table.
+ */
+export const fulfillmentOrders: TableSchema = {
+  name: "Fulfillment Orders",
+  spreadsheet: "db",
+  tab: "Fulfillment Orders",
+  headerRow: 1,
+  identity: ["name"],
+  columns: [
+    { key: "name", header: "Order", type: "string", required: true },
+    { key: "createdAt", header: "Created At", type: "string", required: true },
+    { key: "subtotal", header: "Subtotal", type: "number" },
+    { key: "shipping", header: "Shipping Collected", type: "number" },
+    { key: "duties", header: "Duties Collected", type: "number" },
+    { key: "country", header: "Country", type: "string" },
+    { key: "warehouse", header: "Warehouse", type: "string" },
+    { key: "shipped", header: "Shipped", type: "string" },
+    { key: "syncedAt", header: "Synced At", type: "string" },
+  ],
+};
+
+/**
  * Per-order fulfillment charges (roadmap 18): one row per charge in a billing detail file. NL: the
  * spreadsheets attached to 3PL NL invoices (carrier shipments, outbound picks, storage, inbound, FedEx
  * DDP duties). US: the bill CSV OTW attaches to each weekly invoice, and the fulfillment CSVs OTW emails
@@ -1245,6 +1269,7 @@ export const DB_TABLES = [
   poSuggestions,
   fulfillmentInvoiceLines,
   fulfillmentCharges,
+  fulfillmentOrders,
   bills,
   licenseDeals,
   qbTransactions,

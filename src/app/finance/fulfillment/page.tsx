@@ -8,16 +8,17 @@ import { readSettings } from "@/lib/records";
 import { fulfillmentCharges, fulfillmentInvoiceLines } from "@/schema/db";
 import { getShopify } from "@/lib/services";
 import { reportTimeZone } from "@/lib/reports";
-import { fetchYearOrders } from "@/lib/fulfillment";
+import { fetchYearOrders, readFulfillmentOrders } from "@/lib/fulfillment";
 import { ratios, warehouseKpis, type CostRow, type KpiCharge, type KpiInvoiceLine, type KpiOrder, type WarehouseKpis } from "@/lib/fulfillment-kpi";
 import type { ChargeCategory } from "@/lib/fulfillment-detail";
 import { fmtMoney } from "@/lib/po";
 import { FinanceNav } from "@/components/FinanceNav";
 import { SheetError } from "@/components/SheetError";
+import { FulfillmentSyncButton } from "@/components/FulfillmentSyncButton";
 
 export const metadata: Metadata = { title: "Fulfillment costs" };
 
-/** A year of orders, kept 10 minutes per server: reading them from Shopify takes a few seconds. */
+/** Only until the first daily sync: a year of orders live from Shopify, kept 10 minutes per server. */
 const cache = new Map<string, { at: number; value: Promise<KpiOrder[]> }>();
 function yearOrders(year: number, tag: string): Promise<KpiOrder[]> {
   const key = `${year}|${tag}`;
@@ -63,13 +64,17 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/finance/f
   }
   const rate = Number(settings["fulfillment.eurUsd"]) > 0 ? Number(settings["fulfillment.eurUsd"]) : 1.08;
   const tag = settings["vat.tag"] || "NL Fulfillment";
+  // Orders come from the daily snapshot (Brent, 2026-12-12: reading Shopify on every open was too slow).
   let orders: KpiOrder[] = [];
+  let syncedAt: string | null = null;
   let shopifyProblem = "";
   try {
-    orders = await yearOrders(year, tag);
+    ({ orders, syncedAt } = await readFulfillmentOrders(db));
+    if (!syncedAt) orders = await yearOrders(year, tag);
   } catch (e) {
     shopifyProblem = e instanceof Error ? e.message : String(e);
   }
+  const syncedLabel = syncedAt ? new Date(syncedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: reportTimeZone() }) : null;
   const charges: KpiCharge[] = chargeRows.map(({ values: v }) => ({
     warehouse: String(v.warehouse ?? ""),
     invoiceNumber: String(v.invoiceNumber ?? ""),
@@ -91,8 +96,6 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/finance/f
   const opt = { year, eurUsd: rate, timeZone: { NL: settings["vat.timeZone"] || "Europe/Amsterdam", US: reportTimeZone() } };
   const nl = warehouseKpis("NL", orders, charges, lines, opt);
   const us = warehouseKpis("US", orders, charges, lines, opt);
-  const both = addRows(`${year}`, [nl.year, us.year]);
-  const b = ratios(both);
 
   return (
     <>
@@ -105,33 +108,12 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/finance/f
       </nav>
       {shopifyProblem && <p className="notice">Couldn&apos;t read orders from Shopify: {shopifyProblem}</p>}
 
-      <h2 className="home-h">Both warehouses, {year}</h2>
-      <div className="kpis">
-        <div className={`kpi ${b.deficitPct != null && b.deficitPct < 0 ? "alert" : "good"}`}>
-          <span className="kpi-label">Shipping cost deficit (% of gross sales)</span>
-          <strong className="kpi-value">{pct(b.deficitPct)}</strong>
-          <span className="kpi-note">
-            Collected {money0(b.collected)} − cost {money0(both.total)}, on {money0(both.gross)} gross
-          </span>
-        </div>
-        <div className="kpi">
-          <span className="kpi-label">Fulfillment cost per order</span>
-          <strong className="kpi-value">{b.costPerOrder == null ? "–" : fmtMoney(b.costPerOrder)}</strong>
-          <span className="kpi-note">{pct(b.costPct)} of gross sales</span>
-        </div>
-        <div className={`kpi ${b.recovery != null && b.recovery < 1 ? "alert" : "good"}`}>
-          <span className="kpi-label">Collected ÷ cost</span>
-          <strong className="kpi-value">{pct(b.recovery, 0)}</strong>
-          <span className="kpi-note">Shipping and duties customers paid, against what it cost</span>
-        </div>
-        <div className={`kpi ${b.coverage != null && b.coverage < 0.9 ? "alert" : "good"}`}>
-          <span className="kpi-label">Orders with full cost data</span>
-          <strong className="kpi-value">{pct(b.coverage, 0)}</strong>
-          <span className="kpi-note">
-            {both.withData.toLocaleString("en-US")} of {both.orders.toLocaleString("en-US")} shipped · {pct(b.estimatedShare, 0)} of cost estimated
-          </span>
-        </div>
+      <div className="muted small fulfill-sync">
+        <span>{syncedLabel ? `Orders from Shopify as of ${syncedLabel} (synced every morning).` : "Orders read live from Shopify until the first daily sync."}</span> <FulfillmentSyncButton />
       </div>
+
+      <h2 className="home-h">US vs EU, {year}</h2>
+      <Compare us={us} nl={nl} />
 
       {[nl, us].map((k) => (
         <WarehouseSection key={k.warehouse} k={k} rate={rate} />
@@ -152,18 +134,48 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/finance/f
           <li>Import duties on stock shipped into the EU are inventory cost, not fulfillment, so they&apos;re shown separately and left out.</li>
           <li>Charges for orders from before the year belong to last year and are left out. EUR is converted at €1 = ${rate} (Settings → Fulfillment costs).</li>
           <li>Bills are read every morning from your mailbox, or from Scheduled jobs → Import warehouse invoices.</li>
+          <li>
+            <b>Full cost data</b> = the order has every cost that warehouse bills per order. Costs a warehouse bills only as invoice totals (EU pick &amp; pack today) are overhead and don&apos;t count against it. A warehouse with no per-order bills yet shows –.
+          </li>
+          <li>Orders come from Shopify once a day (morning run), so the page opens fast. Sync now re-reads them.</li>
         </ul>
       </details>
     </>
   );
 }
 
-function addRows(key: string, rows: CostRow[]): CostRow {
-  const out = { ...rows[0], key, invoiceTotalsOnly: rows.some((r) => r.invoiceTotalsOnly) };
-  for (const k of ["orders", "withData", "missing", "ddpMissing", "unshipped", "gross", "collectedShipping", "collectedDuties", "direct", "estimated", "overhead", "total"] as const) {
-    out[k] = rows.reduce((s, r) => s + r[k], 0);
-  }
-  return out;
+/**
+ * KPI cards with the two warehouses stacked in each, so they compare at a glance (Brent, 2026-12-12:
+ * comparison matters more than a combined average).
+ */
+function Compare({ us, nl }: { us: WarehouseKpis; nl: WarehouseKpis }) {
+  const sides = [
+    { name: "US", k: us, r: ratios(us.year) },
+    { name: "EU", k: nl, r: ratios(nl.year) },
+  ];
+  const fullNote = (k: WarehouseKpis) => (k.perOrder.length ? `per-order ${k.perOrder.map((c) => (c === "handling" ? "pick & pack" : c)).join(" + ")}` : "no per-order bills yet");
+  const cards: { label: string; rows: { value: string; note: string; bad?: boolean }[] }[] = [
+    { label: "Cost per order", rows: sides.map(({ k, r }) => ({ value: r.costPerOrder == null ? "–" : fmtMoney(r.costPerOrder), note: `${pct(r.costPct)} of gross · ${k.year.orders.toLocaleString("en-US")} orders` })) },
+    { label: "Shipping deficit (% of gross)", rows: sides.map(({ r }) => ({ value: pct(r.deficitPct), note: `collected ${money0(r.collected)}`, bad: r.deficitPct != null && r.deficitPct < 0 })) },
+    { label: "Collected ÷ cost", rows: sides.map(({ k, r }) => ({ value: pct(r.recovery, 0), note: `cost ${money0(k.year.total)}`, bad: r.recovery != null && r.recovery < 1 })) },
+    { label: "Orders with full cost data", rows: sides.map(({ k, r }) => ({ value: k.perOrder.length ? pct(r.coverage, 0) : "–", note: fullNote(k), bad: !!k.perOrder.length && r.coverage != null && r.coverage < 0.9 })) },
+  ];
+  return (
+    <div className="compare-cards">
+      {cards.map((c) => (
+        <div key={c.label} className="compare-card">
+          <span className="kpi-label">{c.label}</span>
+          {c.rows.map((row, i) => (
+            <div key={sides[i].name} className="compare-row">
+              <span className="compare-wh">{sides[i].name}</span>
+              <strong className={row.bad ? "compare-val bad" : "compare-val"}>{row.value}</strong>
+              <span className="compare-note">{row.note}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 const HEAD = ["Orders", "Full data", "Gross", "Collected", "Direct", "Estimated", "Overhead", "Cost / order", "Collected ÷ cost", "Deficit % gross"];
@@ -194,7 +206,6 @@ function Table({ first, rows, label }: { first: string; rows: CostRow[]; label: 
 
 function WarehouseSection({ k, rate }: { k: WarehouseKpis; rate: number }) {
   const y = k.year;
-  const r = ratios(y);
   const gaps = k.missingOrders.length + k.unmatched.count + k.priorYear.count + (k.stockImportDuties ? 1 : 0) + (y.invoiceTotalsOnly ? 1 : 0);
   return (
     <>
@@ -203,34 +214,6 @@ function WarehouseSection({ k, rate }: { k: WarehouseKpis; rate: number }) {
         <p className="card muted">No {k.warehouse} orders this year yet.</p>
       ) : (
         <>
-          <div className="kpis">
-            <div className="kpi">
-              <span className="kpi-label">Orders shipped</span>
-              <strong className="kpi-value">{y.orders.toLocaleString("en-US")}</strong>
-              <span className="kpi-note">
-                {fmtMoney(y.gross)} gross{y.unshipped ? ` · ${y.unshipped} not shipped yet` : ""}
-              </span>
-            </div>
-            <div className={`kpi ${r.coverage != null && r.coverage < 0.9 ? "alert" : "good"}`}>
-              <span className="kpi-label">With full cost data</span>
-              <strong className="kpi-value">{pct(r.coverage, 0)}</strong>
-              <span className="kpi-note">
-                {y.missing} estimated{y.ddpMissing ? ` · ${y.ddpMissing} awaiting DDP bills` : ""}
-              </span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Cost per order</span>
-              <strong className="kpi-value">{r.costPerOrder == null ? "–" : fmtMoney(r.costPerOrder)}</strong>
-              <span className="kpi-note">
-                Direct {money0(y.direct)} · overhead {money0(y.overhead)} · est. {money0(y.estimated)}
-              </span>
-            </div>
-            <div className={`kpi ${r.deficitPct != null && r.deficitPct < 0 ? "alert" : "good"}`}>
-              <span className="kpi-label">Deficit (% of gross)</span>
-              <strong className="kpi-value">{pct(r.deficitPct)}</strong>
-              <span className="kpi-note">Collected ÷ cost {pct(r.recovery, 0)}</span>
-            </div>
-          </div>
           <Table first="Month" rows={k.months} label={(m) => monthName(m.key)} />
           <Table first="Lane" rows={k.lanes} label={(l) => l.key} />
           {k.countries.length > 1 && (

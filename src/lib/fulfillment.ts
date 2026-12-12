@@ -6,7 +6,7 @@
  * is in fulfillment-kpi.ts.
  */
 import type { KpiOrder } from "./fulfillment-kpi";
-import { bills, fulfillmentCharges, fulfillmentInvoiceLines, FULFILLMENT_CATEGORIES } from "@/schema/db";
+import { bills, fulfillmentCharges, fulfillmentInvoiceLines, fulfillmentOrders, FULFILLMENT_CATEGORIES } from "@/schema/db";
 import { nlBill } from "./bills";
 import { readDetailFile, classifyLine, type Charge } from "./fulfillment-detail";
 import type { SheetsDb } from "./sheets";
@@ -308,4 +308,42 @@ export async function fetchYearOrders(shop: ShopifyClient, nlTag: string, start:
     cursor = d.orders.pageInfo.endCursor;
   }
   return out;
+}
+
+/**
+ * Rebuilds the Fulfillment Orders table from Shopify: every order since Dec 1 two years back (the page
+ * shows this year and last; a January charge for a December order needs that December). Daily in the
+ * morning run, and from the Sync now button on Finance → Fulfillment costs.
+ */
+export async function syncFulfillmentOrders(db: SheetsDb, shop: ShopifyClient, nlTag: string, now = new Date()): Promise<string> {
+  const y = now.getUTCFullYear();
+  const orders = await fetchYearOrders(shop, nlTag, `${y - 2}-12-01`, `${y + 1}-01-01`);
+  const at = now.toISOString();
+  await db.ensureTables([fulfillmentOrders]);
+  await db.replaceRows(
+    fulfillmentOrders,
+    orders.map((o) => ({ name: o.name, createdAt: o.createdAt, subtotal: o.subtotal, shipping: o.shipping, duties: o.duties, country: o.country || null, warehouse: o.warehouse, shipped: o.shipped ? "Yes" : "No", syncedAt: at })),
+  );
+  return `Fulfillment orders: ${orders.length.toLocaleString("en-US")} orders from Shopify saved for Finance → Fulfillment costs.`;
+}
+
+/** The saved orders, and when they were last synced (null when never). */
+export async function readFulfillmentOrders(db: SheetsDb): Promise<{ orders: KpiOrder[]; syncedAt: string | null }> {
+  const rows = await db.readTableIfExists(fulfillmentOrders);
+  let syncedAt: string | null = null;
+  const orders = rows.map(({ values: v }) => {
+    const at = String(v.syncedAt ?? "");
+    if (at && (!syncedAt || at > syncedAt)) syncedAt = at;
+    return {
+      name: String(v.name ?? ""),
+      createdAt: String(v.createdAt ?? ""),
+      subtotal: Number(v.subtotal) || 0,
+      shipping: Number(v.shipping) || 0,
+      duties: Number(v.duties) || 0,
+      country: String(v.country ?? ""),
+      warehouse: (v.warehouse === "NL" ? "NL" : "US") as KpiOrder["warehouse"],
+      shipped: v.shipped === "Yes",
+    };
+  });
+  return { orders, syncedAt };
 }

@@ -85,6 +85,12 @@ export interface WarehouseKpis {
   priorYear: { count: number; amount: number };
   stockImportDuties: number;
   byCategory: Record<string, number>;
+  /**
+   * The costs this warehouse bills per order (postage, pick & pack). "Full cost data" means an order has
+   * every one of these; costs billed only as invoice totals don't count against it (Brent, 2026-12-12:
+   * full data read 0% because NL bills pick & pack only as totals). Empty: no per-order bills yet.
+   */
+  perOrder: ("postage" | "handling")[];
 }
 
 export const EU = new Set(["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "MC"]);
@@ -160,6 +166,12 @@ export function warehouseKpis(wh: Warehouse, allOrders: KpiOrder[], allCharges: 
     }
   }
 
+  // Which costs come per order here: a part counts once at least a fifth of the year's shipped orders have
+  // it on a per-order bill. The rest is billed in bulk and lands in overhead.
+  const shippedHere = orders.filter((o) => o.shipped);
+  const share = (comp: Component) => (shippedHere.length ? shippedHere.filter((o) => (per.get(o.name)?.[comp] ?? 0) > 0).length / shippedHere.length : 0);
+  const perOrder = (["postage", "handling"] as const).filter((c) => share(c) >= 0.2);
+
   // Invoices (NL): money the detail files don't explain is overhead in the month it covers. Months whose
   // outbound costs came only as invoice totals are marked (no estimates there).
   let stockImportDuties = 0;
@@ -182,7 +194,8 @@ export function warehouseKpis(wh: Warehouse, allOrders: KpiOrder[], allCharges: 
       if (!detailByInvoice.has(inv) && m.startsWith(yearStr)) {
         addOverhead(m, amount);
         byCategory[`${cat} (invoice totals)`] = (byCategory[`${cat} (invoice totals)`] ?? 0) + amount;
-        if (componentOf(cat) && componentOf(cat) !== "ddp") totalsOnly.add(m);
+        const comp = componentOf(cat);
+        if (comp && comp !== "ddp" && (perOrder.includes(comp) || !perOrder.length)) totalsOnly.add(m);
       }
     }
     // Rounding, or a line the detail files don't cover.
@@ -235,11 +248,11 @@ export function warehouseKpis(wh: Warehouse, allOrders: KpiOrder[], allCharges: 
     const lacks: string[] = [];
     const ddpLane = wh === "NL" && lane !== "EU";
     if (!totalsOnly.has(month)) {
-      if (!p.postage) {
+      if (perOrder.includes("postage") && !p.postage) {
         estimated += mean(lane, month, "postage");
         lacks.push("postage");
       }
-      if (!p.handling) {
+      if (perOrder.includes("handling") && !p.handling) {
         estimated += mean(lane, month, "handling");
         lacks.push("pick & pack");
       }
@@ -256,8 +269,8 @@ export function warehouseKpis(wh: Warehouse, allOrders: KpiOrder[], allCharges: 
       r.collectedDuties += o.duties;
       r.direct += direct;
       r.estimated += estimated;
-      if (p.postage && p.handling) r.withData++;
-      else if (!totalsOnly.has(month)) r.missing++;
+      if (perOrder.length && perOrder.every((c) => p[c] > 0)) r.withData++;
+      else if (perOrder.length && !totalsOnly.has(month)) r.missing++;
       if (ddpLane && !p.ddp) r.ddpMissing++;
     }
   }
@@ -295,6 +308,7 @@ export function warehouseKpis(wh: Warehouse, allOrders: KpiOrder[], allCharges: 
     priorYear: { count: priorYear.count, amount: r2(priorYear.amount) },
     stockImportDuties: r2(stockImportDuties),
     byCategory,
+    perOrder: [...perOrder],
   };
 }
 

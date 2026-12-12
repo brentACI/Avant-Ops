@@ -125,6 +125,11 @@ export const JOBS = {
     schedule: "Daily, 4:00 AM",
     text: "Copies every table that still lives in the Google Sheet into the Cloud SQL database (replacing yesterday's copy). Tables already moved to the database are copied the other way, so the Sheet stays a faithful, readable copy.",
   },
+  "fulfillment-orders": {
+    title: "Fulfillment orders from Shopify",
+    schedule: "Daily, 4:00 AM",
+    text: "Saves this year's and last year's Shopify orders (subtotal, shipping and duties collected, country, warehouse, shipped) for Finance → Fulfillment costs, so that page opens fast. Read only in Shopify. Sync now on that page runs it too.",
+  },
   "import-3pl-invoices": {
     title: "Import warehouse invoices (NL and US)",
     schedule: "Daily, 4:00 AM",
@@ -161,7 +166,7 @@ export const JOBS = {
     text: "Reads QuickBooks: learns from every categorized transaction (all years, weekly), finds bank and card transactions still in an uncategorized account, and suggests a category for each (past payees first, then Claude). Read only in QuickBooks: categories are written only when someone approves them on Finance → Transactions.",
   },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, package tracking, 3PL invoices, royalties, Wise check, QuickBooks transactions, VAT, monthly report draft, database copy, backup when due)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, package tracking, 3PL invoices, fulfillment orders, royalties, Wise check, QuickBooks transactions, VAT, monthly report draft, database copy, backup when due)",
     schedule: "Daily, 4:00 AM",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -255,6 +260,11 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
         shopify = null;
       }
       return runBackup({ db: deps.db, shopify, store: deps.backupStore(), date: todayIso(reportTimeZone()) });
+    }
+    case "fulfillment-orders": {
+      const [{ syncFulfillmentOrders }, { readSettings: rs }] = await Promise.all([import("../fulfillment"), import("../records")]);
+      const tag = (await rs(deps.db)).values["vat.tag"] || "NL Fulfillment";
+      return syncFulfillmentOrders(deps.db, deps.shopify(), String(tag));
     }
     case "import-3pl-invoices": {
       if (!deps.deskMail) throw new Error("Reading invoices needs the desk mailbox (Gmail).");
@@ -379,6 +389,7 @@ async function runLogged(name: JobName, deps: JobDeps, started: Date, trigger: s
       // After the ShipHero sync, so tracking numbers it just recorded are followed too.
       if (deps.track17 && (await deps.track17().catch(() => null))) steps.push("tracking-sync");
       if (deps.deskMail) steps.push("import-3pl-invoices");
+      steps.push("fulfillment-orders");
       // After the invoice import, so new invoices are bills before the Wise check.
       steps.push("royalties", "wise-sync");
       // Only once QuickBooks is connected (reads; suggestions wait for someone to approve them).

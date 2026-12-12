@@ -86,6 +86,16 @@ describe("fulfillment KPIs", () => {
     expect(feb.overhead).toBe(22);
   });
 
+  it("full cost data counts only the parts billed per order (NL: postage per order, pick & pack as totals)", () => {
+    const orders = [order("#500", "04"), order("#501", "04"), order("#502", "04")];
+    const charges = [charge("#500", "Postage", 12), charge("#501", "Postage", 14)];
+    const lines: KpiInvoiceLine[] = [{ warehouse: "NL", invoiceNumber: "I9", invoiceDate: "2026-05-03", description: "Outbound 04-2026", amount: 9, currency: "EUR" }];
+    const k = warehouseKpis("NL", orders, charges, lines, opt);
+    expect(k.perOrder).toEqual(["postage"]);
+    expect(k.year).toMatchObject({ withData: 2, missing: 1, invoiceTotalsOnly: false });
+    expect(k.missingOrders.map((m) => m.lacks)).toEqual(["postage"]);
+  });
+
   it("a DDP order with no duties billed yet gets the year's average", () => {
     const orders = [order("#400", "05", { country: "GB" }), order("#401", "06", { country: "GB" })];
     const charges = ["#400", "#401"].flatMap((n) => [charge(n, "Pick & pack", 3), charge(n, "Postage", 15)]).concat([charge("#400", "DDP duties", 20)]);
