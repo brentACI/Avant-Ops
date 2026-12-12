@@ -41,6 +41,8 @@ const SUBS: Record<string, Sub[]> = {
     { href: "/finance/invoices", label: "Invoices & payments", perm: "finance.view" },
     { href: "/finance/fulfillment", label: "Fulfillment costs", perm: "finance.view" },
     { href: "/finance/monthly-report", label: "Monthly report", perm: "finance.view" },
+    { href: "/finance/pl", label: "P&L", perm: "finance.view" },
+    { href: "/finance/balance-sheet", label: "Balance sheet", perm: "finance.view" },
   ],
   "/settings": [
     { href: "/settings", label: "General", perm: "settings.edit" },
