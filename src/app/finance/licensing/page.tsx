@@ -12,7 +12,9 @@ import { skuFamily } from "@/lib/product-notes";
 import { todayIso } from "@/lib/forms";
 import { FinanceNav } from "@/components/FinanceNav";
 import { SheetError } from "@/components/SheetError";
-import { AddDealForm, EditDealForm, RoyaltyBillButton } from "@/components/LicensingForms";
+import { AddDealForm, DealFileUpload, EditDealForm, RemoveDealFile, RoyaltyBillButton } from "@/components/LicensingForms";
+import { getFiles } from "@/lib/services";
+import type { StoredFile } from "@/lib/files";
 
 export const metadata: Metadata = { title: "Licensing" };
 
@@ -69,6 +71,11 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
     return <SheetError error={e} />;
   }
   const canEdit = user.can("finance.edit");
+  // Each deal's papers (signed contract and the like) live in file storage under licensing/<deal>/.
+  const store = getFiles();
+  const filesOf = new Map<string, StoredFile[]>(
+    await Promise.all(deals.map(async (d) => [d.id, store ? await store.list(`licensing/${d.id}/`).catch(() => []) : []] as [string, StoredFile[]])),
+  );
   const allSkus = prods.map((p) => String(p.values.sku ?? "")).filter(Boolean);
   const nameOf = new Map(prods.map((p) => [String(p.values.sku ?? "").toUpperCase(), String(p.values.name ?? "")]));
   const families = [...new Set(allSkus.map(skuFamily).filter((f) => /^\d+$/.test(f)))].sort();
@@ -107,6 +114,7 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
                 <th className="num">% of net sales</th>
                 <th>Dates</th>
                 <th>Note</th>
+                <th>Contract and files</th>
                 {canEdit && <th></th>}
               </tr>
             </thead>
@@ -122,6 +130,15 @@ async function Licensing({ searchParams }: { searchParams: PageProps<"/finance/l
                   <td className="num">{d.ratePct}%</td>
                   <td className="small">{d.startDate || d.endDate ? `${d.startDate || "…"} to ${d.endDate || "open"}` : "Open-ended"}</td>
                   <td className="small">{d.note}</td>
+                  <td className="small deal-files">
+                    {(filesOf.get(d.id) ?? []).map((f) => (
+                      <div key={f.path}>
+                        <a href={`/files/${f.path.split("/").map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">{f.name}</a>
+                        {canEdit && <> <RemoveDealFile path={f.path} name={f.name} /></>}
+                      </div>
+                    ))}
+                    {!store ? <span className="muted">File storage isn&apos;t set up.</span> : canEdit ? <DealFileUpload id={d.id} /> : !(filesOf.get(d.id) ?? []).length ? <span className="muted">None</span> : null}
+                  </td>
                   {canEdit && (
                     <td>
                       <details>

@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: RouteContext<"/files/[...pat
   if (!validPath(path)) return new Response("Not found", { status: 404 });
   // Brand assets are for everyone signed in; desk attachments for people on the desk.
   // Screenshots on feedback are for admins, who work the feedback list.
-  const user = await getCurrentUser(path.startsWith("brand/") ? undefined : path.startsWith("feedback/") ? "users" : path.startsWith("notes/") ? "products.view" : "cs.view");
+  const user = await getCurrentUser(path.startsWith("brand/") ? undefined : path.startsWith("feedback/") ? "users" : path.startsWith("notes/") ? "products.view" : path.startsWith("licensing/") ? "finance.view" : "cs.view");
   if (!user) return new Response("Your role doesn't include this file.", { status: 403 });
   const store = getFiles();
   if (!store) return new Response("File storage isn't set up.", { status: 404 });
