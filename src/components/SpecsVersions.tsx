@@ -29,6 +29,7 @@ export function SpecsVersions({ sku, docs, canEdit, compact = false }: { sku: st
         <>
           Production specifications <strong>V{v}</strong> published {pub.modified} · <a href={pub.url} target="_blank" rel="noreferrer">PDF ↗</a>
           {live && <> · <a href={live.url} target="_blank" rel="noreferrer">Edit deck ↗</a></>}
+          {" · "}<a href={`/products/${encodeURIComponent(sku)}/package`} title="Production specifications PDF, printable barcodes and case labels">Production package (zip)</a>
           {!compact && versions.length > 1 && (
             <span className="muted small"> · Earlier: {versions.slice(1).map((f, i) => <span key={f.id}>{i ? ", " : ""}<a href={f.url} target="_blank" rel="noreferrer">V{versionOf(f.name)}</a> ({f.modified})</span>)}</span>
           )}
@@ -37,6 +38,7 @@ export function SpecsVersions({ sku, docs, canEdit, compact = false }: { sku: st
         <>
           Production specifications: <span className="cell-warn">not published yet</span>
           {live && <> · <a href={live.url} target="_blank" rel="noreferrer">Edit deck ↗</a></>}
+          {" · "}<a href={`/products/${encodeURIComponent(sku)}/package`} title="Production specifications PDF, printable barcodes and case labels">Production package (zip)</a>
           {!compact && <span className="muted small"> PO emails send the live deck until a version is published.</span>}
         </>
       )}

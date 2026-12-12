@@ -36,6 +36,10 @@ The core plan is done and live. Data lives in Cloud SQL (Postgres); the Google S
 - [x] Old Apps Script triggers turned off (2026-12-11), old sheets moved to an archive folder as "Old-…"
 - [ ] Press "Protect tabs" on /admin/import so new tabs get the edit warning
 - [ ] Set 1004-SP1's order multiple to 1
+- [ ] Production specifications (2026-12-12): turn on the Slides API once in Cloud Shell: `gcloud services enable slides.googleapis.com --project avant-ops` (Create and Publish need it)
+- [ ] 1026: put the spare brush head (1026-SP1) into the Clip Brush deck as a "Spare Parts" slide (BOM letters in the bag, polybag, barcode with origin), then move the SP1 deck to 00 Archive. Spare parts share their family's deck.
+- [ ] Add "V1" after "Production Specifications" on the covers that have no number (Tech-Tether, Shoe Tethers, Gear Roll tech pack) before publishing them
+- [ ] Master Production Specifications: confirm the sticker and thank-you card vendor (template uses Anhui Zehong from Flip-Stop V4; five older decks say Jiangsu Huijinxuan)
 
 ## Next
 
@@ -586,6 +590,13 @@ under that name (vendors see the version in the file and on the cover); the live
 nothing is published yet, and the email result says so. A deck edited after its last publish shows
 "edited after V3 was published" on the card and tile. HQ lists every published version with links; the
 PDFs live in Drive.
+**Production package (shipped 2026-12-12):** PO emails attach one zip per SKU family instead of a bare PDF:
+"<Product> Production Specifications V3 - Production Package.zip" with the production specifications PDF,
+Barcodes/ (60×25 mm label PDFs to print, plus a 600 dpi PNG of each barcode for printers that want an image)
+and Case Labels/ (4×6 in PDFs) for the SKUs on the PO. Standalone products (polybag with insert cards) get the
+barcode without origin; spare parts (SKU ending -SP, -SP1…) have no packaging, so they get the one with logo
+and origin. "Production package (zip)" on the product card downloads the same for every active SKU in the
+family. Spare parts live in their family's deck as a "Spare Parts" slide, not a deck of their own.
 **Folder tidy (2026-12-12, one time, applied by Brent):** 98 renames and moves across 23 families brought
 Production Documents to the template. Nothing deleted. It ran as the first one-time admin action (below). Decided: **no parts library** (more complicated than it's worth), and the app says
 "production specifications", never "spec deck". The plan below is the original review; steps 2 (parts library

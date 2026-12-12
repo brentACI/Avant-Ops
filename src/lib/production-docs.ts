@@ -186,6 +186,8 @@ export interface SpecAttachments {
   unpublished: string[];
   /** Families whose live deck changed after the version that was sent, as "1016 (sent V3; deck edited 2026-12-12)". */
   drafts: string[];
+  /** The same PDFs by family (for the production package zips). */
+  byFamily: { family: string; filename: string; content: Buffer }[];
 }
 
 /** "1016 Production Specifications - Rev 2026-12-11.pdf": the deck's last edit date tells versions apart. */
@@ -207,7 +209,7 @@ export async function specAttachments(
   opts: { maxBytes?: number; save?: { writer: DriveWriter; poNumber: string }; log?: Parameters<typeof staleSpec>[2] } = {},
 ): Promise<SpecAttachments> {
   const maxBytes = opts.maxBytes ?? 20_000_000;
-  const out: SpecAttachments = { attachments: [], missing: [], saved: [], stale: [], unpublished: [], drafts: [] };
+  const out: SpecAttachments = { attachments: [], missing: [], saved: [], stale: [], unpublished: [], drafts: [], byFamily: [] };
   let total = 0;
   for (const fam of [...new Set(families)]) {
     try {
@@ -231,6 +233,7 @@ export async function specAttachments(
       total += data.length;
       const filename = pub ? pub.name : specFilename(send);
       out.attachments.push({ filename, mimeType: "application/pdf", content: data });
+      out.byFamily.push({ family: fam, filename, content: data });
       if (opts.save) {
         try {
           const specs = await childFolder(docs.folder.id, "01 Specs", list, opts.save.writer);
