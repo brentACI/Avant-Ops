@@ -647,4 +647,31 @@ alter table "shopify_inventory" add column if not exists "sales_start" text;
 alter table "shopify_inventory" add column if not exists "sales_days" double precision;
 `,
   },
+  {
+    id: "0022_shipment_tracking",
+    sql: `
+create table if not exists "shipment_tracking" (
+  "_sheet_row" integer,
+  "number" text,
+  "kind" text,
+  "ref" text,
+  "carrier" text,
+  "carrier_code" double precision,
+  "status" text,
+  "sub_status" text,
+  "last_event" text,
+  "last_event_at" text,
+  "last_location" text,
+  "eta_from" text,
+  "eta_to" text,
+  "delivered_at" text,
+  "events" text,
+  "problem" text,
+  "registered_at" text,
+  "updated_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "shipment_tracking_identity" on "shipment_tracking" ("number");
+`,
+  },
 ];

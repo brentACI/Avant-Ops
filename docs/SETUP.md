@@ -357,3 +357,20 @@ registers the "PO Update" webhook in ShipHero and saves the signing secret ShipH
 `shiphero-webhook-secret`). Clicking it again replaces the webhook and the secret; **Turn off** removes it.
 The ShipHero card on the same page turns yellow if the webhook is missing, points elsewhere, or ShipHero marks
 it unhealthy. Needs the connector service from §12 to exist.
+
+## 17. 17TRACK (live package tracking)
+
+Desk tickets and POs show where a package is, from the carrier, once this is done. About 5 minutes.
+
+1. **Account.** Sign up at [api.17track.net](https://api.17track.net) with the admin@ address. New accounts
+   get 200 tracking numbers free (once); buy a plan under Billing when that runs low (the Connections card
+   turns yellow at 20 left).
+2. **Key.** 17TRACK dashboard → Settings → Security → copy the **Access key**. In Avant HQ → Settings →
+   Connections, paste it in the *17TRACK API key* box. HQ tests it before saving.
+3. **Webhook.** Back on Settings → Connections, the *17TRACK* section now shows a webhook address
+   (`https://avant-hq-connector-…/api/tracking/17track?k=…`). In the 17TRACK dashboard → Settings →
+   Webhook, choose version **V2.4**, paste the address and save. Treat it like a password. If you ever paste
+   a new key, paste the new address too.
+
+The webhook goes to the Claude connector service (§12), which has no IAP in front, so it has to exist
+(it does). Without the webhook, tracking still updates every morning and when someone presses Refresh.

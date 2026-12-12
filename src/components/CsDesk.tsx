@@ -29,9 +29,11 @@ import {
   skipDeskAction,
   undoDeskEdit,
   unskipDeskAction,
+  trackDeskTicket,
   type DeskData,
   type DeskResult,
 } from "@/app/customerservice/actions";
+import { ticketTrackingNumbers, type TrackView } from "@/lib/tracking-view";
 import type { CsSettings, Ticket, TicketAction } from "@/lib/cs/types";
 
 type Settings = Omit<CsSettings, "signature">;
@@ -220,6 +222,7 @@ export function CsDesk({ initial }: { initial: DeskData }) {
     if (r.error) (onErr ?? ((m: string) => setAllHint({ text: m, warn: true })))(r.error);
   };
 
+  const [trackErr, setTrackErr] = useState<{ id: string; text: string } | null>(null);
   const withBusy = async (key: string, fn: () => Promise<void>) => {
     setBusy((b) => new Set(b).add(key));
     try {
@@ -496,6 +499,17 @@ export function CsDesk({ initial }: { initial: DeskData }) {
               onApproveAll={() => approveAll(t)}
               onReplan={doReplan}
               onStatus={(s) => withBusy(`${t.id}:status`, async () => apply(await setDeskStatus(t.id, s)))}
+              tracking={data.tracking ?? {}}
+              canTrack={!ro && !!data.track17}
+              trackError={trackErr?.id === t.id ? trackErr.text : ""}
+              onTrack={() =>
+                withBusy(`${t.id}:track`, async () => {
+                  setTrackErr(null);
+                  const r = await trackDeskTicket(t.id);
+                  if (r.tracking) setData((d) => ({ ...d, tracking: { ...d.tracking, ...r.tracking } }));
+                  else setTrackErr({ id: t.id, text: r.error ?? "Couldn't get tracking." });
+                })
+              }
             />
           )}
         </section>
@@ -568,6 +582,10 @@ function TicketView(p: {
   onApproveAll: () => void;
   onReplan: () => void;
   onStatus: (s: "open" | "done") => void;
+  tracking: Record<string, TrackView>;
+  canTrack: boolean;
+  trackError: string;
+  onTrack: () => void;
 }) {
   const { t, form, ro } = p;
   const o = t.order ?? {};
@@ -675,6 +693,7 @@ function TicketView(p: {
                   <dd>{o.status}</dd>
                 </>
               )}
+              <TrackingRows numbers={ticketTrackingNumbers(t)} tracking={p.tracking} canTrack={p.canTrack} busy={p.busy.has(`${t.id}:track`)} error={p.trackError} onTrack={p.onTrack} />
             </dl>
           </div>
         )}
@@ -1081,5 +1100,54 @@ function Attachments(p: {
           </div>
         ))}
     </div>
+  );
+}
+
+/** The order's tracking numbers with what the carrier says now (17TRACK), on the ticket's Order card. */
+function TrackingRows(p: { numbers: string[]; tracking: Record<string, TrackView>; canTrack: boolean; busy: boolean; error: string; onTrack: () => void }) {
+  if (!p.numbers.length) return null;
+  const untracked = p.numbers.filter((n) => !p.tracking[n]);
+  return (
+    <>
+      <dt>Tracking</dt>
+      <dd>
+        {p.numbers.map((n) => {
+          const v = p.tracking[n];
+          return (
+            <div key={n} className="trk">
+              <a href={v?.url ?? `https://t.17track.net/en#nums=${encodeURIComponent(n)}`} target="_blank" rel="noopener noreferrer">
+                {n}
+              </a>
+              {v ? (
+                <>
+                  {" "}
+                  <span className={`tag${v.isProblem ? " high" : ""}`}>{v.words}</span>
+                  <div className="hint">{v.line}</div>
+                  {v.events.length > 1 && (
+                    <details>
+                      <summary className="hint">All scans</summary>
+                      <ul className="trk-events">
+                        {v.events.map((e, i) => (
+                          <li key={i}>
+                            {e.at ? new Date(e.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""} · {e.description}
+                            {e.location ? ` (${e.location})` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </>
+              ) : null}
+            </div>
+          );
+        })}
+        {untracked.length > 0 && p.canTrack && (
+          <button className="btn ghost" disabled={p.busy} aria-busy={p.busy} onClick={p.onTrack}>
+            {p.busy ? "Getting live tracking…" : "Get live tracking"}
+          </button>
+        )}
+        {p.error && <div className="hint warn">{p.error}</div>}
+      </dd>
+    </>
   );
 }
