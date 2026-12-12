@@ -12,6 +12,7 @@ import { SheetError } from "@/components/SheetError";
 import { cogsMismatch } from "@/lib/cogs-check";
 import { groupChecklist, readProductNotes, skuFamily } from "@/lib/product-notes";
 import { ProductNotes } from "@/components/ProductNotes";
+import { ProductFiles } from "@/components/ProductFiles";
 import { NoteChecklist } from "@/components/NoteChecklist";
 import { checklistFromSteps, progress } from "@/lib/checklist";
 import { readSettings } from "@/lib/records";
@@ -91,6 +92,9 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
         readOnly={!user.can("products.edit")}
         highlightEmpty
       />
+      <Suspense fallback={<p className="muted">Loading production documents…</p>}>
+        <ProductFiles family={family} folderSetting={settings["products.docsFolder"] ?? ""} />
+      </Suspense>
       <h2>COGS history</h2>
       {cogs.length ? (
         <table className="grid narrow">
