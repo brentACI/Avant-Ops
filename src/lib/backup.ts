@@ -136,9 +136,10 @@ export class DriveBackupStore implements BackupStore {
   }
 
   async root(): Promise<string> {
-    const q = encodeURIComponent(`name = '${BACKUP_DRIVE_NAME}'`);
-    const r = await this.req<{ drives?: { id: string; name: string }[] }>({ url: `${DRIVE}/drives?q=${q}&pageSize=10` });
-    const d = (r.drives ?? []).find((x) => x.name === BACKUP_DRIVE_NAME);
+    // Matched without regard to capitals ("Avant HQ Backups" works too).
+    const q = encodeURIComponent(`name contains 'Avant HQ'`);
+    const r = await this.req<{ drives?: { id: string; name: string }[] }>({ url: `${DRIVE}/drives?q=${q}&pageSize=50` });
+    const d = (r.drives ?? []).find((x) => x.name.trim().toLowerCase() === BACKUP_DRIVE_NAME.toLowerCase());
     if (!d) {
       throw new Error(
         `No Shared drive named "${BACKUP_DRIVE_NAME}" that the app can see. In Google Drive (as brent@avantclimbing.com): Shared drives → New → "${BACKUP_DRIVE_NAME}", then add avant-ops-app@avant-ops.iam.gserviceaccount.com as Content manager.`,
