@@ -197,11 +197,11 @@ gcloud run services update avant-ops --region us-west1 --update-secrets ANTHROPI
 gcloud run jobs update avant-ops-jobs --region us-west1 --update-secrets ANTHROPIC_API_KEY=anthropic-api-key:latest
 ```
 
-5. **Triage schedule**, every 15 minutes from 6 AM to 10 PM Pacific. In a new Cloud Shell session, paste
+5. **Triage schedule**, every 5 minutes from 6 AM to 10 PM Pacific (was 15; to change an existing job: `gcloud scheduler jobs update http avant-ops-cs-triage --location us-west1 --schedule="*/5 6-22 * * *"`). In a new Cloud Shell session, paste
    the variable lines and the `run()` definition from §8 first:
 
 ```bash
-run avant-ops-cs-triage "*/15 6-22 * * *" cs-triage
+run avant-ops-cs-triage "*/5 6-22 * * *" cs-triage
 ```
 
 Test it first from the Jobs page ("Customer service triage" → Run now). Guardrails for automatic

@@ -61,7 +61,7 @@ export async function loadDesk(): Promise<DeskData | { error: string }> {
   }
 }
 
-/** "Check inbox now" on the desk: runs triage now (same as the 15-minute job) and logs it in Job Runs. */
+/** "Check inbox now" on the desk: runs triage now (same as the 5-minute job) and logs it in Job Runs. */
 export async function syncDesk(): Promise<{ ok: boolean; message: string }> {
   const user = await editor();
   if (!user) return { ok: false, message: NO_ACCESS };

@@ -76,7 +76,7 @@ export const JOBS = {
   },
   "cs-triage": {
     title: "Customer service triage",
-    schedule: "Every 15 minutes, 6 AM to 10 PM",
+    schedule: "Every 5 minutes, 6 AM to 10 PM",
     text: "New customer emails (Support, Orders@, spam) become desk tickets with a draft reply and proposed actions. Then My Gmail sorts the rest of the inbox. Nothing is sent.",
   },
   "connection-check": {
