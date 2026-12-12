@@ -942,6 +942,17 @@ html[data-busy] .busy-bar { opacity: 1; }
 .qb-scroll .qb-report th[scope="row"] { position: sticky; left: 0; z-index: 1; background: #fff; }
 .qb-scroll .qb-report .qb-key th[scope="row"] { background: #f6f6f7; }
 .qb-scroll .qb-report thead th:first-child { left: 0; z-index: 3; }
+/* Finance → P&L: small net margin chart above the table */
+.margin-chart { max-width: 420px; margin: 0 0 12px; padding: 8px 10px 4px; border: 1px solid var(--line); background: #fff; border-radius: 6px; }
+.margin-chart figcaption { margin-bottom: 2px; }
+.margin-chart svg { display: block; width: 100%; height: auto; }
+.margin-chart .gridline { stroke: #ececec; }
+.margin-chart .zero { stroke: #9a9a9e; }
+.margin-chart .avg { stroke: #9a9a9e; stroke-dasharray: 3 3; }
+.margin-chart .line { fill: none; stroke: var(--red-2); stroke-width: 2; stroke-linejoin: round; }
+.margin-chart .dot { fill: var(--red-2); }
+.margin-chart .dot.neg { fill: #fff; stroke: var(--red); stroke-width: 1.5; }
+.margin-chart .axis { font-size: 10px; fill: #666; }
 
 /* Finance → Invoices & payments (Wise drafts). */
 .wise-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin: 4px 0 8px; }
