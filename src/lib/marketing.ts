@@ -22,6 +22,11 @@ export const TARGET_PCT = 0.15;
 export const TARGET_CAC = 15;
 /** Ad ROAS target (Brent, 2026-12-11): 4 or more is green, under 4 is red. */
 export const TARGET_ROAS = 4;
+/** ROAS colors (Brent, 2026-12-11): under 4 red, 4 to 6 yellow, 6 and up green. */
+export const GREAT_ROAS = 6;
+export const roasTone = (r: number): "hit" | "mid" | "miss" => (r >= GREAT_ROAS ? "hit" : r >= TARGET_ROAS ? "mid" : "miss");
+/** Weekly content cadence from the Marketing Director role: 3 reels, 1 photo post, 4 newsletters a month (1 a week). */
+export const CONTENT_TARGETS = { reels: 3, photos: 1, emails: 1 } as const;
 export const BONUS_RATE = 0.01;
 
 /** Fields Marketing types in, in form order. */
@@ -257,7 +262,7 @@ export function summaryEmailHtml(row: Values, d: Derived, month: MonthTotal | un
     line("FB reach", n("fbReach")),
     line("IG reach", n("igReach")),
     line("Ad spend", usd(num(row.adSpend))),
-    line(`ROAS average (target ${TARGET_ROAS}+)`, row.roas == null || row.roas === "" ? "–" : String(row.roas), row.roas != null && row.roas !== "" && num(row.roas) < TARGET_ROAS),
+    line(`ROAS average (target ${GREAT_ROAS}+, under ${TARGET_ROAS} is a miss)`, row.roas == null || row.roas === "" ? "–" : String(row.roas), row.roas != null && row.roas !== "" && num(row.roas) < TARGET_ROAS),
     line("MD role cost", usd(d.mdCost)),
     line("Hardware, shooting gear", usd(num(row.hardware))),
     line("Talent, contractors & other", usd(num(row.talent))),

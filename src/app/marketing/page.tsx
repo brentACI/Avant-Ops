@@ -23,6 +23,9 @@ import {
   TARGET_CAC,
   TARGET_PCT,
   TARGET_ROAS,
+  GREAT_ROAS,
+  roasTone,
+  CONTENT_TARGETS,
   weekLabel,
   type MonthTotal,
   type RetailWeek,
@@ -31,6 +34,7 @@ import {
 import { SheetError } from "@/components/SheetError";
 import { MarketingNav } from "@/components/MarketingNav";
 import { saveWeek } from "./actions";
+import { heatScale } from "@/lib/heat";
 import { WeekEditDialog } from "@/components/WeekEditDialog";
 
 export const metadata: Metadata = { title: "Marketing" };
@@ -50,6 +54,14 @@ export default function MarketingPage({ searchParams }: PageProps<"/marketing">)
 type Values = Record<string, CellValue>;
 const num = (v: CellValue | undefined) => (v === null || v === undefined || v === "" ? null : Number(v));
 const count = (v: CellValue | undefined) => (num(v) === null ? "–" : num(v)!.toLocaleString("en-US"));
+/** Reach in thousands (Brent, 2026-12-11): 12,345 → 12K. */
+const thousands = (v: CellValue | undefined) => {
+  const n = num(v);
+  if (n === null) return "–";
+  return n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-US")}K` : n.toLocaleString("en-US");
+};
+/** Green when a content count meets the weekly cadence, red when it falls short. */
+const cadence = (v: CellValue | undefined, target: number) => (num(v) === null ? "muted" : num(v)! >= target ? "mk-hit" : "mk-miss");
 const money = (v: number | null) => (v === null || Number.isNaN(v) ? "–" : usd(v));
 
 async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing">["searchParams"] }) {
@@ -72,6 +84,9 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
   const canEdit = user.can("marketing.edit");
   const pending = canEdit ? pendingWeeks(rows, today) : [];
   const months = monthlyBonus(rows, mdNow);
+  // Reach shaded low → high over each whole column (Brent, 2026-12-11).
+  const fbHeat = heatScale(rows.map((r) => num(r.fbReach)));
+  const igHeat = heatScale(rows.map((r) => num(r.igReach)));
 
   return (
     <>
@@ -88,7 +103,8 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
       <h2>Weekly results</h2>
       <p className="muted small">
         What matters: marketing cost under <strong>{TARGET_PCT * 100}% of retail sales</strong>, cost per new customer (CAC) under{" "}
-        <strong>${TARGET_CAC}</strong>, ad ROAS {TARGET_ROAS}+. Green is on target, red is a miss. Each month&apos;s bonus is 1% of
+        <strong>${TARGET_CAC}</strong>, ad ROAS {GREAT_ROAS}+ (yellow from {TARGET_ROAS}, red under). Content is green when the week hits {CONTENT_TARGETS.reels} reels,{" "}
+        {CONTENT_TARGETS.photos} photo and {CONTENT_TARGETS.emails} email; reach is shaded from the lowest week (red) to the highest (green). Green is on target, red is a miss. Each month&apos;s bonus is 1% of
         (month retail sales − month marketing cost); a week counts in the month its Thursday falls in.
       </p>
       {rows.length === 0 ? (
@@ -131,7 +147,7 @@ async function Marketing({ searchParams }: { searchParams: PageProps<"/marketing
                 {rows
                   .filter((r) => weekMonth(String(r.weekStart)) === m.month)
                   .map((r) => (
-                    <HistoryRow key={String(r.weekStart)} r={r} mdNow={mdNow} canEdit={canEdit} />
+                    <HistoryRow key={String(r.weekStart)} r={r} mdNow={mdNow} canEdit={canEdit} fbHeat={fbHeat} igHeat={igHeat} />
                   ))}
               </tbody>
             ))}
@@ -171,8 +187,8 @@ function RollingSummary({ r, month }: { r: Rolling | null; month?: MonthTotal })
           <strong className={r.cac !== null && r.cac >= TARGET_CAC ? "mk-miss-text" : "mk-hit-text"}>{money(r.cac)}</strong>
         </div>
         <div>
-          <span>Ad ROAS (target {TARGET_ROAS}+)</span>
-          <strong className={`mk-roas-big ${r.roas === null ? "" : r.roas >= TARGET_ROAS ? "mk-hit-text" : "mk-miss-text"}`}>{r.roas === null ? "–" : r.roas.toFixed(1)}</strong>
+          <span>Ad ROAS (target {GREAT_ROAS}+)</span>
+          <strong className={`mk-roas-big ${r.roas === null ? "" : `mk-${roasTone(r.roas)}-text`}`}>{r.roas === null ? "–" : r.roas.toFixed(1)}</strong>
         </div>
       </div>
       {month && (
@@ -184,7 +200,7 @@ function RollingSummary({ r, month }: { r: Rolling | null; month?: MonthTotal })
   );
 }
 
-function HistoryRow({ r, mdNow, canEdit }: { r: Values; mdNow: number; canEdit: boolean }) {
+function HistoryRow({ r, mdNow, canEdit, fbHeat, igHeat }: { r: Values; mdNow: number; canEdit: boolean; fbHeat: Heat; igHeat: Heat }) {
   const d = derive(r, mdNow);
   const start = String(r.weekStart);
   const roas = num(r.roas);
@@ -198,13 +214,13 @@ function HistoryRow({ r, mdNow, canEdit }: { r: Values; mdNow: number; canEdit: 
       <td className="num muted">{count(r.firstTimeCustomers)}</td>
       <td className="num muted">{count(r.retailOrders)}</td>
       <td className="num muted">{money(num(r.aov))}</td>
-      <td className="num muted">{count(r.reels)}</td>
-      <td className="num muted">{count(r.photos)}</td>
-      <td className="num muted">{count(r.emails)}</td>
-      <td className="num muted">{count(r.fbReach)}</td>
-      <td className="num muted">{count(r.igReach)}</td>
+      <td className={`num ${cadence(r.reels, CONTENT_TARGETS.reels)}`}>{count(r.reels)}</td>
+      <td className={`num ${cadence(r.photos, CONTENT_TARGETS.photos)}`}>{count(r.photos)}</td>
+      <td className={`num ${cadence(r.emails, CONTENT_TARGETS.emails)}`}>{count(r.emails)}</td>
+      <td className="num" style={fbHeat(num(r.fbReach))} title={count(r.fbReach)}>{thousands(r.fbReach)}</td>
+      <td className="num" style={igHeat(num(r.igReach))} title={count(r.igReach)}>{thousands(r.igReach)}</td>
       <td className="num muted">{money(num(r.adSpend))}</td>
-      <td className={`num mk-roas ${roas === null ? "muted" : roas >= TARGET_ROAS ? "mk-hit" : "mk-miss"}`}>{roas === null ? "–" : roas.toFixed(1)}</td>
+      <td className={`num mk-roas ${roas === null ? "muted" : `mk-${roasTone(roas)}`}`}>{roas === null ? "–" : roas.toFixed(1)}</td>
       <td className="num muted">{money(d.mdCost)}</td>
       <td className="num muted">{money(num(r.hardware))}</td>
       <td className="num muted">{money(num(r.talent))}</td>
@@ -283,3 +299,5 @@ async function WeekForm({ weekStart, row, settings, overdue, mdNow }: { weekStar
     </form>
   );
 }
+
+type Heat = (v: number | null) => { background: string } | undefined;
