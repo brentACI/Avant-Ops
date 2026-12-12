@@ -70,8 +70,8 @@ async function HomeFor() {
                   <FinanceTiles />
                 </Suspense>
               )}
+              purchasing={<HomeKpis />}
             />
-            <HomeKpis />
           </Suspense>
         </div>
       )}
@@ -110,6 +110,7 @@ async function DueChecklists() {
   return (
     <>
       <h2 className="home-h">Checklists due</h2>
+      <div className="glance">
       <div className="kpis">
         {due.map(({ r, p }) => (
           <Link key={r.rowNumber} href={`/notes/${encodeURIComponent(String(r.values.id))}`} className="kpi alert">
@@ -118,6 +119,7 @@ async function DueChecklists() {
             <span className="kpi-note">{r.values.assignedRole ? `${canonicalRole(r.values.assignedRole) ?? r.values.assignedRole} · ` : ""}{repeatLabel(r.values.repeats, r.values.repeatOn)}</span>
           </Link>
         ))}
+      </div>
       </div>
     </>
   );
@@ -167,11 +169,14 @@ async function FinanceTiles() {
   const range = monthRange(today);
   const mom = change(k.lastMonth.sales, k.prevMonth?.sales);
   const yoy = change(k.last12.sales, priorSales);
+  // Brent, 2026-12-12: last month's margin is red below the rolling 12-month margin, green at or above it.
+  // The 12-month tile is the yardstick, so it stays neutral.
+  const marginTone: Tile["tone"] = k.lastMonth.margin == null || k.last12.margin == null ? undefined : k.lastMonth.margin < k.last12.margin ? "alert" : "good";
   const tiles: Tile[] = [
     { label: "Product sales · last month", value: dollars(k.lastMonth.sales), note: mom === null ? `${k.lastMonth.label} · gross receipts` : `${signed(mom)} vs ${k.prevMonth?.label} · ${k.lastMonth.label}`, href: "/finance/pl" },
-    { label: "Net margin · last month", value: pct(k.lastMonth.margin), note: `${k.lastMonth.label} · net income ${dollars(k.lastMonth.netIncome)}`, href: "/finance/pl", tone: k.lastMonth.netIncome < 0 ? "alert" : "good" },
+    { label: "Net margin · last month", value: pct(k.lastMonth.margin), note: `${k.lastMonth.label} · net income ${dollars(k.lastMonth.netIncome)}`, href: "/finance/pl", tone: marginTone },
     { label: "Product sales · last 12 months", value: dollars(k.last12.sales), note: yoy === null ? `${range} · gross receipts` : `${signed(yoy)} vs the 12 months before · ${range}`, href: "/finance/pl" },
-    { label: "Net margin · last 12 months", value: pct(k.last12.margin), note: `${range} · net income ${dollars(k.last12.netIncome)}`, href: "/finance/pl", tone: k.last12.netIncome < 0 ? "alert" : "good" },
+    { label: "Net margin · last 12 months", value: pct(k.last12.margin), note: `${range} · net income ${dollars(k.last12.netIncome)}`, href: "/finance/pl" },
   ];
   return <TileGrid title="Finance" tiles={tiles} />;
 }
@@ -196,8 +201,11 @@ function TileGrid({ title, tiles }: { title: string; tiles: Tile[] }) {
   );
 }
 
-/** Order: Customer service, Marketing, then Finance (passed in, it loads on its own), then Wholesale. */
-async function RoleTiles({ finance }: { finance: ReactNode }) {
+/**
+ * Order: Customer service, Marketing, then Finance (passed in, it loads on its own), then Purchasing &
+ * product (passed in), then Wholesale (Brent, 2026-12-12: Purchasing above Wholesale).
+ */
+async function RoleTiles({ finance, purchasing }: { finance: ReactNode; purchasing: ReactNode }) {
   const user = await getAppUser();
   if (!user) return null;
   await io(); // today's date and the time
@@ -216,11 +224,11 @@ async function RoleTiles({ finance }: { finance: ReactNode }) {
     if (mk) groups.push({ title: "Marketing", tiles: marketingTiles(mk.rows.map((r) => r.values), mdWeeklyCost(mk.settings), today, (w) => isOverdue(w, now, tz)) });
     if (shopRows) groups.push({ title: "Wholesale", tiles: wholesaleTiles(shopRows.map((r) => r.values), today) });
   } catch (e) {
-    return <>{finance}<SheetError error={e} /></>;
+    return <>{finance}{purchasing}<SheetError error={e} /></>;
   }
   const grid = (g: { title: string; tiles: Tile[] }) => <TileGrid key={g.title} title={g.title} tiles={g.tiles} />;
   const before = groups.filter((g) => g.title !== "Wholesale");
-  return <>{before.map(grid)}{finance}{groups.filter((g) => g.title === "Wholesale").map(grid)}</>;
+  return <>{before.map(grid)}{finance}{purchasing}{groups.filter((g) => g.title === "Wholesale").map(grid)}</>;
 }
 
 /** Each tile needs the access that would show the same numbers elsewhere in the app. */
@@ -340,6 +348,8 @@ async function DailyReportView() {
         <h1>Daily sales report{report ? <span className="muted"> · {fmtDay(report.date)}</span> : null}</h1>
         {report ? (
           <>
+            {/* Same compact tiles as At a glance, on phone and desktop (Brent, 2026-12-12). */}
+            <div className="glance">
             <div className="kpis">
               <Suspense fallback={<UnfulfilledTile late={report.unfulfilledLate} note="As of this morning's report" />}>
                 <LiveUnfulfilledTile fallback={report.unfulfilledLate} />
@@ -364,6 +374,7 @@ async function DailyReportView() {
                 <strong className="kpi-value">{usd(report.wholesale.week)}</strong>
                 <span className="kpi-note">{orders(report.wholesale.weekOrders)}</span>
               </div>
+            </div>
             </div>
             <div className="card">
               <h3>Top 5 best sellers · last 7 days, retail only, by sales</h3>

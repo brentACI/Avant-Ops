@@ -51,8 +51,9 @@
 }
 .csdesk .wrap { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); flex: 1; min-height: 0; }
 .csdesk .queue { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
-.csdesk .tabs { display: flex; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-.csdesk .tabs button { border: 0; background: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; color: var(--mute); min-height: 40px; }
+.csdesk .tabs { display: flex; gap: 2px; padding: 10px 8px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.csdesk .tabs::-webkit-scrollbar { display: none; }
+.csdesk .tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--mute); min-height: 40px; }
 .csdesk .tabs button[aria-selected=true] { background: var(--soft-accent); color: var(--accent); font-weight: 600; }
 .csdesk .list { flex: 1; min-height: 0; overscroll-behavior: contain; list-style: none; margin: 0; padding: 6px; overflow: auto; }
 .csdesk .item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 12px; border-radius: 10px; cursor: pointer; border-left: 3px solid transparent; }
@@ -158,3 +159,9 @@
 .csdesk .trk { margin-bottom: 6px; }
 .csdesk .trk .hint { margin-top: 2px; }
 .csdesk .trk-events { margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: var(--mute); }
+
+/* My Gmail: Archive floats at the bottom of the open email, always in reach. Left side, clear of the + button. */
+.csdesk .float-archive { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 10px; margin-top: 18px; pointer-events: none; }
+.csdesk .float-archive > * { pointer-events: auto; }
+.csdesk .float-archive .btn { min-width: 140px; box-shadow: 0 6px 18px rgba(0, 0, 0, .22); }
+.csdesk .float-archive .res { background: var(--panel); padding: 6px 10px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }

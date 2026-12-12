@@ -52,11 +52,15 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
   await io(); // today's date
   const today = todayIso(reportTimeZone());
   const due = rows.filter((r) => isFollowUpDue(r.values, today));
+  // Brent, 2026-12-12: leads nobody has emailed yet, ready for the first email.
+  const needsEmail = (v: SheetRecord["values"]) => v.status === "Not Contacted";
+  const needsEmailCount = rows.filter((r) => needsEmail(r.values)).length;
 
   const shown = rows
     .filter((r) => {
       const v = r.values;
       if (view === "due" && !isFollowUpDue(v, today)) return false;
+      if (view === "needs-email" && !needsEmail(v)) return false;
       if (view === "pipeline" && SETTLED_STATUSES.has(String(v.status))) return false;
       if (status && v.status !== status) return false;
       if (region && v.region !== region) return false;
@@ -100,6 +104,7 @@ async function ShopList({ searchParams }: { searchParams: PageProps<"/wholesale"
       </p>
       <nav className="filters" aria-label="Show">
         <Link href={link({ view: "pipeline", status: "" })} className={view === "pipeline" ? "active" : ""}>Being worked</Link>
+        <Link href={link({ view: "needs-email", status: "" })} className={view === "needs-email" ? "active" : ""}>Needs email ({needsEmailCount})</Link>
         <Link href={link({ view: "due", status: "" })} className={view === "due" ? "active" : ""}>Follow-ups due ({due.length})</Link>
         <Link href={link({ view: "all", status: "" })} className={view === "all" && !status ? "active" : ""}>All</Link>
         <span className="filter-gap" />
