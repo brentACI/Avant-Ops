@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { changeLog, poLines, products, PO_STATUSES, PO_EDITABLE_FIELDS } from "@/schema/db";
 import { driveLister, drivePdfFetcher, driveWriter, folderIdOf, specAttachments } from "@/lib/production-docs";
 import { skuFamily } from "@/lib/product-notes";
+import { productionPackage } from "@/lib/production-package";
 import { freezeOnOrder, buildPoLines, nextPoNumber, outstanding, poShared, poShipping, receiveAllChanges, splitShipping, type NewLineInput } from "@/lib/po";
 import { syncLeadTimes } from "@/lib/po-sync";
 import { createRecords, saveRecord, saveRecordEdits } from "@/lib/records";
@@ -586,16 +587,37 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
     const senderName = signer.name ?? user.name ?? user.email;
     // Each SKU family's production spec PDF goes with the PO (Settings → Products folder). Best effort.
     const root = folderIdOf(settings["products.docsFolder"] ?? "");
-    const specs = root ? await specAttachments(root, lines.map((l) => skuFamily(String(l.sku ?? ""))), driveLister(), drivePdfFetcher(), { save: { writer: driveWriter(), poNumber }, log: (await db.readTable(changeLog).catch(() => [])).map((r) => r.values) }) : { attachments: [], missing: [], saved: [], stale: [], unpublished: [], drafts: [] };
+    const specs = root ? await specAttachments(root, lines.map((l) => skuFamily(String(l.sku ?? ""))), driveLister(), drivePdfFetcher(), { save: { writer: driveWriter(), poNumber }, log: (await db.readTable(changeLog).catch(() => [])).map((r) => r.values) }) : { attachments: [], missing: [], saved: [], stale: [], unpublished: [], drafts: [], byFamily: [] };
+    // One production package per family: the production specifications PDF plus printable barcodes and case
+    // labels for the SKUs on this PO. If a zip can't be made, the plain PDFs go instead.
+    let attachments: { filename: string; mimeType: string; content: Buffer }[] = specs.attachments;
+    let barcodeNote = "";
+    try {
+      const productRows = (await db.readTable(products)).map((r) => r.values);
+      const skus = new Set(lines.map((l) => String(l.sku ?? "")));
+      const onPo = productRows.filter((p) => skus.has(String(p.sku ?? "")));
+      const zips = [];
+      const skipped: string[] = [];
+      for (const fam of [...new Set(lines.map((l) => skuFamily(String(l.sku ?? ""))))]) {
+        const spec = specs.byFamily.find((b) => b.family === fam) ?? null;
+        const pkg = await productionPackage(fam, spec, onPo.filter((p) => skuFamily(String(p.sku ?? "")) === fam));
+        skipped.push(...pkg.skipped);
+        zips.push({ filename: pkg.filename, mimeType: "application/zip", content: pkg.content });
+      }
+      attachments = zips;
+      if (skipped.length) barcodeNote = ` No barcode for ${skipped.join("; ")}.`;
+    } catch {
+      /* keep the PDFs */
+    }
     await po.mailer.send({
       to,
       cc,
       subject: poEmailSubject(poNumber, settings["company.name"]),
       html: poEmailHtml({ poNumber, lines, vendor, settings, senderName, senderTitle: signer.title ?? undefined }),
       fromName: senderName,
-      attachments: specs.attachments,
+      attachments,
     });
-    const specNote = specs.attachments.length ? ` Production specifications attached: ${specs.attachments.map((a) => a.filename).join(", ")}.` : "";
+    const specNote = attachments.length ? ` Attached: ${attachments.map((a) => a.filename).join(", ")}.` : "";
     const missNote = specs.missing.length ? ` No production specifications found for ${specs.missing.join(", ")}.` : "";
     const savedNote = specs.saved.length ? ` Copies kept in 01 Specs/Sent.` : "";
     const staleNote = specs.stale.length ? ` Check: the production specifications may be out of date for ${specs.stale.join(", ")}.` : "";
@@ -603,7 +625,7 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
     const draftNote = specs.drafts.length ? ` Unpublished deck changes not sent: ${specs.drafts.join(", ")}.` : "";
     await addPoEvent(db, { poNumber, step: "Sent", date: todayIso(), amount: null, currency: "", fees: null, tracking: "", note: `Emailed from ${po.address} to ${to.join(", ")}.${specNote}`, by: user.name ?? user.email });
     refresh();
-    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${specNote}${missNote}${savedNote}${staleNote}${unpubNote}${draftNote} Sent from ${po.address}.` };
+    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${specNote}${missNote}${savedNote}${staleNote}${unpubNote}${draftNote}${barcodeNote} Sent from ${po.address}.` };
   } catch (e) {
     return { ok: false, message: `Couldn't email PO ${poNumber}: ${errorMessage(e)}` };
   }
