@@ -97,3 +97,16 @@ describe("PO-level fields", () => {
     expect(receiveAllChanges({ usQty: 400, usReceived: 400 })).toEqual({});
   });
 });
+
+describe("splitShipping", () => {
+  it("splits one PO shipping cost by subtotal, cents adding up exactly", async () => {
+    const { splitShipping } = await import("@/lib/po");
+    const shares = splitShipping(100, [
+      { usQty: 100, unitCost: 1 },
+      { usQty: 100, unitCost: 2 },
+    ]);
+    expect(shares).toEqual([33.33, 66.67]);
+    expect(splitShipping(10, [{ usQty: 0 }, { usQty: 0 }])).toEqual([5, 5]);
+    expect(splitShipping(0, [{ usQty: 1, unitCost: 1 }])).toEqual([0]);
+  });
+});

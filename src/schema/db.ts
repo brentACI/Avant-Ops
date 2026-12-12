@@ -123,7 +123,7 @@ export const PO_EDITABLE_FIELDS = [
   "nlQty",
   "officeQty",
   "unitCost",
-  "shippingCost",
+  // Shipping is entered once for the whole PO and split across lines by subtotal (Brent, 2026-12-11).
   // Lead time comes from the product; status, shipping method and expected arrival override are set once
   // for the whole PO (Brent, 2026-12-11).
   "notes",

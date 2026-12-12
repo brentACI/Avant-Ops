@@ -6,7 +6,7 @@ import { eventsFor, lateSteps, milestoneDates, paidOn, readPoEvents } from "@/li
 import { vendorEmails } from "@/lib/po-email";
 import { todayIso } from "@/lib/forms";
 import { io } from "next/cache";
-import { fmtMoney, outstanding, lineTotals, poShared, receivedQty, sumTotals } from "@/lib/po";
+import { fmtMoney, outstanding, lineTotals, poShared, poShipping, receivedQty, sumTotals } from "@/lib/po";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
@@ -90,6 +90,7 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         calculated={calculated}
         created={created}
         choices={shippingMethods}
+        shipping={poShipping(lines.map((l) => l.values))}
       />
       {user.can("po.edit") && us.length > 0 && (
         <Suspense fallback={null}>
@@ -115,7 +116,7 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         <p className="card muted">This PO is closed: it no longer counts in any inventory math. Any units that never arrived are noted on their line.</p>
       )}
       <p className="muted small">
-        Order qty, subtotal, landed cost and expected arrival are calculated from the fields below. Status, shipping method and expected arrival are set for the whole PO above; lead time comes from each product. Every save stamps
+        Order qty, subtotal, landed cost and expected arrival are calculated from the fields below. Status, shipping method, shipping cost and expected arrival are set for the whole PO above; lead time comes from each product. Every save stamps
         Last Updated and Updated By and is recorded in the Change Log.
       </p>
       {lines.map((line) => (

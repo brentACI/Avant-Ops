@@ -51,6 +51,29 @@ export function lineTotals(v: Values): PoLineTotals {
   return { orderQty, subtotal, landed, expectedArrival, calculatedArrival, overridden: !!override, effectiveLeadDays };
 }
 
+/**
+ * Splits one PO-level shipping cost across its lines by goods subtotal (Brent, 2026-12-11: shipping is
+ * per PO, not per line). Lines with no subtotal get nothing unless every line has none; then units,
+ * then an even split. Cents add up exactly: the rounding remainder goes to the biggest line.
+ * A weighted split (by weight or volume) may come later.
+ */
+export function splitShipping(total: number, lines: Values[]): number[] {
+  if (!lines.length) return [];
+  const tc = Math.round(Math.max(0, total) * 100);
+  const subs = lines.map((v) => lineTotals(v).subtotal);
+  const units = lines.map((v) => lineTotals(v).orderQty);
+  const basis = subs.some((x) => x > 0) ? subs : units.some((x) => x > 0) ? units : lines.map(() => 1);
+  const sum = basis.reduce((a, b) => a + b, 0);
+  const shares = basis.map((b) => Math.floor((tc * b) / sum));
+  shares[basis.indexOf(Math.max(...basis))] += tc - shares.reduce((a, b) => a + b, 0);
+  return shares.map((c) => c / 100);
+}
+
+/** The PO's shipping cost: the sum of its lines' shares. */
+export function poShipping(lines: Values[]): number {
+  return cents(lines.reduce((s, v) => s + num(v.shippingCost), 0));
+}
+
 /** Whole days from one "YYYY-MM-DD" date to another (null if either isn't a date). */
 export function daysBetween(from: string, to: string): number | null {
   const a = Date.parse(`${from}T00:00:00Z`);
