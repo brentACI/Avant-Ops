@@ -454,12 +454,13 @@ Shared drive "Avant Products" → "Production Documents": one folder per SKU fam
 - Team Notes checklists repeat Weekly or Monthly on a chosen day; Edit scrolls into view.
 - Users & access explains that roles also decide role-based emails and checklists.
 
-### Next: vendor replies in the inbox pass
+### Vendor replies in the inbox pass (shipped 2026-12-11)
 
 One inbox pass (job `cs-triage`) sorts Brent's mailbox: customer service → desk tickets, the rest → My Gmail.
 Vendor replies become a third lane in the same pass: mail from a vendor's address or domain that matches an
 open PO gets read by Claude, which proposes PO timeline updates (confirmed, ship date, ready, tracking,
 payment asks) shown on the PO with one-click Apply; the email still shows in My Gmail tagged with the PO.
+Saved in the "PO Suggestions" table (migration 0016); POs with updates waiting count in the POs menu badge.
 
 ### Shelved (Brent, 2026-12-11)
 

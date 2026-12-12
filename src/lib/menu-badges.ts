@@ -29,7 +29,8 @@ export function ticketsNeedingYou(tickets: Ticket[]): number {
  * shipped long ago but not received, or fully received and ready to close. Late arrival on its own isn't
  * an action. Balance payments are Finance's (see paymentsDue).
  */
-export function poActions(poLines: Values[], events: PoEvent[], today: string): string[] {
+/** POs with a step to take. `suggested` = POs with vendor-email updates waiting for Apply or Dismiss. */
+export function poActions(poLines: Values[], events: PoEvent[], today: string, suggested: string[] = []): string[] {
   const byPo = new Map<string, Values[]>();
   for (const l of poLines) {
     const po = String(l.poNumber ?? "").trim();
@@ -40,7 +41,7 @@ export function poActions(poLines: Values[], events: PoEvent[], today: string): 
     const statuses = lines.map((l) => String(l.status));
     if (statuses.every((s) => s === "Closed" || s === "Canceled")) continue;
     const readyToClose = statuses.includes("Received") && statuses.every((s) => s === "Received" || s === "Closed" || s === "Canceled");
-    if (readyToClose || lateSteps(eventsFor(events, po), today).length) out.push(po);
+    if (readyToClose || lateSteps(eventsFor(events, po), today).length || suggested.includes(po)) out.push(po);
   }
   return out.sort((a, b) => Number(a) - Number(b));
 }

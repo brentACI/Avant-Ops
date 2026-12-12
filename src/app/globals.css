@@ -885,3 +885,9 @@ html[data-busy] .busy-bar { opacity: 1; }
 .queue .tabs button { white-space: nowrap; }
 .queue .tabs .nav-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
 .edit-note { scroll-margin-top: 70px; }
+.po-suggest { border-left: 4px solid var(--red); }
+.po-suggest h3 .nav-badge { vertical-align: 2px; }
+.po-suggest-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.po-suggest-list li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.po-suggest-list li p { margin: 4px 0 0; }
+.po-suggest-actions { display: flex; gap: 6px; flex-shrink: 0; }

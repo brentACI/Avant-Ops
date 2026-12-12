@@ -134,6 +134,8 @@ export interface SyncDeps {
   /** Threads the CS desk owns (they have a real ticket): left alone here. */
   csThreads: Set<string>;
   autoArchive: boolean;
+  /** Vendor replies lane: proposes PO updates for mail from a vendor with open POs (lib/po-suggest). */
+  vendorLane?: (threadId: string, msgs: ThreadMessage[]) => Promise<{ poNumber: string; count: number } | null>;
   max?: number;
   now?: Date;
 }
@@ -186,6 +188,7 @@ export async function syncMyGmail(deps: SyncDeps): Promise<string> {
 
   // 2. Every inbox thread: new, changed, or answered in Gmail.
   let asked = 0;
+  let poUpdates = 0;
   for (const threadId of inbox) {
     if (deps.csThreads.has(threadId)) continue;
     try {
@@ -210,6 +213,13 @@ export async function syncMyGmail(deps: SyncDeps): Promise<string> {
       if (asked >= (deps.max ?? 40)) continue; // the rest next time
       asked++;
       const verdict = parseVerdict(await ask(MY_GMAIL_SYSTEM, threadPrompt(msgs)));
+      // Vendor mail about an open PO: Claude also proposes PO timeline steps, applied from the PO page.
+      const po = deps.vendorLane && !fromOwner(last, mail.mailbox) ? await deps.vendorLane(threadId, msgs).catch(() => null) : null;
+      if (po) {
+        poUpdates++;
+        verdict.summary = `PO ${po.poNumber}: ${verdict.summary}`;
+        verdict.suggestion = `${po.count} PO update${po.count === 1 ? "" : "s"} suggested: review and apply on PO ${po.poNumber}. ${verdict.suggestion}`.trim();
+      }
       const values = {
         status: "open",
         ...verdict,
@@ -246,6 +256,7 @@ export async function syncMyGmail(deps: SyncDeps): Promise<string> {
   return [
     `My Gmail: ${left} inbox thread${left === 1 ? "" : "s"} checked, ${added} new, ${resorted} with new mail.`,
     handled ? `${handled} handled in Gmail.` : "",
+    poUpdates ? `${poUpdates} vendor email${poUpdates === 1 ? "" : "s"} with PO updates.` : "",
     reminded ? `${reminded} reminder${reminded === 1 ? "" : "s"} back in the inbox.` : "",
     filtered ? `${filtered} filtered${deps.autoArchive ? ` (${archived} archived)` : " (auto-archive is off)"}.` : "",
     errors.length ? `Errors: ${errors.slice(0, 3).join("; ")}` : "",

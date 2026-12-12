@@ -6,7 +6,9 @@ import { driveLister, drivePdfFetcher, driveWriter, folderIdOf, specAttachments 
 import { skuFamily } from "@/lib/product-notes";
 import { freezeOnOrder, buildPoLines, nextPoNumber, outstanding, poShared, poShipping, receiveAllChanges, splitShipping, type NewLineInput } from "@/lib/po";
 import { syncLeadTimes } from "@/lib/po-sync";
-import { createRecords, saveRecordEdits } from "@/lib/records";
+import { createRecords, saveRecord, saveRecordEdits } from "@/lib/records";
+import { readSuggestions } from "@/lib/po-suggest";
+import { poSuggestions } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { diffForm, todayIso } from "@/lib/forms";
@@ -617,3 +619,33 @@ export async function syncShipheroAction(_prev: ActionResult | null, form: FormD
   }
 }
 
+
+/**
+ * A PO update Claude read from a vendor email (lib/po-suggest): Apply adds it to the PO timeline,
+ * Dismiss drops it. Either way it's marked with who decided and when.
+ */
+export async function decidePoSuggestion(form: FormData): Promise<void> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return;
+  const id = String(form.get("id") ?? "");
+  const apply = form.get("decision") === "apply";
+  const db = getDb();
+  const s = (await readSuggestions(db)).find((x) => x.id === id);
+  if (!s?.record || s.status !== "New") return;
+  const who = user.name ?? user.email;
+  if (apply) {
+    await addPoEvent(db, {
+      poNumber: s.poNumber,
+      step: s.step,
+      date: s.date || todayIso(),
+      amount: s.amount,
+      currency: s.currency,
+      fees: null,
+      tracking: s.tracking,
+      note: [s.note, `From ${s.vendor}'s email "${s.subject}"`].filter(Boolean).join(" · ").slice(0, 2000),
+      by: who,
+    });
+  }
+  await saveRecord(db, user.email, poSuggestions, s.record, { status: apply ? "Applied" : "Dismissed", decidedBy: who, decidedAt: new Date().toISOString() }, { status: "New" });
+  refresh();
+}
