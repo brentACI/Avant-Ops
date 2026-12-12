@@ -6,8 +6,11 @@ import { callTool, toolList, ToolInputError, type ToolContext } from "./tools";
 
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS =
-  "Avant Climbing's customer service desk (Avant HQ). Tickets come from customer emails; each has a draft reply in Brent's voice and numbered actions (send reply, $0 replacement order, order edit or cancel). " +
+  "Avant Climbing's internal app (Avant HQ). " +
+  "Customer service desk: tickets come from customer emails; each has a draft reply in Brent's voice and numbered actions (send reply, $0 replacement order, order edit or cancel). " +
   "Read with list_tickets and get_ticket. Talk the plan through with the person, edit the draft or answer the questions, and only run actions (run_action, approve_all) after the person says to. " +
+  "Every other section (wholesale shops, products, vendors, POs, inventory, product issues, Team Notes, finance, marketing, jobs): start with list_sections, then describe_section, find_records and get_record. " +
+  "update_record and add_records change the live database with the person's name on the Change Log: say what you'll change and get a yes first, and search before adding so nothing is doubled. " +
   "Never use em dashes in replies to customers.";
 
 type Rpc = { jsonrpc?: unknown; id?: string | number | null; method?: unknown; params?: Record<string, unknown> };

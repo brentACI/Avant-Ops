@@ -1,7 +1,8 @@
 /**
- * What Claude can do on the customer service desk through the connector. Each tool checks the
- * person's role (View to read, Edit to change), runs the same code as the desk screen (same
- * guardrails, same Change Log, signed as that person) and answers in plain text for Claude to read.
+ * What Claude can do in Avant HQ through the connector: the customer service desk (below) and every
+ * other section's records (data-tools.ts). Each tool checks the person's role (View to read, Edit to
+ * change), runs the same code as the app's screens (same guardrails, same Change Log, signed as that
+ * person) and answers in plain text for Claude to read.
  */
 import type { Permission } from "@/lib/access";
 import type { AskJson } from "@/lib/cs/claude";
@@ -10,9 +11,14 @@ import { replanTicket, saveAnswers, saveDraft, setStatus } from "@/lib/cs/desk-o
 import { readTickets } from "@/lib/cs/store";
 import { isHidden } from "@/lib/cs/triage";
 import type { Ticket } from "@/lib/cs/types";
+import { getDb, type SheetsDb } from "@/lib/sheets";
+import type { Role } from "@/schema/db";
+import { addRecords, DataInputError, describeSection, findRecords, getRecord, listSections, updateRecord } from "./data-tools";
 
 export interface ToolContext {
-  user: { email: string; can(p: Permission): boolean };
+  user: { email: string; roles?: readonly Role[]; setupMode?: boolean; can(p: Permission): boolean };
+  /** The database for the section tools (defaults to the app's shared one). */
+  db?: SheetsDb;
   deps: DeskDeps;
   ask: AskJson;
   /** "Check inbox now": runs triage and returns its summary. */
@@ -225,18 +231,125 @@ const TOOLS: Tool[] = [
   },
 ];
 
+
+const section = { type: "string", description: "Section id, as list_sections shows it (e.g. wholesale_shops, products, vendors)." };
+const recordIdArg = { type: "string", description: "The record's id (Shop ID, SKU, vendor name, Note ID, Issue ID...), as find_records shows it." };
+const asker = (c: ToolContext) => ({ ...c.user, roles: c.user.roles ?? [] });
+const dbOf = (c: ToolContext) => c.db ?? getDb();
+
+const DATA_TOOLS: Tool[] = [
+  {
+    name: "list_sections",
+    title: "List Avant HQ sections",
+    description: "Lists the app's sections (tables) this person can open, and which of them Claude can change or add to. Start here for anything outside the customer service desk.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    perm: "home",
+    async run(_a, c) {
+      return listSections(asker(c));
+    },
+  },
+  {
+    name: "describe_section",
+    title: "Describe a section's fields",
+    description: "Shows a section's fields: key, name, type, allowed values, and which ones can be changed.",
+    inputSchema: { type: "object", properties: { section }, required: ["section"], additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    perm: "home",
+    async run(a, c) {
+      return describeSection(a, asker(c));
+    },
+  },
+  {
+    name: "find_records",
+    title: "Search a section",
+    description: "Finds records in a section, as a tab-separated table. Filter with \"contains\" (any field) and \"where\" (exact field values), pick \"fields\" to keep it short, and page with \"limit\" and \"offset\".",
+    inputSchema: {
+      type: "object",
+      properties: {
+        section,
+        contains: { type: "string", description: "Text to look for in any field (case doesn't matter)." },
+        where: { type: "object", description: 'Exact matches by field key, e.g. {"status": "Not Contacted", "region": "EU"}.', additionalProperties: true },
+        fields: { type: "array", items: { type: "string" }, description: "Field keys to show (the id is always shown). Default: all." },
+        limit: { type: "integer", minimum: 0, maximum: 200, description: "Rows to show (default 50, at most 200)." },
+        offset: { type: "integer", minimum: 0, description: "Rows to skip, for the next page." },
+      },
+      required: ["section"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true },
+    perm: "home",
+    async run(a, c) {
+      return findRecords(dbOf(c), a, asker(c));
+    },
+  },
+  {
+    name: "get_record",
+    title: "Read one record",
+    description: "Reads every field of one record.",
+    inputSchema: { type: "object", properties: { section, id: recordIdArg }, required: ["section", "id"], additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    perm: "home",
+    async run(a, c) {
+      return getRecord(dbOf(c), a, asker(c));
+    },
+  },
+  {
+    name: "update_record",
+    title: "Change a record",
+    description:
+      "Changes fields of one record, with the same checks and Change Log as the app's edit form. Only fields describe_section marks editable. \"add_note\" puts a dated line on top of the record's notes (better than rewriting them). For inventory_inputs the id is the SKU; the row is made if it's missing. Tell the person what you're about to change first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        section,
+        id: recordIdArg,
+        changes: { type: "object", description: 'New values by field key, e.g. {"status": "Cold Email Sent", "followUp": "2026-12-18"}. null clears a field.', additionalProperties: true },
+        add_note: { type: "string", description: "A note to add on top of the notes field, dated and signed." },
+      },
+      required: ["section", "id"],
+      additionalProperties: false,
+    },
+    annotations: { idempotentHint: true },
+    perm: "home",
+    async run(a, c) {
+      return updateRecord(dbOf(c), a, asker(c));
+    },
+  },
+  {
+    name: "add_records",
+    title: "Add records",
+    description:
+      "Adds up to 50 records to a section (wholesale_shops, products, vendors, team_notes, product_issues, issue_comments), each an object of field values. Ids, default statuses and stamps are filled in like the app's New forms; shops whose name is already listed are skipped. Tell the person what you're about to add first.",
+    inputSchema: {
+      type: "object",
+      properties: { section, records: { type: "array", items: { type: "object", additionalProperties: true }, minItems: 1, maxItems: 50 } },
+      required: ["section", "records"],
+      additionalProperties: false,
+    },
+    annotations: {},
+    perm: "home",
+    async run(a, c) {
+      return addRecords(dbOf(c), a, asker(c));
+    },
+  },
+];
+
+const ALL_TOOLS = [...TOOLS, ...DATA_TOOLS];
+
 /** The tools this person may use (a View-only role sees only the reading tools). */
 export function toolList(can: (p: Permission) => boolean) {
-  return TOOLS.filter((t) => can(t.perm)).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations } }));
+  return ALL_TOOLS.filter((t) => can(t.perm)).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations } }));
 }
 
 export async function callTool(name: string, args: Args, c: ToolContext): Promise<{ text: string; isError: boolean }> {
-  const tool = TOOLS.find((t) => t.name === name);
+  const tool = ALL_TOOLS.find((t) => t.name === name);
   if (!tool) throw new ToolInputError(`Unknown tool: ${name}`);
   if (!c.user.can(tool.perm)) return { text: "Your Avant HQ role doesn't allow this. Ask an admin.", isError: true };
   try {
     return { text: await tool.run(args ?? {}, c), isError: false };
   } catch (e) {
+    if (e instanceof DataInputError) return { text: e.message, isError: true };
     return { text: e instanceof Error ? e.message : String(e), isError: true };
   }
 }
