@@ -120,7 +120,16 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
       ) : (
         <p className="muted">No COGS changes recorded.</p>
       )}
-      <h2>History</h2>
+      <ProductNotes
+        family={family}
+        rows={noteRows}
+        topic={topic}
+        basePath={`/products/${encodeURIComponent(sku)}`}
+        user={{ email: user.email, isAdmin: user.roles.includes("Admin") || user.setupMode, canEdit: user.can("products.edit") }}
+      />
+      {/* Collapsed by default (Brent, 2026-12-11): long checklist diffs took over the page. */}
+      <details className="history-box">
+        <summary><h2>History <span className="muted small">({changes.length} change{changes.length === 1 ? "" : "s"})</span></h2></summary>
       {changes.length ? (
         <table className="grid">
           <thead><tr><th>When (UTC)</th><th>Field</th><th>Old</th><th>New</th><th>By</th></tr></thead>
@@ -139,13 +148,7 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
       ) : (
         <p className="muted">No changes recorded since the import.</p>
       )}
-      <ProductNotes
-        family={family}
-        rows={noteRows}
-        topic={topic}
-        basePath={`/products/${encodeURIComponent(sku)}`}
-        user={{ email: user.email, isAdmin: user.roles.includes("Admin") || user.setupMode, canEdit: user.can("products.edit") }}
-      />
+      </details>
     </>
   );
 }

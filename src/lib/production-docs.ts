@@ -27,7 +27,10 @@ export interface FamilyDocs {
  * The folders every family gets (Brent, 2026-12-11). Labels stay in HQ (live generator), so no Labels
  * folder. "01 Specs/Sent" is made when HQ first saves a sent spec there.
  */
-export const DOC_TEMPLATE = ["01 Specs", "02 Design Files", "02 Design Files/ARCHIVE", "03 Vendor Communications & Samples"] as const;
+export const DOC_TEMPLATE = ["00 Archive", "01 Specs", "02 Design Files", "03 Vendor Communications & Samples"] as const;
+
+/** Archive folders ("00 Archive", or an older "ARCHIVE" subfolder) are a dumping ground: HQ lists none of their files (Brent, 2026-12-11). */
+export const isArchiveFolder = (name: string) => /\barchive\b/i.test(name);
 
 /** Creates folders and uploads files (service account, full Drive scope: it's Content manager on the shared drive). */
 export interface DriveWriter {
@@ -61,6 +64,7 @@ export async function familyDocs(rootId: string, family: string, list: ListChild
       if (f.mimeType === FOLDER) {
         const sub = path ? `${path} / ${f.name}` : f.name;
         folders.add(sub.replace(/ \/ /g, "/"));
+        if (isArchiveFolder(f.name)) continue;
         if (depth < 2) await walk(f.id, sub, depth + 1);
       } else files.push({ id: f.id, name: f.name, url: f.webViewLink, mimeType: f.mimeType, modified: f.modifiedTime.slice(0, 10), path });
     }

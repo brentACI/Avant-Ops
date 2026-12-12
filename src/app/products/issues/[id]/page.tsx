@@ -74,7 +74,7 @@ async function Issue({ params }: { params: PageProps<"/products/issues/[id]">["p
         {user.can("products.edit") && (
           <form action={addIssueComment} className="comment-form">
             <input type="hidden" name="id" value={id} />
-            <textarea name="text" required placeholder="Add a comment (what you found, what the vendor said…)" aria-label="New comment" />
+            <textarea data-draft name="text" required placeholder="Add a comment (what you found, what the vendor said…)" aria-label="New comment" />
             <button type="submit">Add comment</button>
           </form>
         )}

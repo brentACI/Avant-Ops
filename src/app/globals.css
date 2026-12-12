@@ -62,7 +62,9 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .line-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 .cogs-fill { display: flex; align-items: flex-end; }
-.cogs-fill button { font-size: 13px; padding: 8px 10px; white-space: normal; text-align: left; }
+.cogs-fill button { font-size: 13px; padding: 8px 12px; white-space: normal; text-align: left; }
+.cogs-fill .cogs-btn { background: var(--charcoal); color: #fff; border: 1px solid var(--charcoal); border-radius: 6px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.cogs-fill .cogs-btn:hover { background: var(--red-2); border-color: var(--red-2); color: #fff; }
 .fields .wide { grid-column: 1 / -1; }
 .line-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .ok { color: #1f6b2e; }
@@ -209,7 +211,10 @@ a.kpi:hover { border-color: var(--red-2); }
 /* Tables fit the page: text cells wrap (up to a readable width) instead of forcing a sideways
    scroll; numbers, SKUs, dates and pills stay on one line. */
 .grid td { white-space: normal; max-width: 26em; overflow-wrap: break-word; }
-.grid td.num, .grid td:first-child, .grid td:has(> .pill), .grid td:has(> input) { white-space: nowrap; }
+.grid td.num, .grid td:has(> .pill), .grid td:has(> input) { white-space: nowrap; }
+/* First column wraps instead of spilling into the next one (Brent, 2026-12-11: long file names ran over "Type").
+   Short codes (SKUs, PO numbers) have no spaces, so they still stay on one line. */
+.grid td:first-child { white-space: normal; min-width: 9em; }
 .grid td a.po-link { white-space: nowrap; }
 @media (min-width: 1500px) { .content { max-width: 1680px; } }
 .head-link { margin-right: auto; margin-left: 16px; font-size: 15px; }
@@ -508,7 +513,8 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .highlight-empty textarea:placeholder-shown,
 .highlight-empty select:has(option[value=""]:checked) { background: #fff4b8; border-color: #e6c84f; }
 /* An empty multi-pick (subvendors) isn't flagged: "None" is a real answer (Brent, 2026-12-11). */
-.multi-pick .chip.more { border-style: dashed; color: var(--muted); }
+.multi-pick .chip.more { border-style: dashed; color: var(--charcoal); font-size: 20px; font-weight: 700; line-height: 1; padding: 2px 14px 4px; }
+.multi-pick .chip.more.open { border-style: solid; background: var(--red-2); border-color: var(--red-2); color: #fff; font-size: 13px; font-weight: 700; padding: 4px 12px; }
 .grid td.wrap:first-child, .grid td.wrap a.po-link { white-space: normal; min-width: 220px; }
 .subnav .nav-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
 
@@ -901,3 +907,6 @@ html[data-busy] .busy-bar { opacity: 1; }
 .launch-checklist .checklist li > .small.muted { font-size: 11px; white-space: nowrap; margin-left: auto; }
 .launch-checklist .note-body p { margin: 2px 0; }
 .launch-checklist .note-body { font-size: 13px; line-height: 1.3; }
+
+.history-box > summary { cursor: pointer; list-style: revert; }
+.history-box > summary h2 { display: inline; }
