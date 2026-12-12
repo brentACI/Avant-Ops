@@ -41,7 +41,7 @@ export const ASK_SOURCES: AskSource[] = [
   { id: "products", table: products, perm: "products.view", about: "Product master: SKU, name, status, vendor, costs/COGS, retail price, lead time, case pack, barcode, HS code, origin, weight, dimensions, launch group" },
   { id: "product_issues", table: productIssues, perm: "products.view", about: "Product issues board (problems to fix per SKU)" },
   { id: "issue_comments", table: issueComments, perm: "products.view", about: "Comments on product issues" },
-  { id: "product_notes", table: productNotes, perm: "products.view", about: "Product Developer Notes, a feed per SKU family" },
+  { id: "product_notes", table: productNotes, perm: "products.view", about: "Developer Zone (product developer notes), a feed per SKU family" },
   { id: "cogs_history", table: cogsHistory, perm: "products.view", about: "Every change to a product's COGS over time" },
   { id: "vendors", table: vendors, perm: "vendors.view", about: "Vendors: contacts, terms, website" },
   { id: "po_lines", table: poLines, perm: "po.view", about: "Purchase orders, one row per PO line: PO number, SKU, vendor, status, quantities, costs, dates, received counts" },

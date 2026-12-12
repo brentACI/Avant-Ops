@@ -56,77 +56,77 @@ async function connectionCheck(deps: JobDeps): Promise<string> {
 export const JOBS = {
   "sync-inventory": {
     title: "Sync Shopify inventory",
-    schedule: "Every night at 1:00 AM",
+    schedule: "Daily, 1:00 AM",
     text: "Stock at both warehouses and 90-day fulfilled sales per SKU, into the Shopify Inventory tab.",
   },
   "daily-report": {
     title: "Daily sales report",
-    schedule: "Every day at 4:00 AM",
+    schedule: "Daily, 4:00 AM",
     text: "Yesterday and last 7 days, retail vs wholesale, top sellers, late orders, low stock. Shown on the home screen and emailed.",
   },
   "weekly-report": {
     title: "Weekly retail report",
-    schedule: "Mondays at 6:00 AM",
+    schedule: "Mondays, 6:00 AM",
     text: "Last Monday–Sunday: top 10 retail products, US/EU split, change vs the week before. Emailed.",
   },
   "monthly-report": {
     title: "Monthly report (draft)",
-    schedule: "Mornings, until last month's report exists",
+    schedule: "Daily, 4:00 AM, until last month's report exists",
     text: "Builds last month's report as a Draft: retail sales by product with gross profit share, US vs EU, top categories, 12 months vs last year. Add the key takeaways and mark it final on Finance → Monthly report, which emails it.",
   },
   "cs-triage": {
     title: "Customer service triage",
-    schedule: "Every 5 minutes, 6 AM to 10 PM",
+    schedule: "Every 5 min, 6:00 AM–10:55 PM",
     text: "New customer emails (Support, Orders@, spam) become desk tickets with a draft reply and proposed actions. Then My Gmail sorts the rest of the inbox. Nothing is sent.",
   },
   "connection-check": {
     title: "Connection check",
-    schedule: "Every hour",
+    schedule: "Hourly, at :05",
     text: "Tests every connection (Sheets, Shopify, Claude, Gmail, jobs) and emails the alert address once when one stops working.",
   },
   "sync-wholesale": {
     title: "Wholesale ↔ Shopify customers",
-    schedule: "Every morning (in the morning run)",
+    schedule: "Daily, 4:00 AM",
     text: "Links each shop on the Wholesale tab to its Shopify customer (orders, spend), marks wholesale customers with orders Active Account, and adds wholesale-tagged Shopify customers that aren't on the list.",
   },
   "sales-samples": {
     title: "Sample box tracking",
-    schedule: "Every morning (in the morning run)",
+    schedule: "Daily, 4:00 AM",
     text: "Checks each wholesale sample order in Shopify; when one is delivered, the shop's follow-up email comes due on the Wholesale tab.",
   },
   "marketing-reminder": {
     title: "Marketing week reminder",
-    schedule: "Monday and Wednesday mornings (in the morning run)",
+    schedule: "Mon and Wed, 4:00 AM",
     text: "Emails everyone with the Marketing role when last week's numbers are waiting: Monday when the week opens, Wednesday (due 4 pm) if still not submitted. Run now sends it any day weeks are waiting.",
   },
   "vat-export": {
     title: "Monthly VAT export",
-    schedule: "Mornings, until last month's CSV has been emailed",
+    schedule: "Daily, 4:00 AM, until last month's CSV is emailed",
     text: "Last month's NL-fulfilled orders with their VAT invoice numbers, as a CSV, emailed to Settings → Monthly VAT export. Run now sends it again.",
   },
   "db-mirror": {
     title: "Copy to the database",
-    schedule: "Every morning (in the morning run)",
+    schedule: "Daily, 4:00 AM",
     text: "Copies every table that still lives in the Google Sheet into the Cloud SQL database (replacing yesterday's copy). Tables already moved to the database are copied the other way, so the Sheet stays a faithful, readable copy.",
   },
   "import-3pl-invoices": {
     title: "Import warehouse invoices (NL and US)",
-    schedule: "Every morning (in the morning run)",
+    schedule: "Daily, 4:00 AM",
     text: "Reads new 3PL Service Netherlands invoice emails (XML, or the PDF read by Claude, plus the per-order billing files) and the US warehouse's weekly Bill.com bills (CSV) into Finance → Fulfillment costs. Read only in Gmail.",
   },
   "shiphero-po-sync": {
     title: "ShipHero PO sync",
-    schedule: "Every morning (in the morning run)",
+    schedule: "Daily, 4:00 AM",
     text: "Reads each open PO sent to ShipHero and records US units received, Received lines, and the tracking number on the PO timeline. Read only in ShipHero.",
   },
   backup: {
     title: "Off-site backup",
-    schedule: "Every other Monday-ish: the morning run starts one when the last is 14 days old",
+    schedule: "4:00 AM, every 14 days",
     text: "Copies every app table into a dated Google Sheet, and Shopify products, customers, orders and inventory into CSV files, in the Shared drive \"Avant HQ backups\". Keeps the newest 12 copies. Read only everywhere else.",
   },
   morning: {
     title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, VAT, monthly report draft, database copy, backup when due)",
-    schedule: "Used by the scheduler",
+    schedule: "Daily, 4:00 AM",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
 } as const;

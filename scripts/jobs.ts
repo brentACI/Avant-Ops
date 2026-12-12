@@ -14,7 +14,11 @@ import { checkDeps } from "@/lib/services";
 import { DriveBackupStore } from "@/lib/backup";
 
 async function main() {
-  const name = process.argv[2] ?? process.env.JOB ?? "";
+  const asked = process.argv[2] ?? process.env.JOB ?? "";
+  // The 4 AM scheduler entry (avant-ops-daily-report) starts the whole morning run: sync, daily report,
+  // then wholesale, samples, marketing reminder, ShipHero POs, warehouse invoices, VAT, monthly report,
+  // database copy and backup. Before this, only the daily report ran and the rest waited for "Run now".
+  const name = asked === "daily-report" ? "morning" : asked;
   if (!isJobName(name)) {
     console.error(`Usage: node jobs.cjs <${Object.keys(JOBS).join("|")}>`);
     process.exit(2);

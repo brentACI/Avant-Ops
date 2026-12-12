@@ -59,7 +59,7 @@ async function Jobs() {
         </Link>
       </div>
       <table className="grid">
-        <thead><tr><th>Job</th><th>Schedule</th><th>What it does</th><th></th></tr></thead>
+        <thead><tr><th>Job</th><th>Schedule (Pacific)</th><th>What it does</th><th></th></tr></thead>
         <tbody>
           {(["sync-inventory", "daily-report", "weekly-report"] as const).map((name) => (
             <tr key={name}>

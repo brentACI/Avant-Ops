@@ -9,7 +9,7 @@ import { countShopifyGaps } from "@/lib/gap-count";
 const TABS = [
   { href: "/products", label: "Products", perm: "products.view" },
   { href: "/products/issues", label: "Issues", perm: "products.view" },
-  { href: "/products/notes", label: "Product Developer Notes", perm: "products.view" },
+  { href: "/products/notes", label: "Developer Zone", perm: "products.view" },
   { href: "/products/shopify-costs", label: "Gaps", perm: "products.view" },
   { href: "/vendors", label: "Vendors", perm: "vendors.view" },
 ] as const satisfies readonly { href: string; label: string; perm: Permission }[];

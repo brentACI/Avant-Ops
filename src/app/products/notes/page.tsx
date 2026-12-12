@@ -25,13 +25,13 @@ const untilText = (d: string, today: string) => {
   return n === 0 ? "today" : n > 0 ? `in ${n} day${n === 1 ? "" : "s"}` : `${-n} day${n === -1 ? "" : "s"} past`;
 };
 
-export const metadata: Metadata = { title: "Product Developer Notes" };
+export const metadata: Metadata = { title: "Developer Zone" };
 
 export default function DevNotesPage({ searchParams }: PageProps<"/products/notes">) {
   return (
     <section>
       <div className="page-head">
-        <h1>Product Developer Notes</h1>
+        <h1>Developer Zone</h1>
       </div>
       <ProductsNav active="/products/notes" />
       <Suspense fallback={<p className="muted">Loading notes…</p>}>
