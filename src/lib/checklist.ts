@@ -81,3 +81,26 @@ export function checklistFromSteps(steps: string): string {
     .map((l) => (ITEM.test(l) ? l : `- [ ] ${l.replace(/^[-*]\s+/, "")}`))
     .join("\n");
 }
+
+/**
+ * The current steps (template) with ticks carried over from a saved copy where a step's wording still
+ * matches (Brent, 2026-12-11: editing the steps in Settings must not lose ticks). Reworded steps start
+ * unticked; removed steps drop out. An empty template keeps the saved copy as it is.
+ */
+export function mergeTicks(saved: string, template: string): string {
+  if (!template.trim()) return saved;
+  const key = (t: string) => t.trim().toLowerCase();
+  const ticked = new Map<string, string>();
+  saved.split("\n").forEach((l) => {
+    const m = ITEM.exec(l);
+    if (m && m[2] !== " ") ticked.set(key(m[3]), l.trim());
+  });
+  return template
+    .split("\n")
+    .map((l) => {
+      const m = ITEM.exec(l);
+      const hit = m ? ticked.get(key(m[3])) : undefined;
+      return hit ? `${m![1]}${hit}` : l;
+    })
+    .join("\n");
+}

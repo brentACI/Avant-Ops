@@ -10,6 +10,8 @@ import { saveRecord } from "./records";
 import type { SheetsDb } from "./sheets";
 
 export type NoteTopic = (typeof PRODUCT_NOTE_TOPICS)[number];
+import { mergeTicks } from "./checklist";
+
 type Row = Record<string, CellValue>;
 
 export function skuFamily(sku: string): string {
@@ -128,14 +130,14 @@ export function launchSiblings(rows: Row[], sku: string): Row[] {
 
 /**
  * The launch checklist a SKU shares with its launch group (Brent, 2026-12-11: colors launched together
- * share one; later colors can be their own group). This SKU's saved text wins, then the first sibling's,
- * then the steps from Settings.
+ * share one; later colors can be their own group). The steps always come from Settings; ticks come from
+ * this SKU's saved copy, else the first sibling's, wherever a step's wording still matches.
  */
 export function groupChecklist(rows: Row[], sku: string, defaultBody: string): { body: string; siblings: string[] } {
   const own = rows.find((r) => r.sku === sku);
   const kin = launchSiblings(rows, sku);
   const saved = [own, ...kin].map((r) => String(r?.launchChecklist ?? "")).find(Boolean);
-  return { body: saved || defaultBody, siblings: kin.map((r) => String(r.sku)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) };
+  return { body: saved ? mergeTicks(saved, defaultBody) : defaultBody, siblings: kin.map((r) => String(r.sku)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) };
 }
 
 export interface DraftGroup {
@@ -144,24 +146,31 @@ export interface DraftGroup {
   products: { sku: string; name: string }[];
   /** The shared launch checklist (saved ticks, or the steps from Settings). */
   body: string;
+  /** The earliest Target Launch in the group, "" when none is set. */
+  targetLaunch: string;
+  /** "Draft" when any product in the group is Draft, else "Concept". */
+  stage: "Concept" | "Draft";
 }
 
 /**
- * Draft products paired by Launch Group, each with its shared launch checklist (Brent, 2026-12-11:
+ * Concept and Draft products paired by Launch Group, each with its shared launch checklist (Brent, 2026-12-11:
  * the Product Developer Notes tab lists every draft above the notes). Products with no group stand alone.
  * Named groups come first, A–Z, then lone products by SKU.
  */
 export function draftLaunchGroups(rows: Row[], defaultBody: string): DraftGroup[] {
   const byKey = new Map<string, DraftGroup>();
   const sorted = rows
-    .filter((r) => r.status === "Draft" && String(r.sku ?? "").trim())
+    .filter((r) => (r.status === "Draft" || r.status === "Concept") && String(r.sku ?? "").trim())
     .sort((a, b) => String(a.sku).localeCompare(String(b.sku), "en", { numeric: true }));
   for (const r of sorted) {
     const sku = String(r.sku).trim();
     const group = String(r.launchGroup ?? "").trim();
     const key = group ? `g:${group.toLowerCase()}` : `s:${sku}`;
-    const g = byKey.get(key) ?? { group, products: [], body: groupChecklist(rows, sku, defaultBody).body };
+    const g: DraftGroup = byKey.get(key) ?? { group, products: [], body: groupChecklist(rows, sku, defaultBody).body, stage: "Concept", targetLaunch: "" };
+    const t = String(r.targetLaunch ?? "").slice(0, 10);
+    if (t && (!g.targetLaunch || t < g.targetLaunch)) g.targetLaunch = t;
     g.products.push({ sku, name: String(r.name ?? "") });
+    if (r.status === "Draft") g.stage = "Draft";
     byKey.set(key, g);
   }
   return [...byKey.values()].sort(
