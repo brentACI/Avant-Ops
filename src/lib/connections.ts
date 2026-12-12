@@ -236,7 +236,7 @@ export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
         const st = await qb.status();
         if (st === "no-keys") return { state: "off", detail: "No QuickBooks app keys yet.", fix: "Paste the Client ID and Secret from developer.intuit.com below." };
         if (st === "not-connected") return { state: "warn", detail: "App keys saved, but not connected to your QuickBooks company yet.", fix: "Click Connect QuickBooks below and sign in to Intuit." };
-        return { state: "ok", detail: `Connected to ${await qb.ping()}. Read only (reports and company info).` };
+        return { state: "ok", detail: `Connected to ${await qb.ping()}. Reads reports and transactions; writes only categories you approve on Finance → Transactions.` };
       }),
     );
   }

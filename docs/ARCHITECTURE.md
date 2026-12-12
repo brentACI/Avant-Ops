@@ -32,6 +32,7 @@ Cloud Scheduler ──> Cloud Run job avant-ops-jobs (same image, `node jobs.cjs
 | `src/lib/reports.ts` | Pure daily/weekly report math and email HTML, same rules as the old scripts. |
 | `src/lib/jobs/*` | The scheduled jobs (sync, reports) and `runJob`, which logs every run to the Job Runs tab. |
 | `src/lib/track17.ts`, `src/lib/tracking.ts` | 17TRACK client (v2.4, webhook at `/api/tracking/17track` on the connector service) and the Shipment Tracking table: desk tickets and PO shipments. |
+| `src/lib/qb-transactions.ts`, `src/lib/qb-api.ts` | Finance → Transactions: QuickBooks history as examples, uncategorized queue, suggestions (history, then Claude), approved category written back (the only QuickBooks write; Purchase and Deposit only). |
 | `src/lib/cogs-sync.ts` | COGS vs Shopify unit cost comparison. |
 | `src/lib/mail.ts` | Gmail sender (keyless domain-wide delegation). |
 | `src/lib/services.ts`, `src/lib/demo-shopify.ts` | Shopify and mail for server code; a pretend store and outbox in demo mode. |

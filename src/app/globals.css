@@ -1207,3 +1207,19 @@ a.card:hover::after { color: var(--red-2); }
   .quick-add > * { flex: 1 1 100%; }
   .shoot-tick { font-size: 16px; }
 }
+
+/* Finance → Transactions (QuickBooks categorizing) */
+.qb-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.qb-txns td { vertical-align: top; }
+.qb-txns tr.selected td { background: #fbf3f4; }
+.qb-txns td.num.ok { color: #1e6b31; }
+.qb-cat { max-width: 260px; }
+.pill.conf-high { background: #e3f3e6; color: #1e6b31; }
+.pill.conf-medium { background: #fff3d6; color: #7a5a00; }
+.pill.conf-low { background: #fbe3e5; color: #930519; }
+.qb-rules { margin-top: 24px; }
+.qb-playbook { width: 100%; font: inherit; font-size: 13px; }
+a.strong { font-weight: 600; text-decoration: underline; }
+.small-tabs a { font-size: 14px; }
+.qb-txns td.qb-nowrap { white-space: nowrap; }
+.qb-txns td.qb-why { white-space: normal; min-width: 220px; max-width: 360px; }
