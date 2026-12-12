@@ -12,23 +12,59 @@ import { GapSectionForm, type GapRow } from "@/components/GapSectionForm";
 import type { CellValue } from "@/schema/types";
 import { CostPushForm } from "@/components/CostPushForm";
 import { SheetError } from "@/components/SheetError";
+import Link from "next/link";
+import { findProductDataGaps } from "@/lib/product-data-gaps";
 
-export const metadata: Metadata = { title: "Gaps vs Shopify" };
+export const metadata: Metadata = { title: "Gaps" };
 
-/** Where the app and Shopify disagree (Brent, 2026-12-11): COGS (with push), then read-only sections. */
+/** Gaps (Brent, 2026-12-11/12): missing product data in the app, then where the app and Shopify disagree. */
 export default function ShopifyGapsPage() {
   return (
     <section>
-      <h1>Gaps vs Shopify</h1>
+      <h1>Gaps</h1>
       <ProductsNav active="/products/shopify-costs" />
+      <Suspense fallback={<p className="muted">Reading products…</p>}>
+        <ProductData />
+      </Suspense>
       <p className="muted">
-        Compares each active product in this app with the same SKU in Shopify, live. The app is the source of truth: fix the app&apos;s values
+        Below, each active product in this app is compared with the same SKU in Shopify, live. The app is the source of truth: fix the app&apos;s values
         right here, then push them to Shopify, ticked rows or a whole section at a time. Every save and push asks first.
       </p>
       <Suspense fallback={<p className="muted">Reading Shopify… (takes a few seconds)</p>}>
         <Gaps />
       </Suspense>
     </section>
+  );
+}
+
+/** Active products missing vendor, unit cost, unit barcode or case qty. No Shopify call. */
+async function ProductData() {
+  let rows;
+  try {
+    rows = findProductDataGaps((await getDb().readTable(products)).map((r) => r.values));
+  } catch (e) {
+    return <SheetError error={e} />;
+  }
+  return (
+    <>
+      <h2 id="product-data" className="gap-head">Product data <span className={`pill ${rows.length ? "pill-overdue" : "pill-closed"}`}>{rows.length ? `${rows.length} product${rows.length === 1 ? "" : "s"}` : "Complete"}</span></h2>
+      {rows.length ? (
+        <table className="grid compact">
+          <thead><tr><th>SKU</th><th>Name</th><th>Missing</th></tr></thead>
+          <tbody>
+            {rows.map((g) => (
+              <tr key={g.sku}>
+                <td><Link className="po-link" href={`/products/${encodeURIComponent(g.sku)}`}>{g.sku}</Link></td>
+                <td>{g.name}</td>
+                <td className="warn small">{g.missing.join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="ok">Every active product has a vendor, unit cost, unit barcode and case qty.</p>
+      )}
+    </>
   );
 }
 
@@ -72,7 +108,7 @@ async function Gaps() {
   return (
     <>
       <nav className="gap-jump small">
-        Jump to: <a href="#cogs">COGS ({mismatches.length})</a>
+        Jump to: <a href="#product-data">Product data</a> · <a href="#cogs">COGS ({mismatches.length})</a>
         {GAP_SECTIONS.map((s) => <span key={s}> · <a href={`#${slug(s)}`}>{s} ({gaps.sections[s].length})</a></span>)}
       </nav>
 

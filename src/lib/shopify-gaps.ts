@@ -1,5 +1,5 @@
 /**
- * Gaps vs Shopify (Brent, 2026-12-11): where a product's data in the app and the same SKU in Shopify
+ * Gaps page, Shopify part (Brent, 2026-12-11): where a product's data in the app and the same SKU in Shopify
  * disagree, or one side is blank. The app is the source of truth: gaps can be pushed to Shopify one section
  * at a time (ticked rows, or all in a section, never every section at once).
  * Sections: retail price, barcode, tariff code & origin, weight. COGS has its own push form.

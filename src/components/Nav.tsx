@@ -29,7 +29,7 @@ const PRODUCTS_SUBS: Sub[] = [
   { href: "/products", label: "Products", perm: "products.view" },
   { href: "/products/issues", label: "Issues", perm: "products.view", badge: "asap" },
   { href: "/products/notes", label: "Product Developer Notes", perm: "products.view" },
-  { href: "/products/shopify-costs", label: "Gaps vs Shopify", perm: "products.view", badge: "gaps" },
+  { href: "/products/shopify-costs", label: "Gaps", perm: "products.view", badge: "gaps" },
   { href: "/vendors", label: "Vendors", perm: "vendors.view" },
 ];
 // The sidebar shows the open section's pages under it (the pages keep their own tabs too).
