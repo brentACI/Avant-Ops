@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { changeLog, poLines, products, PO_STATUSES, PO_EDITABLE_FIELDS } from "@/schema/db";
 import { driveLister, drivePdfFetcher, driveWriter, folderIdOf, specAttachments } from "@/lib/production-docs";
 import { skuFamily } from "@/lib/product-notes";
-import { buildPoLines, nextPoNumber, outstanding, poShared, poShipping, receiveAllChanges, splitShipping, type NewLineInput } from "@/lib/po";
+import { freezeOnOrder, buildPoLines, nextPoNumber, outstanding, poShared, poShipping, receiveAllChanges, splitShipping, type NewLineInput } from "@/lib/po";
 import { syncLeadTimes } from "@/lib/po-sync";
 import { createRecords, saveRecordEdits } from "@/lib/records";
 import { getDb } from "@/lib/sheets";
@@ -148,8 +148,10 @@ export async function setPoStatus(_prev: ActionResult | null, form: FormData): P
 
   const failed: string[] = [];
   const batch: { record: SheetRecord; changes: Record<string, CellValue> }[] = [];
+  const today = todayIso();
   for (const line of toChange) {
-    batch.push({ record: line, changes: { status } });
+    // Turning Ordered freezes the order date, expected arrival, lead time and unit cost.
+    batch.push({ record: line, changes: { status, ...(status === "Ordered" ? freezeOnOrder(line.values, today) : {}) } });
   }
   try {
     const warning = await saveLines(user.email, batch);
@@ -215,7 +217,10 @@ export async function receivePo(_prev: ActionResult | null, form: FormData): Pro
     const after = { ...line.values, ...changes };
     const left = outstanding(after).total;
     const got = ["usReceived", "nlReceived", "officeReceived"].some((k) => Number(after[k] ?? 0) > 0);
-    if (got) changes.receivedDate = today;
+    if (got) {
+      changes.receivedDate = today;
+      if (!line.values.firstReceivedDate) changes.firstReceivedDate = today;
+    }
     const status = String(line.values.status ?? "");
     if (got && left === 0 && status !== "Received" && status !== "Closed") {
       changes.status = "Received";
@@ -225,6 +230,7 @@ export async function receivePo(_prev: ActionResult | null, form: FormData): Pro
       // Partly received: open (Ordered), so its remaining units still count as incoming.
       changes.status = "Ordered";
       expected.status = line.values.status;
+      Object.assign(changes, freezeOnOrder(line.values, today));
     }
     if (left > 0 && got) partial++;
     batch.push({ record: line, changes: changes });
@@ -390,7 +396,7 @@ export async function receiveAllAndClose(_prev: ActionResult | null, form: FormD
   const batch: { record: SheetRecord; changes: Record<string, CellValue> }[] = [];
   for (const line of lines) {
     const rcv = receiveAllChanges(line.values);
-    const changes: Record<string, CellValue> = { ...rcv, status: "Closed", ...(Object.keys(rcv).length ? { receivedDate: today } : {}) };
+    const changes: Record<string, CellValue> = { ...rcv, status: "Closed", ...(Object.keys(rcv).length ? { receivedDate: today, ...(line.values.firstReceivedDate ? {} : { firstReceivedDate: today }) } : {}) };
     const expected: Record<string, CellValue> = { status: line.values.status };
     for (const k of Object.keys(rcv)) expected[k] = line.values[k] ?? null;
     batch.push({ record: line, changes: changes });

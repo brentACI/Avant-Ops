@@ -60,7 +60,7 @@ describe("SheetsDb", () => {
     const [first] = await db.readTable(poLines);
     expect(first.values.sku).toBe("1028-RED");
     await db.updateField(poLines, first, "notes", "hi");
-    expect(sheet.writes).toEqual([{ range: "'PO Lines'!G2", values: [["hi"]] }]); // notes: seventh from the end
+    expect(sheet.writes).toEqual([{ range: "'PO Lines'!L2", values: [["hi"]] }]); // notes: twelfth from the end
   });
 
   it("refuses to write when a row moved", async () => {

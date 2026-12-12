@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { updatePoLine, type ActionResult } from "@/app/po/actions";
-import { expectedLabel, fmtMoney, lineTotals, outstanding, receivedQty } from "@/lib/po";
+import { actualLead, expectedLabel, fmtMoney, lineTotals, outstanding, receivedQty } from "@/lib/po";
 import type { CellValue } from "@/schema/types";
 
 type Values = Record<string, CellValue>;
@@ -48,6 +48,10 @@ export function LineEditor({
           Order qty {totals.orderQty} · Subtotal {fmtMoney(totals.subtotal)} · Shipping share {fmtMoney(typeof values.shippingCost === "number" ? values.shippingCost : 0)} · Landed {fmtMoney(totals.landed)} ·
           Expected {expectedLabel(totals)}
           {totals.overridden && totals.calculatedArrival && <> · calculated {totals.calculatedArrival}</>}
+          {typeof values.orderedDate === "string" && values.orderedDate && (
+            <> · Ordered {values.orderedDate}{values.expectedAtOrder ? `, expected then ${values.expectedAtOrder}` : ""}{typeof values.unitCostAtOrder === "number" && values.unitCostAtOrder !== values.unitCost ? `, cost then ${fmtMoney(values.unitCostAtOrder)}` : ""}</>
+          )}
+          {actualLead(values) && <> · Arrived after {actualLead(values)!.days} days{actualLead(values)!.lateBy ? ` (${actualLead(values)!.lateBy! > 0 ? `${actualLead(values)!.lateBy} late` : `${-actualLead(values)!.lateBy!} early`})` : ""}</>}
           {receivedQty(values) > 0 && <> · Received {receivedQty(values)} of {totals.orderQty}{outstanding(values).total > 0 ? `, ${outstanding(values).total} to come` : ""}</>}
         </div>
       </div>

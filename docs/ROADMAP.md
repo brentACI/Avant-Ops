@@ -432,6 +432,13 @@ Shared drive "Avant Products" → "Production Documents": one folder per SKU fam
 - Stale spec warning: a change to a spec field (name, vendor, barcodes, case qty, origin, HS code, weight, dimensions) after the spec's last edit shows on the product page and in the PO email result.
 - Next: Claude spec-vs-product check (reads the deck, compares UPC, vendor, materials).
 
+### PO freeze on Ordered (shipped 2026-12-11)
+
+- When a PO line turns Ordered it freezes: Ordered Date, Expected Arrival (at order), Lead Time at Order, Unit Cost at Order (migration 0012). Product lead time and cost changes no longer reach ordered lines; expected arrival counts from the order date with the frozen lead time.
+- First Received Date is kept (the last received date still updates), so actual lead time = order date to first delivery.
+- Line cards show "Ordered …, expected then …" and "Arrived after N days (X late/early)".
+- Next: a lead time report (expected vs actual and average per product) and the weighted shipping split (approximate, from unit weight; no carton data yet).
+
 ### Later
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags

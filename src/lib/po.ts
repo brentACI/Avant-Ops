@@ -43,11 +43,13 @@ export function lineTotals(v: Values): PoLineTotals {
   const subtotal = cents(orderQty * num(v.unitCost));
   const landed = cents(subtotal + num(v.shippingCost));
   const lead = v.leadTimeDays;
-  const calculatedArrival =
-    typeof v.dateCreated === "string" && typeof lead === "number" ? addDays(v.dateCreated, lead) : null;
+  // Once ordered, the clock starts on the order date with the lead time frozen then.
+  const start = typeof v.orderedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.orderedDate) ? v.orderedDate : v.dateCreated;
+  const frozenLead = typeof v.leadTimeAtOrder === "number" ? v.leadTimeAtOrder : lead;
+  const calculatedArrival = typeof start === "string" && typeof frozenLead === "number" ? addDays(start, frozenLead) : null;
   const override = typeof v.expectedOverride === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.expectedOverride) ? v.expectedOverride : null;
   const expectedArrival = override ?? calculatedArrival;
-  const effectiveLeadDays = expectedArrival && typeof v.dateCreated === "string" ? daysBetween(v.dateCreated, expectedArrival) : null;
+  const effectiveLeadDays = expectedArrival && typeof start === "string" ? daysBetween(start, expectedArrival) : null;
   return { orderQty, subtotal, landed, expectedArrival, calculatedArrival, overridden: !!override, effectiveLeadDays };
 }
 
@@ -230,7 +232,8 @@ export function supplierLines(v: Values): { name: string; lines: string[] } {
   return { name, lines };
 }
 
-const OPEN = new Set(["Draft", "Quote Requested", "Ordered"]);
+/** Lines still being planned: they follow their product's lead time. Ordered lines are frozen. */
+const OPEN = new Set(["Draft", "Quote Requested"]);
 
 /**
  * Open PO lines whose lead time no longer matches their product's Lead Time (days). A PO line's
@@ -265,4 +268,31 @@ export function receiveAllChanges(v: Record<string, CellValue>): Record<string, 
     if ((v[rcv] ?? null) !== want && !(want === null && v[rcv] === "")) out[rcv] = want;
   }
   return out;
+}
+
+/**
+ * What a line freezes when it turns Ordered (Brent, 2026-12-11): the order date, the expected arrival
+ * then, its lead time and unit cost. Empty when already frozen, so re-ordering never overwrites it.
+ */
+export function freezeOnOrder(v: Values, today: string): Record<string, CellValue> {
+  if (typeof v.orderedDate === "string" && v.orderedDate) return {};
+  const lead = typeof v.leadTimeDays === "number" ? v.leadTimeDays : null;
+  const at = lineTotals({ ...v, orderedDate: today, leadTimeAtOrder: lead });
+  return {
+    orderedDate: today,
+    expectedAtOrder: at.expectedArrival,
+    leadTimeAtOrder: lead,
+    unitCostAtOrder: typeof v.unitCost === "number" ? v.unitCost : null,
+  };
+}
+
+/** Actual lead time of a received line: order date to first delivery, and how late vs. expected at order. */
+export function actualLead(v: Values): { days: number; lateBy: number | null } | null {
+  const from = typeof v.orderedDate === "string" && v.orderedDate ? v.orderedDate : null;
+  const to = typeof v.firstReceivedDate === "string" && v.firstReceivedDate ? v.firstReceivedDate : null;
+  if (!from || !to) return null;
+  const days = daysBetween(from, to);
+  if (days === null) return null;
+  const exp = typeof v.expectedAtOrder === "string" && v.expectedAtOrder ? daysBetween(v.expectedAtOrder, to) : null;
+  return { days, lateBy: exp };
 }
