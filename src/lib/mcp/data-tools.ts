@@ -16,7 +16,8 @@ import { EDIT_PERMISSION, prepareNew, RecordAccessError, saveEditable, setUpDocs
 import { addNote } from "@/lib/sales";
 import { getColumn, sameValue, validateValue } from "@/lib/schema";
 import type { SheetsDb } from "@/lib/sheets";
-import { bills, fulfillmentCharges, fulfillmentInvoiceLines, inventoryInputs, monthlyReports, poEvents, poSuggestions, productIssues } from "@/schema/db";
+import { updateFeedback, type FeedbackStatus } from "@/lib/feedback";
+import { bills, feedback, fulfillmentCharges, fulfillmentInvoiceLines, inventoryInputs, monthlyReports, poEvents, poSuggestions, productIssues } from "@/schema/db";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 
 type Values = Record<string, CellValue>;
@@ -25,7 +26,7 @@ type Args = Record<string, unknown>;
 export class DataInputError extends Error {}
 
 /** How a section can be changed: through the generic record code, or one of the two special cases. */
-type Writer = { kind: "record"; key: EditableTableKey } | { kind: "inventory" } | { kind: "comments" };
+type Writer = { kind: "record"; key: EditableTableKey } | { kind: "inventory" } | { kind: "comments" } | { kind: "feedback" };
 
 export interface Section {
   id: string;
@@ -55,16 +56,19 @@ export const SECTIONS: Section[] = [
   { id: "fulfillment_invoice_lines", table: fulfillmentInvoiceLines, view: "finance.view", about: "3PL fulfillment invoice lines" },
   { id: "fulfillment_charges", table: fulfillmentCharges, view: "finance.view", about: "3PL fulfillment charges per order" },
   { id: "monthly_reports", table: monthlyReports, view: "finance.view", about: "Monthly finance reports" },
+  // Admins work the feature/bug log from Claude too: set Status (Done, Won't do...) and the admin note.
+  { id: "feedback", table: feedback, view: "users", about: "Feedback log: feature ideas and bugs from the + button (status, admin note)", writer: { kind: "feedback" } },
 ];
 
 const INVENTORY_FIELDS = ["usPreBooks", "nlPreBooks", "orderMultiple", "notes"] as const;
 
-const editPerm = (w: Writer): Permission => (w.kind === "record" ? EDIT_PERMISSION[w.key] : w.kind === "inventory" ? "inventory.edit" : "products.edit");
+const editPerm = (w: Writer): Permission => (w.kind === "record" ? EDIT_PERMISSION[w.key] : w.kind === "inventory" ? "inventory.edit" : w.kind === "feedback" ? "users" : "products.edit");
 /** Fields this section lets Claude set. */
 export function editableFields(s: Section): readonly string[] {
   if (!s.writer) return [];
   if (s.writer.kind === "inventory") return INVENTORY_FIELDS;
   if (s.writer.kind === "comments") return ["issueId", "text"];
+  if (s.writer.kind === "feedback") return ["status", "note"];
   return EDITABLE_TABLES[s.writer.key].fields;
 }
 const canEdit = (s: Section, u: Asker) => !!s.writer && u.can(editPerm(s.writer));
@@ -161,7 +165,7 @@ export function listSections(u: Asker): string {
   return [
     "Sections you can use (pass the id as \"section\"):",
     ...list.map((s) => {
-      const how = canEdit(s, u) ? (s.writer?.kind === "comments" ? "read, add" : s.writer?.kind === "inventory" ? "read, change" : "read, change, add") : "read";
+      const how = canEdit(s, u) ? (s.writer?.kind === "comments" ? "read, add" : s.writer?.kind === "inventory" || s.writer?.kind === "feedback" ? "read, change" : "read, change, add") : "read";
       return `- ${s.id} (${how}): ${s.about}`;
     }),
     "describe_section shows a section's fields; find_records searches it; get_record reads one record.",
@@ -230,6 +234,16 @@ export async function updateRecord(db: SheetsDb, a: Args, u: Asker): Promise<str
   const note = typeof a.add_note === "string" ? a.add_note.trim() : "";
   const today = todayIso();
 
+  if (s.writer.kind === "feedback") {
+    const rec = findOne(await visibleRows(db, s, u), s.table, id);
+    const status = String(changes.status ?? rec.values.status ?? "New") as FeedbackStatus;
+    const text = "note" in changes ? String(changes.note ?? "") : String(rec.values.note ?? "");
+    const merged = note ? (text ? `${note}\n${text}` : note) : text;
+    if (status === rec.values.status && merged === String(rec.values.note ?? "")) return `Nothing to change on ${rec.values.id}.`;
+    await updateFeedback(db, String(rec.values.id), status, merged);
+    return `Saved ${rec.values.id}: ${status}${merged ? `, note "${merged.slice(0, 80)}"` : ""}.`;
+  }
+
   if (s.writer.kind === "inventory") {
     for (const k of ["usPreBooks", "nlPreBooks", "orderMultiple"]) {
       const v = changes[k];
@@ -269,6 +283,7 @@ export async function updateRecord(db: SheetsDb, a: Args, u: Asker): Promise<str
 
 export async function addRecords(db: SheetsDb, a: Args, u: Asker): Promise<string> {
   const s = section(a, u);
+  if (s.writer?.kind === "feedback") throw new DataInputError("New feedback comes from the + button in the app; here you can set Status and the admin note with update_record.");
   if (!s.writer || s.writer.kind === "inventory") throw new DataInputError(`${s.id} can't be added to through Claude${s.writer ? "; use update_record with the SKU (it makes the row if it's missing)" : ""}.`);
   if (!u.can(editPerm(s.writer))) return "Your Avant HQ role can't add to this section. Ask an admin for Edit access.";
   if (!Array.isArray(a.records) || !a.records.length) throw new DataInputError('"records" must be a list of objects.');
