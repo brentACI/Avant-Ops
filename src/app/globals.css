@@ -938,3 +938,6 @@ html[data-busy] .busy-bar { opacity: 1; }
 .recipients h3 { margin: 0 0 4px; }
 .recipient-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--line); }
 .recipient-row > span:first-child { min-width: 220px; font-weight: 600; }
+
+.search-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+.search-row input[type="search"] { flex: 1 1 320px; max-width: 520px; }

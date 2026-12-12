@@ -339,6 +339,12 @@ Steps:
 
 ### 23. PO email workflow (added 2026-12-11; first pass shipped)
 
+> **Flag (Brent, 2026-12-11): POs go out from po@, never support@.** Before anyone emails a PO to a
+> vendor, a `po@avantclimbing.com` Workspace user exists, is a "Send mail as" alias in Brent's Gmail, and
+> is set as `PO_MAIL_FROM` (docs/SETUP.md §13). Built: until `PO_MAIL_FROM` is set, "Email PO to vendor"
+> is off, and the app refuses a support@ (or customer service) address for POs. Vendor replies to po@
+> are forwarded to Brent's mailbox so the inbox pass still sees them.
+
 **Shipped (2026-12-11):** each PO has a **Timeline** (new "PO Events" tab): Sent, Confirmed, Deposit paid,
 Ready, Balance paid, Shipped (tracking), Received, plus dated **notes** with who added them. **Email PO to
 vendor** sends the PO as an HTML email from the app's mailbox, signed by the sender, with the reply

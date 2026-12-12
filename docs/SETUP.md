@@ -292,6 +292,25 @@ curl -s https://avant-hq-connector-1099317411441.us-west1.run.app/.well-known/oa
 To cut someone off, change their role under Users (takes effect on their next call). To sign everyone
 out, paste a new signing key.
 
+## 13. PO mailbox (po@, for emailing POs to vendors)
+
+POs must not go out from support@. "Email PO to vendor" stays off until this is done.
+
+1. **Create the user.** Admin console → Directory → Users → Add new user → `po@avantclimbing.com`
+   (first name "Avant", last name "Purchasing"). It needs a Gmail license so the app can send as it.
+2. **Replies reach Brent.** Admin console → Apps → Google Workspace → Gmail → Routing → the same
+   recipient address map used for support@ → add `po@avantclimbing.com` → `brent@avantclimbing.com`.
+   The inbox pass (vendor replies lane) then sees vendor replies in Brent's mailbox.
+3. **Reply as po@ from Brent's Gmail.** Brent's Gmail → Settings → Accounts → Send mail as → Add another
+   email address → `po@avantclimbing.com` (keep "Treat as an alias"), then click the verification link
+   (it arrives through the forward).
+4. **Tell the app.** The domain-wide delegation from §7 already covers every user in the domain, so
+   nothing changes there. Set the address on the service:
+   ```
+   gcloud run services update avant-ops --region us-west1 --update-env-vars PO_MAIL_FROM=po@avantclimbing.com
+   ```
+   The PO page then shows "From po@avantclimbing.com" next to Email PO to vendor.
+
 ## 14. Wise (draft payments)
 
 HQ only drafts transfers; you approve and pay each one in Wise. It never funds a transfer.

@@ -40,7 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </form>
         </header>
         <UpdateBar />
-        <UndoListener />
+        <Suspense fallback={null}>
+          <UndoListener />
+        </Suspense>
         <Suspense fallback={null}>
           <DraftKeeper />
         </Suspense>

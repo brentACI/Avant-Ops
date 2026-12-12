@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { poLines, products, vendors } from "@/schema/db";
 import { PoTimeline } from "@/components/PoTimeline";
+
 import { readSuggestions } from "@/lib/po-suggest";
 import { decidePoSuggestion } from "../actions";
 import { eventsFor, lateSteps, milestoneDates, paidOn, readPoEvents } from "@/lib/po-timeline";
@@ -18,9 +19,14 @@ import { PoDetailsForm } from "@/components/PoDetailsForm";
 import { PoReceiveAllButton } from "@/components/PoReceiveAllButton";
 import { PoShipheroButton } from "@/components/PoShipheroButton";
 import { usLines } from "@/lib/shiphero-po";
-import { shipheroReady } from "@/lib/services";
+import { getPoMailer, shipheroReady } from "@/lib/services";
 import { PoCloseForm, PoReceiveForm } from "@/components/PoReceiveForm";
 import type { SheetRecord } from "@/schema/types";
+
+const poMailFrom = () => {
+  const p = getPoMailer();
+  return p.mailer ? { from: p.address, off: "" } : { from: "", off: p.reason };
+};
 
 export default function PoDetailPage({ params }: PageProps<"/po/[poNumber]">) {
   return (
@@ -199,6 +205,7 @@ async function Timeline({ poNumber, vendor, total, canEdit, inShiphero }: { poNu
       total={total}
       canEdit={canEdit}
       vendorEmail={vendorEmails(v).join(", ")}
+      poMail={poMailFrom()}
       inShiphero={inShiphero}
       today={today}
     />
