@@ -2,10 +2,9 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, poSuggestions, csTickets, fulfillmentCharges, fulfillmentInvoiceLines, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, licenseDeals, shops, vendors } from "@/schema/db";
+import { DB_TABLES, poSuggestions, csTickets, fulfillmentCharges, fulfillmentInvoiceLines, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, licenseDeals, shops, shopifyInventory, vendors } from "@/schema/db";
 import { previousWeeks, shiftDate } from "./reports";
 import { todayIso } from "./forms";
-import { inventorySync } from "@/schema/legacy";
 import { MemorySheet } from "./memory-sheet";
 import type { TableSchema } from "@/schema/types";
 import type { CellValue } from "@/schema/types";
@@ -120,7 +119,7 @@ export function demoSheet(): MemorySheet {
     { id: "PN-3", family: "1026", topic: "Timeline", at: "2026-12-01T17:20:00Z", by: "Brent", byEmail: "demo@avantclimbing.com", text: "Goal: launched by March 2027. CNY runs Feb 5–20, so the brush ships in January." },
     { id: "PN-4", family: "1026", topic: "Testing", at: "2026-12-10T22:05:00Z", by: "Mantas", byEmail: "mantas@avantclimbing.com", text: "Samples in. Bristles hold shape after 50 cam cleanings; wiregate spring a bit stiff." },
   ]);
-  tabs[inventorySync.tab] = tab(inventorySync, inv);
+  tabs[shopifyInventory.tab] = tab(shopifyInventory, inv.map((r) => ({ ...r, syncedAt: r.updatedAt })));
   tabs[csTickets.tab] = tab(csTickets, demoTickets().map(rowFromTicket));
   const ful = demoFulfillment();
   tabs[fulfillmentCharges.tab] = tab(fulfillmentCharges, ful.charges);

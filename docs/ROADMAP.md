@@ -586,11 +586,8 @@ under that name (vendors see the version in the file and on the cover); the live
 nothing is published yet, and the email result says so. A deck edited after its last publish shows
 "edited after V3 was published" on the card and tile. HQ lists every published version with links; the
 PDFs live in Drive.
-**Folder tidy (2026-12-12, one time):** a pop-up only Brent sees offers "Apply": 98 renames and moves across
-23 families that bring Production Documents to the template (old ARCHIVE / Vendor Comments / Design Files
-folders renamed, loose files moved in, live decks into 01 Specs without a version in the name, versioned
-PDFs into 01 Specs/Published). Plan in src/data/docs-tidy-plan.json, code in src/lib/docs-tidy.ts; nothing
-is deleted, files that moved since are skipped, and it can be pressed again safely. Remove both once applied. Decided: **no parts library** (more complicated than it's worth), and the app says
+**Folder tidy (2026-12-12, one time, applied by Brent):** 98 renames and moves across 23 families brought
+Production Documents to the template. Nothing deleted. It ran as the first one-time admin action (below). Decided: **no parts library** (more complicated than it's worth), and the app says
 "production specifications", never "spec deck". The plan below is the original review; steps 2 (parts library
 and BOM in HQ) and the "Update" half of step 3 are dropped for now.
 
@@ -794,6 +791,14 @@ Nothing changes until the key is pasted.
 
 Later: move a PO's expected arrival with the carrier ETA; a red PO badge when the carrier says delivered
 but nothing is received; ocean freight (container or bill of lading numbers) likely stays a manual ETA.
+
+### One-time admin actions (convention, Brent 2026-12-12)
+
+Any one-time admin change (a Drive tidy, a data fix, a bulk rename) is **temp-coded, not built into the app**:
+a file in src/one-time/ (an `OneTimeAction`: owners, title, summary, every change listed, `run()`), one line in
+src/one-time/index.ts. Its owner gets a pop-up anchored under the notifications bell with Apply or "Not now,
+don't ask again"; the outcome is saved in their prefs (`oneTime.<id>`) so it never shows again. No new page,
+no menu item. Delete the file and its registry line once it has run. First use: the Production Documents tidy.
 
 ### Later
 - Concept products without a SKU: placeholder IDs, "No SKU yet", and an "Assign SKU" button that renames the product and carries its notes and issues (only while it has no POs).

@@ -4,7 +4,7 @@
  * - Cloud Scheduler → Cloud Run job `avant-ops-jobs` (scripts/jobs.ts), on a schedule
  * - the Jobs page (/admin/jobs), "Run now"
  */
-import { jobRuns } from "@/schema/db";
+import { jobRuns, SETTING_DEFS } from "@/schema/db";
 import type { SheetsDb } from "../sheets";
 import type { Mailer } from "../mail";
 import type { ShopifyClient } from "../shopify";
@@ -21,11 +21,19 @@ import { alertJobFailed, alertOnChange, failingFromSummary, runChecks, summarize
 import { readSettings } from "../records";
 import type { BackupStore } from "../backup";
 
-const alertTo = async (db: SheetsDb) =>
-  String((await readSettings(db)).values["alerts.to"] ?? "")
+/**
+ * Where error alerts go: Settings → alerts, or the built-in default (admin@) when the settings can't be
+ * read. That is exactly when an alert matters most (the database is down), so it must never come back empty.
+ */
+export async function alertTo(db: SheetsDb): Promise<string[]> {
+  const fallback = String(SETTING_DEFS.find((d) => d.key === "alerts.to")?.default ?? "");
+  const raw = await readSettings(db).then((s) => String(s.values["alerts.to"] ?? ""), () => fallback);
+  const list = (raw || fallback)
     .split(/[,;\s]+/)
     .map((e) => e.trim())
     .filter((e) => e.includes("@"));
+  return list.length ? list : fallback.split(/[,;\s]+/).filter((e) => e.includes("@"));
+}
 
 /** True if the last logged run of this job failed (so its failure was already emailed). */
 export async function previouslyFailed(db: SheetsDb, job: string): Promise<boolean> {
@@ -175,6 +183,11 @@ export interface JobDeps {
   poMailer?: Mailer | null;
   /** 17TRACK (live package tracking): null until the API key is pasted. */
   track17?: () => Promise<import("../track17").Track17Client | null>;
+  /**
+   * Takes this job's run-at-a-time lock: a release function, or null when another run holds it.
+   * Unset (tests, demo) = no lock. If taking the lock itself fails, the job runs anyway.
+   */
+  lock?: (job: JobName) => Promise<(() => Promise<void>) | null>;
 }
 
 /** When the last backup was saved, from the Job Runs log (it can run alone or inside the morning run). */
@@ -288,10 +301,31 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
   }
 }
 
-/** Runs a job and logs it. Never throws: the result says how it went. */
-export async function runJob(name: JobName, deps: JobDeps, trigger: string): Promise<{ ok: boolean; summary: string }> {
+/**
+ * Runs a job and logs it. Never throws: the result says how it went. `logged` is false when the Job Runs
+ * row couldn't be written (then nothing in the app knows the run happened).
+ */
+export async function runJob(name: JobName, deps: JobDeps, trigger: string): Promise<{ ok: boolean; summary: string; logged: boolean }> {
   const started = new Date();
   let ok = true;
+  let logged = false;
+  let summary = "";
+  // One run at a time per job (cs-triage every 5 minutes can outlast its slot; "Check inbox now" can
+  // land on top of a scheduled run). The second one steps aside instead of doubling Claude calls and emails.
+  const release = deps.lock ? await deps.lock(name).catch(() => () => Promise.resolve()) : () => Promise.resolve();
+  // Nothing ran, so nothing to log or retry.
+  if (!release) return { ok: true, summary: `Skipped: "${JOBS[name].title}" is already running.`, logged: true };
+  try {
+    ({ ok, summary, logged } = await runLogged(name, deps, started, trigger));
+  } finally {
+    await release().catch(() => undefined);
+  }
+  return { ok, summary, logged };
+}
+
+async function runLogged(name: JobName, deps: JobDeps, started: Date, trigger: string): Promise<{ ok: boolean; summary: string; logged: boolean }> {
+  let ok = true;
+  let logged = false;
   let summary: string;
   try {
     if (name === "morning") {
@@ -349,8 +383,9 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
         summary: summary.slice(0, 2000),
       },
     ]);
+    logged = true;
   } catch (e) {
     summary += ` (Job Runs log failed: ${e instanceof Error ? e.message : String(e)})`;
   }
-  return { ok, summary };
+  return { ok, summary, logged };
 }

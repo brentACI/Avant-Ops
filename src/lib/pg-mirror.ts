@@ -30,11 +30,17 @@ export async function migrate(pool: Pool): Promise<string[]> {
   const ran: string[] = [];
   for (const m of MIGRATIONS) {
     if (done.has(m.id)) continue;
-    await inTransaction(pool, async (c) => {
+    // Two instances can start at once after a deploy (or the web app and the morning job): the lock
+    // makes the second wait, then see the migration is done instead of failing on it.
+    const applied = await inTransaction(pool, async (c) => {
+      await c.query("select pg_advisory_xact_lock(hashtext('avant-hq-migrations'))");
+      const r = await c.query(`select 1 from ${q(MIGRATIONS_TABLE)} where id = $1`, [m.id]);
+      if (r.rowCount) return false;
       await c.query(m.sql);
       await c.query(`insert into ${q(MIGRATIONS_TABLE)} (id) values ($1)`, [m.id]);
+      return true;
     });
-    ran.push(m.id);
+    if (applied) ran.push(m.id);
   }
   return ran;
 }

@@ -10,7 +10,7 @@ import { UpdateBar } from "@/components/UpdateBar";
 import { FeedbackFab } from "@/components/FeedbackFab";
 import { ClickOutside } from "@/components/ClickOutside";
 import { TableZoom } from "@/components/TableZoom";
-import { DocsTidyNotice } from "@/components/DocsTidyNotice";
+import { OneTimeNotice } from "@/components/OneTimeNotice";
 import "./globals.css";
 
 
@@ -57,7 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <TableZoom />
         <Suspense fallback={null}>
-          <DocsTidyNotice />
+          <OneTimeNotice />
         </Suspense>
         <Suspense fallback={null}>
           <FeedbackFab />
