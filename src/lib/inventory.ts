@@ -19,11 +19,16 @@
  *                              with cycle days A 60 / B 90 / C 180 and multiple 25 units (per-SKU override)
  *   Ship by                  = Sea if lead time ≥ 90 days, else Air
  *
+ * New products (launch-sales.ts): "90-day sales / 90" becomes units since the sales start ÷ days since
+ * it, and tiers use that rate × 90. Under 7 days of real sales the SKU is "New, low data": the
+ * suggestion is held for review (heldSuggestion) and it's left out of stockout risk.
+ *
  * All the numbers above are Settings, defaulting to the old sheet's values. Pure, so it's unit tested.
  */
 import type { CellValue } from "@/schema/types";
 import { OPEN_PO_STATUSES } from "@/schema/db";
 import { outstanding } from "./po";
+import { dailyRate, isLowData, salesDaysOf, WINDOW_DAYS } from "./launch-sales";
 
 type Values = Record<string, CellValue>;
 export type Region = "us" | "nl";
@@ -48,7 +53,18 @@ export interface RegionStock {
   openPo: number;
   preBooks: number;
   available: number;
+  /** Units sold in the sales window: the last 90 days, or since the sales start for a new product. */
   sales90: number;
+  /** Days the sales cover: 90, fewer for a new product, 0 when it has no real sale yet. */
+  salesDays: number;
+  /** YYYY-MM-DD the sales count from for a new product; "" = the normal rolling 90 days. */
+  salesStart: string;
+  /** Units per day used by every number below. */
+  daily: number;
+  /** Under a week of real sales (or none yet): suggestion held, no stockout alert. */
+  lowData: boolean;
+  /** What the formula would suggest for a low-data SKU, for review; 0 otherwise. */
+  heldSuggestion: number;
   /** Units on POs with status Ordered (in production or on the way); a subset of openPo. */
   inTransit: number;
   /** (current + in transit − pre-books) / daily sales. */
@@ -117,32 +133,42 @@ function regionStock(
   inTransit: number,
   preBooks: number,
   sales90: number,
+  salesDays: number,
+  salesStart: string,
   lead: number,
   tier: Tier,
   multiple: number,
   s: InventorySettings,
 ): RegionStock {
-  const daily = sales90 / 90;
+  const daily = dailyRate(sales90, salesDays);
+  const selling = daily > 0;
+  const lowData = isLowData(salesDays);
   const available = current + openPo - preBooks;
-  const daysOfInventory = sales90 > 0 ? available / daily : NO_SALES_DAYS;
-  const daysToStockout = sales90 > 0 ? current / daily : NO_SALES_DAYS;
-  const daysWithTransit = sales90 > 0 ? (current + inTransit - preBooks) / daily : NO_SALES_DAYS;
+  const daysOfInventory = selling ? available / daily : NO_SALES_DAYS;
+  const daysToStockout = selling ? current / daily : NO_SALES_DAYS;
+  const daysWithTransit = selling ? (current + inTransit - preBooks) / daily : NO_SALES_DAYS;
   const daysUntilOrder = daysOfInventory - lead;
-  const due = sales90 > 0 && daysUntilOrder <= s.orderWindowDays;
+  const due = selling && daysUntilOrder <= s.orderWindowDays;
   const need = (lead + s.cycle[tier] + s.safetyDays) * daily - available;
+  const suggested = due ? ceilingTo(Math.max(0, need), multiple) : 0;
   return {
     current,
     openPo,
     preBooks,
     available,
     sales90,
+    salesDays,
+    salesStart,
+    daily,
+    lowData,
+    heldSuggestion: lowData ? suggested : 0,
     inTransit,
     daysWithTransit,
     daysOfInventory,
     daysToStockout,
     daysUntilOrder,
     tier,
-    suggested: due ? ceilingTo(Math.max(0, need), multiple) : 0,
+    suggested: lowData ? 0 : suggested,
     shipBy: lead >= s.seaLeadDays ? "Sea" : "Air",
   };
 }
@@ -163,8 +189,10 @@ export function planInventory(
     if (!sku || String(inv.status ?? "Active").toLowerCase() !== "active") return false;
     return bySku.get(sku)?.status !== "Discontinued";
   });
-  const usTiers = abcTiers(active.map((i) => n(i.usSales90)), s.tierA, s.tierB);
-  const nlTiers = abcTiers(active.map((i) => n(i.nlSales90)), s.tierA, s.tierB);
+  // Tiers compare 90-day-equivalent sales, so a new product's short window isn't penalised.
+  const days = (i: Values) => salesDaysOf(i.salesDays);
+  const usTiers = abcTiers(active.map((i) => dailyRate(n(i.usSales90), days(i)) * WINDOW_DAYS), s.tierA, s.tierB);
+  const nlTiers = abcTiers(active.map((i) => dailyRate(n(i.nlSales90), days(i)) * WINDOW_DAYS), s.tierA, s.tierB);
 
   return active.map((inv, k) => {
     const sku = String(inv.sku);
@@ -174,6 +202,8 @@ export function planInventory(
     const multiple = n(input?.orderMultiple) > 0 ? n(input?.orderMultiple) : s.roundTo;
     const po = open.get(sku) ?? { us: 0, nl: 0 };
     const tr = transit.get(sku) ?? { us: 0, nl: 0 };
+    const sd = days(inv);
+    const start = String(inv.salesStart ?? "");
     return {
       sku,
       name: String(p?.name ?? inv.name ?? ""),
@@ -182,8 +212,8 @@ export function planInventory(
       caseQty: typeof p?.caseQty === "number" && p.caseQty > 0 ? p.caseQty : null,
       cogs: typeof p?.cogs === "number" ? p.cogs : null,
       orderMultiple: multiple,
-      us: regionStock(n(inv.usAvailable), po.us, tr.us, n(input?.usPreBooks), n(inv.usSales90), lead, usTiers[k], multiple, s),
-      nl: regionStock(n(inv.nlAvailable), po.nl, tr.nl, n(input?.nlPreBooks), n(inv.nlSales90), lead, nlTiers[k], multiple, s),
+      us: regionStock(n(inv.usAvailable), po.us, tr.us, n(input?.usPreBooks), n(inv.usSales90), sd, start, lead, usTiers[k], multiple, s),
+      nl: regionStock(n(inv.nlAvailable), po.nl, tr.nl, n(input?.nlPreBooks), n(inv.nlSales90), sd, start, lead, nlTiers[k], multiple, s),
     };
   });
 }
@@ -216,8 +246,8 @@ export function inventorySettings(values: Record<string, string>): InventorySett
  * A selling SKU whose stock, counting units in transit (Ordered POs), runs out before a new order
  * could arrive: within its lead time, or within the Settings threshold when one is set.
  */
-export function atStockoutRisk(r: Pick<RegionStock, "sales90" | "daysWithTransit">, leadTimeDays: number, s: Pick<InventorySettings, "stockoutRiskDays">): boolean {
-  return r.sales90 > 0 && r.daysWithTransit < (s.stockoutRiskDays ?? leadTimeDays);
+export function atStockoutRisk(r: Pick<RegionStock, "sales90" | "daysWithTransit"> & { lowData?: boolean }, leadTimeDays: number, s: Pick<InventorySettings, "stockoutRiskDays">): boolean {
+  return r.sales90 > 0 && !r.lowData && r.daysWithTransit < (s.stockoutRiskDays ?? leadTimeDays);
 }
 
 /** Words for the rule, for labels. */

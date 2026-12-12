@@ -521,6 +521,11 @@ export const shopifyInventory: TableSchema = {
     { key: "usSales90", header: "US Fulfilled 90 Day Sales", type: "number" },
     { key: "nlSales90", header: "NL Fulfilled 90 Day Sales", type: "number" },
     { key: "otherSales90", header: "Other Fulfilled 90 Day Sales", type: "number" },
+    // New products (launch-sales.ts): the sales columns above then count from this date, not 90 days.
+    // Blank = the normal rolling 90 days.
+    { key: "salesStart", header: "Sales Start", type: "string", addedLater: true },
+    // Days the sales columns cover: 90 normally, fewer after a launch, 0 = no real sale yet.
+    { key: "salesDays", header: "Sales Days", type: "number", addedLater: true },
     { key: "updatedAt", header: "Stock Updated At", type: "string" },
     { key: "syncedAt", header: "Synced At", type: "string" },
   ],

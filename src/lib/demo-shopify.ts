@@ -10,7 +10,8 @@ import { demoFulfillment } from "./demo-fulfillment";
 export interface DemoStore {
   locations: { id: string; name: string }[];
   items: { sku: string; title: string; status: string; inventoryItemId: string; cost: number | null; us: number; nl: number }[];
-  fulfilled: { sku: string; qty: number; locationId: string; createdAt: string }[];
+  /** Shipped lines. `price` is the line total after discounts (default: a paid sale); `email`/`tags`/`test` mark samples and tests. */
+  fulfilled: { sku: string; qty: number; locationId: string; createdAt: string; price?: number; email?: string; tags?: string[]; test?: boolean }[];
   orders: ShopifyOrder[];
   /** Older orders (15 days to ~2 years back), only for the monthly report. */
   history?: ShopifyOrder[];
@@ -68,6 +69,8 @@ export function demoStore(now = new Date()): DemoStore {
       { sku: "1016", qty: 300, locationId: nl, createdAt: day(40) },
       { sku: "1025", qty: 287, locationId: us, createdAt: day(50) },
       { sku: "1025", qty: 160, locationId: nl, createdAt: day(50) },
+      // Older sales (before the 90-day window): these products aren't new launches.
+      ...["1001", "1002", "1004", "1016", "1025"].map((sku) => ({ sku, qty: 1, locationId: us, createdAt: day(200) })),
     ],
     orders: [
       order(day(1), null, "US", [["1004", "LRS Chest Harness", 2, 119.9], ["1001", "Quick-Fire Cam Release (3 Pack)", 1, 14.95]]),
@@ -173,10 +176,26 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
       } else if (q.includes("fulfillments(")) {
         data = {
           orders: page(
-            store.fulfilled.map((f) => ({
-              cancelledAt: null,
-              fulfillments: [{ status: "SUCCESS", location: { id: f.locationId }, fulfillmentLineItems: { nodes: [{ quantity: f.qty, lineItem: { sku: f.sku } }] } }],
-            })),
+            store.fulfilled
+              .filter((f) => {
+                const v = String(variables.query ?? "");
+                const from = v.match(/created_at:>=(\S+)/)?.[1];
+                const before = v.match(/created_at:<(\S+)/)?.[1];
+                const sku = v.match(/sku:"([^"]+)"/)?.[1];
+                return (!from || f.createdAt >= from) && (!before || f.createdAt < before) && (!sku || f.sku === sku);
+              })
+              .map((f) => {
+                const price = (f.price ?? f.qty * 10).toFixed(2);
+                return {
+                  createdAt: f.createdAt,
+                  cancelledAt: null,
+                  test: f.test ?? false,
+                  tags: f.tags ?? [],
+                  email: f.email ?? "customer@example.com",
+                  totalPriceSet: { shopMoney: { amount: price } },
+                  fulfillments: [{ status: "SUCCESS", location: { id: f.locationId }, fulfillmentLineItems: { nodes: [{ quantity: f.qty, lineItem: { sku: f.sku, discountedTotalSet: { shopMoney: { amount: price } } } }] } }],
+                };
+              }),
           ),
         };
       } else if (q.includes("fulfillment_status") || String(variables.query ?? "").includes("fulfillment_status")) {

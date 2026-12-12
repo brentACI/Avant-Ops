@@ -455,6 +455,7 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .target-launch { margin: 0 0 6px; }
 .target-launch.late strong { color: var(--red); }
 .pill-concept { background: #ece8f5; color: #4b3b78; }
+.pill-low-data { margin-left: 6px; background: #fff3d6; color: #7a5200; white-space: nowrap; }
 /* "New version is live" bar after a deploy. */
 .update-bar { position: sticky; top: 0; z-index: 50; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 12px; background: var(--charcoal); color: #fff; font-weight: 600; }
 .update-bar button { padding: 4px 14px; }

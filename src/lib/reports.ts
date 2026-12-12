@@ -20,6 +20,7 @@ import { outstanding } from "./po";
 import type { CellValue } from "@/schema/types";
 import type { ShopifyOrder } from "./shopify";
 import type { Kpis } from "./kpis";
+import { dailyRate, isLowData, salesDaysOf } from "./launch-sales";
 
 type Values = Record<string, CellValue>;
 
@@ -168,12 +169,15 @@ export function lowCoverAlerts(stock: Values[], poLines: Values[], thresholdDays
     if (!sku) continue;
     const name = String(r.name ?? "");
     const inc = incoming.get(sku) ?? { us: 0, nl: 0 };
+    // New products count sales from their launch (launch-sales.ts); under a week is too thin to alert on.
+    const salesDays = salesDaysOf(r.salesDays);
+    if (isLowData(salesDays)) continue;
     for (const [list, avail, sales, inco] of [
       [us, num(r.usAvailable), num(r.usSales90), inc.us],
       [nl, num(r.nlAvailable), num(r.nlSales90), inc.nl],
     ] as const) {
       if (sales <= 0) continue;
-      const days = (avail / sales) * 90;
+      const days = avail / dailyRate(sales, salesDays);
       if (days < thresholdDays) list.push({ sku, name, available: avail, incoming: inco, sales90: sales, days });
     }
   }
