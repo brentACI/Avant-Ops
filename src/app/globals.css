@@ -970,3 +970,11 @@ html[data-busy] .busy-bar { opacity: 1; }
 .lic-deal { margin: 14px 0 6px; }
 .lic-deal h3 { margin: 0 0 6px; }
 .lic-total { margin: 6px 0 2px; }
+
+/* "Capture screen" on the + button: drag a box over a frozen picture of the page. */
+.fab-capture { align-self: flex-start; padding: 4px 10px; font-size: 13px; }
+.capture-overlay { position: fixed; inset: 0; z-index: 2000; cursor: crosshair; background-repeat: no-repeat; background-position: 0 0; touch-action: none; user-select: none; }
+.capture-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .35); pointer-events: none; }
+.capture-box { position: absolute; background-repeat: no-repeat; outline: 2px solid #fff; box-shadow: 0 0 0 3px var(--red-2); pointer-events: none; }
+.capture-hint { position: absolute; z-index: 1; top: 14px; left: 50%; transform: translateX(-50%); background: var(--charcoal); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); pointer-events: none; max-width: calc(100vw - 40px); text-align: center; }
+.capture-cancel { position: absolute; z-index: 1; top: 12px; right: 14px; }
