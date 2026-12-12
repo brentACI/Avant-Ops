@@ -128,9 +128,10 @@ async function counts(user: AppUser): Promise<Partial<Record<Badge, number>>> {
   };
 }
 
-export async function Nav() {
-  const user = await getAppUser().catch(() => null);
-  if (!user) return <nav />;
+export type NavData = { total: number; items: NavEntry[] };
+
+/** The menu items and badge counts this person sees. Also served to the menu's own refresh (app/nav-actions.ts). */
+export async function navData(user: AppUser): Promise<NavData> {
   const n = await counts(user);
   const items = ITEMS.filter((i) => user.can(i.perm) || (i.orPerm && user.can(i.orPerm)));
   const badge = (b: Badge | undefined) => {
@@ -157,7 +158,14 @@ export async function Nav() {
       .then((xs) => xs.filter((x) => x.status === "open" && x.bucket === "Needs you").length)
       .catch(() => 0);
     entries.unshift({ href: "/my-gmail", label: "My Gmail", count: needs || undefined, countTitle: needs ? `${needs} email(s) that need you` : undefined, subs: [] });
-    return <NavMenu total={total + needs} items={entries} />;
+    return { total: total + needs, items: entries };
   }
-  return <NavMenu total={total} items={entries} />;
+  return { total, items: entries };
+}
+
+export async function Nav() {
+  const user = await getAppUser().catch(() => null);
+  if (!user) return <nav />;
+  const { total, items } = await navData(user);
+  return <NavMenu total={total} items={items} />;
 }
