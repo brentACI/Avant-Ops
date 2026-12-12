@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { getCurrentUser } from "@/lib/user";
 import { getDb } from "@/lib/sheets";
-import { getShopify } from "@/lib/services";
+import { getFiles, getShopify } from "@/lib/services";
+import { MAX_FILE_BYTES, safeName, validPath } from "@/lib/files";
 import { saveRecord } from "@/lib/records";
 import { bills, licenseDeals, products, vendors } from "@/schema/db";
 import { readBills } from "@/lib/bills";
@@ -94,5 +95,45 @@ export async function royaltyBillAction(_prev: LicResult | null, form: FormData)
     return { ok: true, message: `$${r.royalty.toFixed(2)} royalty for ${period.label} added to Invoices to pay.`, at: Date.now() };
   } catch (e) {
     return { ok: false, message: `Couldn't add the bill: ${msg(e)}` };
+  }
+}
+
+const DOC_TYPES = /^(application\/pdf|image\/(png|jpeg|gif|webp|heic)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+)|text\/plain)$/;
+
+/** Attaches the signed contract or other papers to a deal (file storage, licensing/<deal>/). */
+export async function uploadDealFilesAction(_prev: LicResult | null, form: FormData): Promise<LicResult> {
+  const user = await getCurrentUser("finance.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow Finance changes." };
+  const id = String(form.get("id") ?? "");
+  if (!/^[\w-]+$/.test(id)) return { ok: false, message: "Which deal?" };
+  const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) return { ok: false, message: "Pick a file first." };
+  const bad = files.find((f) => !DOC_TYPES.test(f.type) || f.size > MAX_FILE_BYTES);
+  if (bad) return { ok: false, message: `${bad.name} isn't a PDF, image, Word or text file under 15 MB.` };
+  const store = getFiles();
+  if (!store) return { ok: false, message: "File storage isn't set up yet (SETUP §11)." };
+  try {
+    for (const f of files) await store.put(`licensing/${id}/${safeName(f.name)}`, Buffer.from(await f.arrayBuffer()), f.type);
+    refresh();
+    return { ok: true, message: `Saved ${files.length} file${files.length === 1 ? "" : "s"}.`, at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: `Couldn't save: ${msg(e)}` };
+  }
+}
+
+/** Removes one file from a deal (after a confirm on the page). */
+export async function removeDealFileAction(_prev: LicResult | null, form: FormData): Promise<LicResult> {
+  const user = await getCurrentUser("finance.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow Finance changes." };
+  const path = String(form.get("path") ?? "");
+  if (!path.startsWith("licensing/") || !validPath(path)) return { ok: false, message: "Unknown file." };
+  const store = getFiles();
+  if (!store) return { ok: false, message: "File storage isn't set up yet." };
+  try {
+    await store.remove(path);
+    refresh();
+    return { ok: true, message: "Removed.", at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: `Couldn't remove: ${msg(e)}` };
   }
 }

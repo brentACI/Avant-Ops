@@ -55,3 +55,11 @@ describe("licensing", () => {
     expect(periodRange("2026-02", "2026-12-12").to).toBe("2026-02-28");
   });
 });
+
+describe("deal files", () => {
+  it("allows licensing/<deal>/<file> paths only", async () => {
+    const { validPath } = await import("@/lib/files");
+    expect(validPath("licensing/LIC-1/Signed-contract.pdf")).toBe(true);
+    expect(validPath("licensing/../secret.pdf")).toBe(false);
+  });
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { addDealAction, editDealAction, royaltyBillAction, type LicResult } from "@/app/finance/licensing/actions";
+import { addDealAction, editDealAction, removeDealFileAction, royaltyBillAction, uploadDealFilesAction, type LicResult } from "@/app/finance/licensing/actions";
 
 const Status = ({ s }: { s: LicResult | null }) => (s ? <span className={s.ok ? "ok small" : "fail small"} role="status"> {s.message}</span> : null);
 
@@ -81,5 +81,33 @@ export function RoyaltyBillButton({ id, period, label, disabled }: { id: string;
       <button type="submit" className="secondary" disabled={pending}>{pending ? "Adding…" : `Add ${label} royalty to Invoices to pay`}</button>
       <Status s={state} />
     </form>
+  );
+}
+
+export function DealFileUpload({ id }: { id: string }) {
+  const [state, action, pending] = useActionState<LicResult | null, FormData>(uploadDealFilesAction, null);
+  return (
+    <form key={state?.ok ? state.at : "up"} action={action} className="inline-form deal-upload">
+      <input type="hidden" name="id" value={id} />
+      <input type="file" name="files" multiple accept=".pdf,.doc,.docx,.txt,image/*" aria-label="Contract or other files" />
+      <button type="submit" className="secondary" disabled={pending}>{pending ? "Uploading…" : "Upload"}</button>
+      <Status s={state} />
+    </form>
+  );
+}
+
+export function RemoveDealFile({ path, name }: { path: string; name: string }) {
+  const [state, action, pending] = useActionState<LicResult | null, FormData>(removeDealFileAction, null);
+  if (state?.ok) return null;
+  return (
+    <details className="inline-confirm">
+      <summary className="plain-link small" aria-label={`Remove ${name}`}>remove</summary>
+      <form action={action} className="inline-form">
+        <input type="hidden" name="path" value={path} />
+        <span className="small">Remove {name} for good?</span>
+        <button type="submit" className="secondary" disabled={pending}>{pending ? "Removing…" : "Yes, remove"}</button>
+        <Status s={state} />
+      </form>
+    </details>
   );
 }

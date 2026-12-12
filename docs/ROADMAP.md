@@ -528,6 +528,9 @@ No forecast input: historicals only (Brent). A product with no Target Launch who
 is more than a week in gets one Shopify lookup to tell a slow seller from a new one.
 Code: src/lib/launch-sales.ts; Shopify Inventory tab gains Sales Start and Sales Days.
 
+**Contract files (2026-12-12):** each deal holds its signed contract and related papers (upload in
+the deal row; Finance only). Later, only if more deals come: contract templates generated in HQ.
+
 ### 28. iPhone app (added 2026-12-11)
 
 Brent definitely wants an iPhone app: **all of HQ** on the phone, not just notes. What makes it worth
