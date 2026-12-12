@@ -55,5 +55,6 @@ Cloud Scheduler ──> Cloud Run job avant-ops-jobs (same image, `node jobs.cjs
 
 - If someone edits the DB sheet by hand, the app still works (it finds columns by header), but the
   change isn't in the Change Log. Keep people on view access.
-- The IAP email header is trusted because Cloud Run only accepts traffic through IAP
-  (`--no-allow-unauthenticated --iap`). Verifying the signed `x-goog-iap-jwt-assertion` is on the roadmap.
+- Sign-in: in production the app checks IAP's signed token (`x-goog-iap-jwt-assertion`, src/lib/iap.ts):
+  Google's signature, issuer, expiry and this service's audience. The plain email header must agree with it.
+  Emergency switch if IAP ever changes its token: set `IAP_JWT=off` on the service (header only, as before).

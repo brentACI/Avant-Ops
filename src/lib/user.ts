@@ -12,6 +12,7 @@
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { allowedDomain } from "./config";
+import { iapJwtRequired, verifiedIapEmail } from "./iap";
 import { buildMatrix, parseRoles, parseViewAs, permissionsFor, resolveRoles, VIEW_AS_COOKIE, viewAsRoles, type AccessMatrix, type Permission, type UserRow, type ViewAs } from "./access";
 import type { Role } from "@/schema/db";
 
@@ -44,9 +45,14 @@ export async function getSignedInEmail(): Promise<string | null> {
   // The Claude connector service runs WITHOUT IAP, so anyone could send IAP's header there: never trust it.
   if (process.env.MCP_ONLY === "1") return null;
   const h = await headers();
-  const email =
-    parseIapEmail(h.get("x-goog-authenticated-user-email")) ??
-    (process.env.NODE_ENV !== "production" ? (process.env.DEV_USER_EMAIL ?? null) : null);
+  const headerEmail = parseIapEmail(h.get("x-goog-authenticated-user-email"));
+  if (iapJwtRequired()) {
+    // Production: IAP's signed token decides; the plain header must agree with it.
+    const signed = await verifiedIapEmail(h.get("x-goog-iap-jwt-assertion"));
+    if (!signed || (headerEmail && headerEmail !== signed)) return null;
+    return isAllowed(signed) ? signed : null;
+  }
+  const email = headerEmail ?? (process.env.NODE_ENV !== "production" ? (process.env.DEV_USER_EMAIL ?? null) : null);
   return email && isAllowed(email) ? email : null;
 }
 
