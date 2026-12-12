@@ -14,5 +14,7 @@ export async function Nav() {
   if (!user) return <nav />;
   await io(); // today's date
   const { total, items } = await pageNavData(user);
-  return <NavMenu total={total} items={items} />;
+  // The session clock is for Brent only (the My Gmail owner), never while viewing as someone else.
+  const timer = !!(await myGmailOwner().catch(() => null));
+  return <NavMenu total={total} items={items} timer={timer} />;
 }

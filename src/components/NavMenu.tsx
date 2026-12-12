@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { refreshNav } from "@/app/nav-actions";
 import { notifications, type NavEntry } from "@/lib/nav-notifications";
+import { SessionTimer } from "@/components/SessionTimer";
 
 export type { NavEntry };
 
@@ -41,7 +42,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const MIN_GAP_MS = 15_000;
 const POLL_MS = 3 * 60_000;
 
-export function NavMenu({ total: total0, items: items0 }: { total: number; items: NavEntry[] }) {
+export function NavMenu({ total: total0, items: items0, timer = false }: { total: number; items: NavEntry[]; timer?: boolean }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const [data, setData] = useState({ total: total0, items: items0, from: items0 });
@@ -150,6 +151,7 @@ export function NavMenu({ total: total0, items: items0 }: { total: number; items
         <span className="bell-label">Notifications</span>
         {total > 0 ? <span className="nav-badge">{total > 99 ? "99+" : total}</span> : null}
       </button>
+      {timer && <SessionTimer />}
       {bell && (
         <aside id="notif-drawer" className="notif-drawer" aria-label="Notifications">
           <div className="notif-head">
@@ -174,6 +176,11 @@ export function NavMenu({ total: total0, items: items0 }: { total: number; items
                 </ul>
               </section>
             ))
+          )}
+          {notes.some((g) => g.rows.some((r) => !r.gray)) && (
+            <Link href="/speedrun" className="button speedrun-btn" onClick={() => setBell(false)}>
+              Speedrun mode
+            </Link>
           )}
           <p className="muted small notif-foot">Red = do today. Gray = FYI.</p>
         </aside>
