@@ -25,6 +25,12 @@ export interface InventoryTableRow {
   openPo: number;
   preBooks: number | null;
   sales90: number;
+  /** 90 normally; fewer for a new product counted from its sales start; 0 = no real sale yet. */
+  salesDays: number;
+  salesStart: string;
+  /** "New, low data": under a week of real sales, so the suggestion is held for review. */
+  lowData: boolean;
+  heldSuggestion: number;
   orderMultiple: number | null;
 }
 
@@ -91,12 +97,27 @@ export function InventoryTable({
             {rows.map((r) => (
               <tr key={r.sku} className={r.suggested > 0 ? "row-order" : undefined}>
                 <td>{r.sku}</td>
-                <td className="wrap">{r.name}</td>
+                <td className="wrap">
+                  {r.name}
+                  {r.lowData && (
+                    <span className="pill pill-low-data" title={r.salesDays === 0 ? "No real customer sale yet (promo, sample and test orders don't count). Reorder suggestion held." : `Only ${r.salesDays} day${r.salesDays === 1 ? "" : "s"} of sales since ${r.salesStart}. Reorder suggestion held for your review.`}>
+                      New, low data
+                    </span>
+                  )}
+                </td>
                 {showVendor && <td className="wrap small">{r.vendor}</td>}
                 <td className="num days-left" style={heatColor(r.daysUntilOrderValue)}>{r.daysUntilOrder}</td>
                 <td className="num">{r.lead}</td>
                 <td><span className={`tier tier-${r.tier}`}>{r.tier}</span></td>
-                <td className="num">{r.suggested > 0 ? <strong>{fmt(r.suggested)} <span className="small muted-inline">(ship by {r.shipBy})</span></strong> : "0"}</td>
+                <td className="num">
+                  {r.suggested > 0 ? (
+                    <strong>{fmt(r.suggested)} <span className="small muted-inline">(ship by {r.shipBy})</span></strong>
+                  ) : r.heldSuggestion > 0 ? (
+                    <span className="muted-inline" title="Held: under a week of sales. Review before ordering.">held ({fmt(r.heldSuggestion)}?)</span>
+                  ) : (
+                    "0"
+                  )}
+                </td>
                 <td className="num">{r.daysOfInventory}</td>
                 <td className={`num ${r.stockoutBeforeLead ? "fail" : ""}`}>{r.daysToStockout}</td>
                 <td className="num">{fmt(r.available)}</td>
@@ -106,7 +127,10 @@ export function InventoryTable({
                   <input type="number" min="0" name={`pb_${r.sku}`} defaultValue={r.preBooks ?? ""} aria-label={`Pre-books for ${r.sku}`} />
                   <input type="hidden" name={`o_pb_${r.sku}`} value={r.preBooks ?? ""} />
                 </td>
-                <td className="num">{fmt(r.sales90)}</td>
+                <td className="num">
+                  {fmt(r.sales90)}
+                  {r.salesDays < 90 && r.salesDays > 0 && <span className="small muted-inline" title={`New product: sales since ${r.salesStart}, not 90 days`}> ({r.salesDays}d)</span>}
+                </td>
                 <td className="num">
                   <input type="number" min="1" name={`om_${r.sku}`} defaultValue={r.orderMultiple ?? ""} placeholder={String(defaultMultiple)} aria-label={`Order multiple for ${r.sku}`} />
                   <input type="hidden" name={`o_om_${r.sku}`} value={r.orderMultiple ?? ""} />

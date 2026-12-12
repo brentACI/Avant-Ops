@@ -640,4 +640,11 @@ alter table "bills" add column if not exists "detail" text;
 alter table "bills" add column if not exists "notified_at" text;
 `,
   },
+  {
+    id: "0021_launch_sales_window",
+    sql: `
+alter table "shopify_inventory" add column if not exists "sales_start" text;
+alter table "shopify_inventory" add column if not exists "sales_days" double precision;
+`,
+  },
 ];

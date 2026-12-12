@@ -9,6 +9,7 @@
  *   Settings → Connections (src/lib/secrets.ts); SHOPIFY_ACCESS_TOKEN env var as fallback.
  */
 import { getSecret } from "./secrets";
+import { isRealSale, type SaleOrder } from "./launch-sales";
 
 export const SHOPIFY_API_VERSION = "2026-10";
 
@@ -204,37 +205,93 @@ export interface SalesBySku {
   other: Record<string, number>;
 }
 
+interface FulfilledOrderNode {
+  createdAt: string;
+  cancelledAt: string | null;
+  test: boolean;
+  tags: string[];
+  email: string | null;
+  totalPriceSet: { shopMoney: { amount: string } } | null;
+  fulfillments: {
+    status: string;
+    location: { id: string } | null;
+    fulfillmentLineItems: { nodes: { quantity: number; lineItem: { sku: string | null; discountedTotalSet?: { shopMoney: { amount: string } } | null } }[] };
+  }[];
+}
+
+const FULFILLED_ORDER_FIELDS = `
+          createdAt
+          cancelledAt
+          test
+          tags
+          email
+          totalPriceSet { shopMoney { amount } }
+          fulfillments(first: 50) {
+            status
+            location { id }
+            fulfillmentLineItems(first: 100) { nodes { quantity lineItem { sku discountedTotalSet { shopMoney { amount } } } } }
+          }`;
+
+const money = (m: { shopMoney: { amount: string } } | null | undefined): number | null => {
+  const x = Number(m?.shopMoney?.amount);
+  return m && Number.isFinite(x) ? x : null;
+};
+
 /**
- * Units shipped per SKU in the last `days` days, bucketed by the warehouse that
- * fulfilled each line (not the destination). Same rules as the old script:
- * only SUCCESS fulfillments, cancelled orders skipped, refunds not subtracted.
+ * Orders with their shipped lines, each tagged with the warehouse that fulfilled it (not the
+ * destination). Only SUCCESS fulfillments; refunds not subtracted (same rules as the old script).
  */
-export async function fetchFulfilledSales(client: ShopifyClient, usId: string, nlId: string, since: Date): Promise<SalesBySku> {
-  const orders = await paginate<
-    {
-      cancelledAt: string | null;
-      fulfillments: { status: string; location: { id: string } | null; fulfillmentLineItems: { nodes: { quantity: number; lineItem: { sku: string | null } }[] } }[];
-    },
-    { orders: Page<never> }
-  >(
+export function toSaleOrders(nodes: FulfilledOrderNode[], usId: string, nlId: string): SaleOrder[] {
+  return nodes.map((o) => ({
+    createdAt: o.createdAt,
+    cancelledAt: o.cancelledAt,
+    test: o.test,
+    tags: o.tags ?? [],
+    email: o.email,
+    total: money(o.totalPriceSet),
+    lines: o.fulfillments
+      .filter((f) => f.status === "SUCCESS")
+      .flatMap((f) => {
+        const region = f.location?.id === usId ? ("us" as const) : f.location?.id === nlId ? ("nl" as const) : ("other" as const);
+        return f.fulfillmentLineItems.nodes
+          .filter((li) => li.lineItem?.sku)
+          .map((li) => ({ sku: String(li.lineItem.sku), quantity: li.quantity || 0, lineTotal: money(li.lineItem.discountedTotalSet), region }));
+      }),
+  }));
+}
+
+/** Orders created since `since`, with their shipped lines (for 90-day and post-launch sales). */
+export async function fetchSaleOrders(client: ShopifyClient, usId: string, nlId: string, since: Date): Promise<SaleOrder[]> {
+  const nodes = await paginate<FulfilledOrderNode, { orders: Page<never> }>(
     client,
     `query($cursor: String, $query: String!) {
       orders(first: 50, after: $cursor, query: $query) {
         pageInfo { hasNextPage endCursor }
-        nodes {
-          cancelledAt
-          fulfillments(first: 50) {
-            status
-            location { id }
-            fulfillmentLineItems(first: 100) { nodes { quantity lineItem { sku } } }
-          }
+        nodes {${FULFILLED_ORDER_FIELDS}
         }
       }
     }`,
     { query: `created_at:>=${since.toISOString()}` },
     (d) => d.orders,
   );
-  return bucketFulfilledSales(orders, usId, nlId);
+  return toSaleOrders(nodes, usId, nlId);
+}
+
+/**
+ * Whether a SKU had a real sale (see launch-sales.ts) before `before`: tells a slow seller from a
+ * new product when the product has no Target Launch. Looks at the latest 25 older orders with the SKU.
+ */
+export async function hadRealSaleBefore(client: ShopifyClient, sku: string, before: Date, sampleEmail: string): Promise<boolean> {
+  const data = await client.graphql<{ orders: { nodes: FulfilledOrderNode[] } }>(
+    `query($query: String!) {
+      orders(first: 25, query: $query, sortKey: CREATED_AT, reverse: true) {
+        nodes {${FULFILLED_ORDER_FIELDS}
+        }
+      }
+    }`,
+    { query: `sku:${JSON.stringify(sku)} created_at:<${before.toISOString()}` },
+  );
+  return toSaleOrders(data.orders?.nodes ?? [], "", "").some((o) => o.lines.some((l) => l.sku === sku && isRealSale(o, l, sampleEmail)));
 }
 
 export function bucketFulfilledSales(

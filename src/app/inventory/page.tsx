@@ -152,6 +152,10 @@ async function Inventory({ searchParams }: { searchParams: PageProps<"/inventory
       openPo: s.openPo,
       preBooks: typeof pre === "number" ? pre : null,
       sales90: s.sales90,
+      salesDays: s.salesDays,
+      salesStart: s.salesStart,
+      lowData: s.lowData,
+      heldSuggestion: s.heldSuggestion,
       orderMultiple: typeof om === "number" ? om : null,
     };
   };

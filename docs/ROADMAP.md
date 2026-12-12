@@ -512,6 +512,19 @@ upload, stored in FILES_BUCKET under notes/). A note can be just photos. Long no
 "Show more"; only the newest 8 notes show, the rest fold under "Show N older notes". **Export (zip)** on
 each family's card gives notes.md (oldest first) plus every photo, ready to hand to Claude; Markdown alone too.
 
+### Sales rate for new launches (shipped 2026-12-12)
+
+Reorder math divided 90-day sales by 90, so a product launched 20 days ago looked like a slow seller.
+Now the nightly sync gives each SKU a **sales start**: the later of its Target Launch date and its first
+real sale (a fulfilled line that isn't a Shopify test order, isn't tagged test or staff, isn't under the
+sample customer, and isn't a $0 or 100%-discounted line, so promo and test orders never start the clock).
+Under 90 days, daily rate = units shipped since the start ÷ days since the start; ABC tiers use that rate.
+Under 7 days (or no real sale yet) the product shows **New, low data** on Inventory, its suggestion is
+held ("held (N?)") and it's left out of stockout alerts. After 90 days it's the normal rolling 90 days.
+No forecast input: historicals only (Brent). A product with no Target Launch whose first sale in the window
+is more than a week in gets one Shopify lookup to tell a slow seller from a new one.
+Code: src/lib/launch-sales.ts; Shopify Inventory tab gains Sales Start and Sales Days.
+
 ### 28. iPhone app (added 2026-12-11)
 
 Brent definitely wants an iPhone app: **all of HQ** on the phone, not just notes. What makes it worth

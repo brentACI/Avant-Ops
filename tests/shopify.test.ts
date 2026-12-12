@@ -114,6 +114,28 @@ describe("nightly inventory sync", () => {
     expect(sheet.tabs["Shopify Inventory"].length).toBeGreaterThanOrEqual(3);
   });
 
+  it("counts a new product's sales from its first real sale, ignoring promo and sample orders", async () => {
+    const { db } = await freshDb();
+    const now = new Date("2026-12-12T12:00:00Z");
+    const store = demoStore(now);
+    const us = store.locations[0].id;
+    const at = (d: number) => new Date(now.getTime() - d * 86400_000).toISOString();
+    store.items.push({ sku: "2001", title: "New Thing", status: "ACTIVE", inventoryItemId: "gid://shopify/InventoryItem/2001", cost: 1, us: 40, nl: 0 });
+    await db.appendRows(settings, [{ key: "sales.sampleCustomer", value: "owner@example.com" }]);
+    store.fulfilled.push(
+      { sku: "2001", qty: 3, locationId: us, createdAt: at(40), price: 0 }, // free promo
+      { sku: "2001", qty: 2, locationId: us, createdAt: at(30), email: "owner@example.com" }, // sample box
+      { sku: "2001", qty: 1, locationId: us, createdAt: at(25), tags: ["test"] },
+      { sku: "2001", qty: 10, locationId: us, createdAt: at(20) }, // first real sale
+      { sku: "2001", qty: 10, locationId: us, createdAt: at(5) },
+    );
+    const msg = await syncInventory(db, demoShopify(store), now);
+    expect(msg).toMatch(/1 new product counted from launch/);
+    const rows = await db.readTable(shopifyInventory);
+    expect(rows.find((r) => r.values.sku === "2001")?.values).toMatchObject({ usSales90: 20, salesDays: 20, salesStart: at(20).slice(0, 10) });
+    expect(rows.find((r) => r.values.sku === "1004")?.values).toMatchObject({ usSales90: 211, salesDays: 90, salesStart: null });
+  });
+
   it("names the missing location setting when a Shopify location isn't found", async () => {
     const { db } = await freshDb();
     await db.appendRows(settings, [{ key: "shopify.nlLocation", value: "Nowhere" }]);
