@@ -554,7 +554,16 @@ what each slide is for. **"Create production specifications"** on a product page
 card copies it to the family's 01 Specs as "<Product> Production Specifications" and fills it (all of the
 family's SKUs and UPCs, case qty and barcode, origin, primary vendor's contact and addresses, author,
 date). It only shows, and only works, while the family has no production specifications yet. Needs the
-Slides API on (SETUP §15). Decided: **no parts library** (more complicated than it's worth), and the app says
+Slides API on (SETUP §15).
+**Published versions (shipped 2026-12-12):** the live deck is the working draft; version numbers only go up
+when Brent publishes. "Publish V#" (product page card and each product development tile) takes a one-line
+change note, stamps the next V and today's date on the cover, adds a Revision Log row, and saves
+"<Product> Production Specifications V3.pdf" to the family's 01 Specs/Published in Drive. The first publish
+keeps the cover's number (V1 on a new deck, V4 on an older one). PO emails attach the newest published PDF
+under that name (vendors see the version in the file and on the cover); the live deck is sent only when
+nothing is published yet, and the email result says so. A deck edited after its last publish shows
+"edited after V3 was published" on the card and tile. HQ lists every published version with links; the
+PDFs live in Drive. Decided: **no parts library** (more complicated than it's worth), and the app says
 "production specifications", never "spec deck". The plan below is the original review; steps 2 (parts library
 and BOM in HQ) and the "Update" half of step 3 are dropped for now.
 

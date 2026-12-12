@@ -167,7 +167,7 @@ const EXPORTABLE = ["application/vnd.google-apps.presentation", "application/vnd
  * Google Slides/Doc (exported to PDF). Top level of the family folder first, then subfolders.
  */
 export function pickSpec(files: DocFile[]): DocFile | null {
-  const ok = files.filter((f) => /spec/i.test(f.name) && !/sent|archive/i.test(f.path) && (f.mimeType === "application/pdf" || EXPORTABLE.includes(f.mimeType)));
+  const ok = files.filter((f) => /spec/i.test(f.name) && !/sent|archive|published/i.test(f.path) && (f.mimeType === "application/pdf" || EXPORTABLE.includes(f.mimeType)));
   // "01 Specs" first, then the top of the family folder, then anywhere else; newest first.
   const rank = (f: DocFile) => (/^01 Specs/i.test(f.path) ? 0 : f.path === "" ? 1 : 2);
   ok.sort((a, b) => rank(a) - rank(b) || b.modified.localeCompare(a.modified));
@@ -182,6 +182,10 @@ export interface SpecAttachments {
   saved: string[];
   /** Specs older than a later change to the product (see staleSpec), as "1016 (Case Qty changed 2026-04-02)". */
   stale: string[];
+  /** Families with no published version: the live deck was sent instead. */
+  unpublished: string[];
+  /** Families whose live deck changed after the version that was sent, as "1016 (sent V3; deck edited 2026-12-12)". */
+  drafts: string[];
 }
 
 /** "1016 Production Specifications - Rev 2026-12-11.pdf": the deck's last edit date tells versions apart. */
@@ -191,7 +195,8 @@ export function specFilename(spec: DocFile): string {
 }
 
 /**
- * Spec PDFs for the SKU families on a PO, for attaching to the PO email. Never throws: failures go to
+ * Production specifications PDFs for the SKU families on a PO, for attaching to the PO email: the newest
+ * published version (01 Specs/Published), else the live deck exported. Never throws: failures go to
  * `missing`. With `save`, each PDF sent is also kept in the family's "01 Specs/Sent" as "PO 85 - <file>".
  */
 export async function specAttachments(
@@ -202,25 +207,29 @@ export async function specAttachments(
   opts: { maxBytes?: number; save?: { writer: DriveWriter; poNumber: string }; log?: Parameters<typeof staleSpec>[2] } = {},
 ): Promise<SpecAttachments> {
   const maxBytes = opts.maxBytes ?? 20_000_000;
-  const out: SpecAttachments = { attachments: [], missing: [], saved: [], stale: [] };
+  const out: SpecAttachments = { attachments: [], missing: [], saved: [], stale: [], unpublished: [], drafts: [] };
   let total = 0;
   for (const fam of [...new Set(families)]) {
     try {
       const docs = await familyDocs(rootId, fam, list);
-      const spec = pickSpec(docs.files);
-      if (!spec || !docs.folder) {
+      const live = pickSpec(docs.files);
+      const pub = latestPublished(docs.files);
+      const send = pub ?? live;
+      if (!send || !docs.folder) {
         out.missing.push(fam);
         continue;
       }
-      const old = opts.log ? staleSpec(spec, fam, opts.log) : null;
+      if (!pub) out.unpublished.push(fam);
+      else if (live && live.modified > pub.modified) out.drafts.push(`${fam} (sent V${versionOf(pub.name)}; deck edited ${live.modified})`);
+      const old = opts.log ? staleSpec(send, fam, opts.log) : null;
       if (old) out.stale.push(`${fam} (${old.field} changed ${old.date})`);
-      const data = await fetchPdf(spec);
+      const data = await fetchPdf(send);
       if (total + data.length > maxBytes) {
         out.missing.push(`${fam} (too large to attach)`);
         continue;
       }
       total += data.length;
-      const filename = specFilename(spec);
+      const filename = pub ? pub.name : specFilename(send);
       out.attachments.push({ filename, mimeType: "application/pdf", content: data });
       if (opts.save) {
         try {
@@ -367,7 +376,7 @@ export async function createProductionSpecs(
   writer: SpecsWriter,
 ): Promise<{ name: string; url: string }> {
   const before = await familyDocs(rootId, family, list);
-  const existing = pickSpec(before.files);
+  const existing = pickSpec(before.files) ?? latestPublished(before.files);
   if (existing) throw new Error(`Family ${family} already has production specifications: ${existing.name}.`);
   const template = (await list(rootId)).find((f) => f.mimeType === SLIDES && f.name.trim().toLowerCase() === SPECS_TEMPLATE_NAME.toLowerCase());
   if (!template) throw new Error(`No "${SPECS_TEMPLATE_NAME}" deck at the top of the Production Documents folder.`);
@@ -405,6 +414,153 @@ export function specsWriter(): SpecsWriter {
         if (/has not been used|is disabled/i.test(m)) throw new Error("The deck was copied but its fields weren't filled: the Google Slides API is off. One time, in Cloud Shell: gcloud services enable slides.googleapis.com --project avant-ops");
         throw e;
       }
+    },
+  };
+}
+
+/**
+ * Published versions (Brent, 2026-12-12): the live deck is a draft; "Publish new version" stamps the next V
+ * number and today's date on its cover, adds a Revision Log row, and saves a PDF named
+ * "<Product> Production Specifications V3.pdf" in 01 Specs/Published. Version numbers only go up on publish,
+ * and PO emails attach the newest published PDF.
+ */
+export const PUBLISHED_FOLDER = "Published";
+
+/** The V number in a file name ("… Production Specifications V3.pdf" → 3). */
+export function versionOf(name: string): number | null {
+  const m = /\bV(\d+)\b/i.exec(name.replace(/\.pdf$/i, ""));
+  return m ? Number(m[1]) : null;
+}
+
+/** Published PDFs, newest version first. */
+export function publishedVersions(files: DocFile[]): DocFile[] {
+  return files
+    .filter((f) => /^01 Specs \/ Published$/i.test(f.path) && f.mimeType === "application/pdf" && versionOf(f.name) != null)
+    .sort((a, b) => (versionOf(b.name) ?? 0) - (versionOf(a.name) ?? 0));
+}
+export const latestPublished = (files: DocFile[]) => publishedVersions(files)[0] ?? null;
+
+/** "Clip Brush Production Specifications V2" → "Clip Brush Production Specifications V3.pdf". */
+export function publishedName(specName: string, version: number): string {
+  const base = specName.replace(/\.pdf$/i, "").replace(/\s*-\s*Rev\s+\S+$/i, "").replace(/\s+V\d+\b/i, "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  return `${base} V${version}.pdf`;
+}
+
+type SlidesText = { textElements?: { textRun?: { content?: string } }[] };
+type SlidesElement = {
+  objectId: string;
+  shape?: { text?: SlidesText };
+  table?: { columns?: number; tableRows?: { tableCells?: { text?: SlidesText }[] }[] };
+  elementGroup?: { children?: SlidesElement[] };
+};
+export interface SlidesDeck {
+  slides?: { objectId: string; pageElements?: SlidesElement[] }[];
+}
+export interface DeckInfo {
+  coverId: string;
+  /** "Production Specifications V3" exactly as on the cover. */
+  versionText: string | null;
+  version: number | null;
+  coverDate: string | null;
+  log: { id: string; columns: number; rows: string[][] } | null;
+}
+
+const textOf = (t?: SlidesText) => (t?.textElements ?? []).map((e) => e.textRun?.content ?? "").join("");
+const flat = (els: SlidesElement[] = []): SlidesElement[] => els.flatMap((e) => [e, ...flat(e.elementGroup?.children)]);
+
+/** The cover's version and date, and the Revision Log table (first row starts "Version"). */
+export function readDeck(deck: SlidesDeck): DeckInfo {
+  const slides = deck.slides ?? [];
+  const cover = slides[0];
+  const coverText = flat(cover?.pageElements).map((e) => textOf(e.shape?.text)).join("\n");
+  const vm = /Production Specifications[ \t]+V(\d+)/i.exec(coverText);
+  const dm = /\b\d{1,2}\/\d{1,2}\/\d{4}\b/.exec(coverText);
+  let log: DeckInfo["log"] = null;
+  for (const sl of slides) {
+    for (const e of flat(sl.pageElements)) {
+      const rows = (e.table?.tableRows ?? []).map((r) => (r.tableCells ?? []).map((c) => textOf(c.text).trim()));
+      if (!log && rows.length && /^version$/i.test(rows[0][0] ?? "")) log = { id: e.objectId, columns: e.table?.columns ?? rows[0].length, rows };
+    }
+  }
+  return { coverId: cover?.objectId ?? "", versionText: vm ? vm[0] : null, version: vm ? Number(vm[1]) : null, coverDate: dm ? dm[0] : null, log };
+}
+
+/** Slides API requests that stamp version `next` and today's date on the cover and add the Revision Log row. */
+export function publishRequests(info: DeckInfo, next: number, note: string, author: string, today: string): object[] {
+  const out: object[] = [];
+  const page = info.coverId ? { pageObjectIds: [info.coverId] } : {};
+  if (info.versionText && info.version !== next) {
+    out.push({ replaceAllText: { containsText: { text: info.versionText, matchCase: true }, replaceText: info.versionText.replace(/V\d+$/i, `V${next}`), ...page } });
+  }
+  const date = specDate(today);
+  if (info.coverDate && info.coverDate !== date) out.push({ replaceAllText: { containsText: { text: info.coverDate, matchCase: true }, replaceText: date, ...page } });
+  const log = info.log;
+  if (log && !log.rows.slice(1).some((r) => (r[0] ?? "").toUpperCase() === `V${next}`)) {
+    const row = log.rows.length >= 2 ? 1 : 0;
+    out.push({ insertTableRows: { tableObjectId: log.id, cellLocation: { rowIndex: row }, insertBelow: row === 0, number: 1 } });
+    [`V${next}`, date, note, author].slice(0, log.columns).forEach((text, columnIndex) => {
+      if (text) out.push({ insertText: { objectId: log.id, cellLocation: { rowIndex: 1, columnIndex }, text, insertionIndex: 0 } });
+    });
+  }
+  return out;
+}
+
+export interface SlidesApi {
+  get(presentationId: string): Promise<SlidesDeck>;
+  batchUpdate(presentationId: string, requests: object[]): Promise<void>;
+}
+
+/**
+ * Publishes the family's live deck as the next version (see PUBLISHED_FOLDER). The first publish keeps the
+ * cover's number (V1 on a new deck, V4 on an older one); after that it's the last published + 1.
+ */
+export async function publishSpecs(
+  rootId: string,
+  family: string,
+  note: string,
+  author: string,
+  today: string,
+  list: ListChildren,
+  deps: { slides: SlidesApi; fetchPdf: FetchPdf; writer: DriveWriter },
+): Promise<{ version: number; name: string }> {
+  const docs = await familyDocs(rootId, family, list);
+  const live = pickSpec(docs.files);
+  if (!live || !docs.folder) throw new Error(`Family ${family} has no production specifications yet.`);
+  if (live.mimeType !== SLIDES) throw new Error(`Publishing works on a Google Slides deck; ${live.name} isn't one.`);
+  const last = latestPublished(docs.files);
+  const info = readDeck(await deps.slides.get(live.id));
+  if (info.version == null) throw new Error(`Put "Production Specifications V1" (or the current V number) on the cover of ${live.name} first.`);
+  const next = last ? (versionOf(last.name) ?? 0) + 1 : info.version;
+  const text = note.trim() || (last ? "" : "First release");
+  if (!text) throw new Error("Add a short note on what changed in this version.");
+  const requests = publishRequests(info, next, text, author, today);
+  if (requests.length) await deps.slides.batchUpdate(live.id, requests);
+  const pdf = await deps.fetchPdf(live);
+  const specs = await childFolder(docs.folder.id, "01 Specs", list, deps.writer);
+  const folder = await childFolder(specs, PUBLISHED_FOLDER, list, deps.writer);
+  const name = publishedName(live.name, next);
+  if ((await list(folder)).some((f) => f.name === name)) throw new Error(`${name} is already published.`);
+  await deps.writer.upload(folder, name, "application/pdf", pdf);
+  return { version: next, name };
+}
+
+/** Slides API as the app's service account. */
+export function slidesApi(): SlidesApi {
+  const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/drive"] });
+  const call = async <T>(url: string, data?: object) => {
+    const client = await auth.getClient();
+    try {
+      return (await client.request<T>({ url, method: data ? "POST" : "GET", data })).data;
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      if (/has not been used|is disabled/i.test(m)) throw new Error("The Google Slides API is off. One time, in Cloud Shell: gcloud services enable slides.googleapis.com --project avant-ops");
+      throw e;
+    }
+  };
+  return {
+    get: (id) => call<SlidesDeck>(`https://slides.googleapis.com/v1/presentations/${id}?fields=slides(objectId,pageElements)`),
+    async batchUpdate(id, requests) {
+      await call(`https://slides.googleapis.com/v1/presentations/${id}:batchUpdate`, { requests });
     },
   };
 }

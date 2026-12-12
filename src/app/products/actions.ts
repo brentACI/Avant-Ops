@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/user";
 import { diffForm, INVALID, parseInput, todayIso } from "@/lib/forms";
 import { createRecords, readSettings, saveRecord, setSetting } from "@/lib/records";
 import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
-import { createSpecsFor, EDIT_PERMISSION, lookupErrors, prepareNew, saveEditable, setUpDocsFolder, stamps } from "@/lib/record-ops";
+import { createSpecsFor, publishSpecsFor, EDIT_PERMISSION, lookupErrors, prepareNew, saveEditable, setUpDocsFolder, stamps } from "@/lib/record-ops";
 import { getColumn } from "@/lib/schema";
 import { products, SETTING_DEFS } from "@/schema/db";
 import { clearDocsCache } from "@/lib/docs-cache";
@@ -177,6 +177,22 @@ export async function createSpecsAction(_prev: ActionResult | null, form: FormDa
     clearDocsCache();
     refresh();
     return { ok: true, message: `Created ${r.name} in 01 Specs.`, url: r.url };
+  } catch (e) {
+    clearDocsCache();
+    return { ok: false, message: msg(e) };
+  }
+}
+
+/** "Publish new version": the live deck becomes the next published V (cover stamped, PDF saved in Drive). */
+export async function publishSpecsAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("products.edit");
+  if (!user) return NO_USER;
+  const sku = String(form.get("sku") ?? "");
+  try {
+    const r = await publishSpecsFor(getDb(), sku, String(form.get("note") ?? ""), user.email);
+    clearDocsCache();
+    refresh();
+    return { ok: true, message: `Published V${r.version}: ${r.name} is in 01 Specs/Published. PO emails attach it from now on.` };
   } catch (e) {
     clearDocsCache();
     return { ok: false, message: msg(e) };
