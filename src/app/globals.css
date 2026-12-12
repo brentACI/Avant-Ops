@@ -641,8 +641,9 @@ a.overdue-link { color: var(--red); font-weight: 600; }
   .kpi-value { font-size: 20px; }
   .cards { grid-template-columns: 1fr; }
   /* Sub-tabs and filter chips scroll sideways instead of widening the page. */
-  .subnav { overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-  .subnav::-webkit-scrollbar { display: none; }
+  .subnav, .page-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; white-space: nowrap; touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
+  .subnav::-webkit-scrollbar, .page-tabs::-webkit-scrollbar { display: none; }
+  .page-tabs a { flex: none; padding: 8px 12px; }
   .subnav a { flex: none; padding: 10px 12px; }
   .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -14px; margin-right: -14px; padding: 0 14px; }
   .filters::-webkit-scrollbar { display: none; }
@@ -1025,7 +1026,7 @@ html[data-busy] .busy-bar { opacity: 1; }
   .launch-checklist .checklist .tick { width: 18px; height: 18px; }
 
   /* Sub-tab bars and filter chips scroll sideways only. */
-  .subnav, .filters { overflow-y: hidden; touch-action: pan-x; overscroll-behavior-x: contain; }
+  .subnav, .filters { overflow-y: hidden; touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
   .subnav { margin: 0 0 8px; }
   .subnav a { padding: 7px 10px; font-size: 14px; }
 
@@ -1233,3 +1234,16 @@ a.strong { font-weight: 600; text-decoration: underline; }
 
 /* Inside the iPhone app (the app adds .native-app): the app has its own tab bar and status bar. */
 .native-app .topbar { padding-top: 8px; }
+
+/* PO / RFQ preview: a fixed page scaled to the screen, with − / % / + (Brent, 2026-12-12). */
+.doc-pane { overflow: auto; -webkit-overflow-scrolling: touch; }
+.doc-pane-inner { width: 820px; }
+.doc-pane-inner .po-doc { width: 820px; max-width: none; box-sizing: border-box; }
+.doc-zoom { position: sticky; top: 8px; z-index: 20; display: flex; width: max-content; margin-left: auto; gap: 2px; background: #fff; border: 1px solid #cfcfca; border-radius: 999px; padding: 2px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); margin-bottom: 8px; }
+.doc-zoom button { min-height: 32px; min-width: 34px; padding: 0 8px; border-radius: 999px; background: #fff; color: var(--charcoal); font-size: 16px; line-height: 1; border: 0; }
+.doc-zoom .doc-zoom-fit { font-size: 12px; color: var(--muted); }
+@media print {
+  .doc-pane { overflow: visible; }
+  .doc-pane-inner { zoom: 1 !important; width: auto; }
+  .doc-pane-inner .po-doc { width: auto; }
+}
