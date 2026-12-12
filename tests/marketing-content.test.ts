@@ -228,3 +228,26 @@ describe("seed from Trello", () => {
     onlyKnown(s.todos, todos);
   });
 });
+
+describe("ensureContentTables", () => {
+  it("seeds each table once, and never again after it's emptied", async () => {
+    const { SheetsDb } = await import("@/lib/sheets");
+    const { FakeSheet } = await import("./fake-sheet");
+    const { ensureContentTables, resetContentTables, readTodos, SEEDED_KEY } = await import("@/lib/marketing-content");
+    const { readSettings } = await import("@/lib/records");
+    const { settings, changeLog, todos } = await import("@/schema/db");
+    process.env.AVANT_OPS_DB_SHEET_ID = "db";
+    const db = new SheetsDb(new FakeSheet({}));
+    await db.ensureTables([settings, changeLog]);
+    resetContentTables();
+    await ensureContentTables(db);
+    const seeded = await readTodos(db);
+    expect(seeded.length).toBeGreaterThan(0);
+    expect((await readSettings(db)).values[SEEDED_KEY]).toBe("cards,shoots,todos");
+    // Someone deletes every to-do, then the server restarts.
+    for (const r of [...seeded].reverse()) await db.deleteRecord(todos, r);
+    resetContentTables();
+    await ensureContentTables(db);
+    expect(await readTodos(db)).toEqual([]);
+  });
+});

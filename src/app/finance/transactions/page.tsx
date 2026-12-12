@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/user";
@@ -67,6 +68,7 @@ const view = (r: QbTxnRow): TxnView => ({
 async function Transactions({ searchParams }: { searchParams: PageProps<"/finance/transactions">["searchParams"] }) {
   const user = await getCurrentUser("finance.view");
   if (!user) return <p className="error">Your role doesn&apos;t include Finance. Ask an Avant HQ admin.</p>;
+  await io(); // live QuickBooks data, and the accounts cache reads the clock
   const canEdit = user.can("finance.edit");
   const sp = await searchParams;
   const tab = TABS.find((t) => t.id === sp.show) ?? TABS[0];

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/user";
 import { getDb } from "@/lib/sheets";
@@ -42,6 +43,7 @@ const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 async function Phones() {
   const user = await getCurrentUser();
   if (!user) return <p className="error">You don&apos;t have access to this page.</p>;
+  await io(); // live device list; the secrets cache reads the clock
   const admin = user.can("users");
   let rows, push, prefs;
   try {
