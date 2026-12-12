@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cogsMap, dealCovers, dealSkus, periodRange, royaltyBill, royaltyLinesFrom, royaltyQuery, royaltyReport, statementCsv, type LicenseDeal } from "@/lib/licensing";
+import { cogsMap, dealCovers, dealPaidSummary, dealPayments, dealSkus, periodRange, royaltyBill, royaltyLinesFrom, royaltyQuery, royaltyReport, statementCsv, type LicenseDeal } from "@/lib/licensing";
 
 const money = (a: number) => ({ shopMoney: { amount: String(a) } });
 const deal: LicenseDeal = { id: "LIC-1", licensor: "Jason Inventor", sku: "1026", ratePct: 10, startDate: "", endDate: "", note: "" };
@@ -61,5 +61,12 @@ describe("deal files", () => {
     const { validPath } = await import("@/lib/files");
     expect(validPath("licensing/LIC-1/Signed-contract.pdf")).toBe(true);
     expect(validPath("licensing/../secret.pdf")).toBe(false);
+  });
+  it("lists a deal's payments and sums what was paid", () => {
+    const b = (id: string, amount: number, status: string, paidAt = "") => ({ id, kind: "Royalty" as const, amount, status, paidAt, invoiceNumber: "", invoiceDate: id.slice(-7), currency: "USD", detail: "" });
+    const all = [b("ROY-LIC-1-2026-10", 50, "Paid", "2026-11-03T10:00:00Z"), b("ROY-LIC-1-2026-11", 40, "Wise draft"), b("ROY-LIC-1-2026-09", 30, "Paid", "2026-10-02"), b("ROY-LIC-2-2026-10", 99, "Paid", "2026-11-03"), b("NL-1", 5, "Paid")];
+    const p = dealPayments("LIC-1", all as never);
+    expect(p.map((x) => x.period)).toEqual(["2026-11", "2026-10", "2026-09"]);
+    expect(dealPaidSummary(p, "2026-12-12")).toEqual({ total: 80, lastMonth: 50, owed: 40 });
   });
 });
