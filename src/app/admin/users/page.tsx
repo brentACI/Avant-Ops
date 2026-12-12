@@ -47,6 +47,11 @@ async function Users() {
         roles allow. A person with several roles gets the most access any of them gives. Every change is logged in the Change Log.
         {envAdmins.length > 0 && <> Always admins (set on the server): {envAdmins.join(", ")}.</>}
       </p>
+      <p className="muted">
+        <strong>Roles also decide notifications.</strong> Role-based emails (like the Marketing week reminder) and checklists assigned to a
+        role go to everyone who holds that role. Admins can see everything, but they only get a role&apos;s emails if they hold that role
+        too, so add yourself to every role whose notifications you want.
+      </p>
 
       <form action={startViewAsAction} className="viewas-pick">
         <label htmlFor="viewAs">
