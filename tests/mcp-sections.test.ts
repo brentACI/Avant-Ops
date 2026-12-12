@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SheetsDb } from "@/lib/sheets";
+import { addFeedback, readFeedback } from "@/lib/feedback";
 import { changeLog, DB_TABLES, inventoryInputs, notes, productIssues, shops, vendors } from "@/schema/db";
 import { FakeSheet } from "./fake-sheet";
 import { demoShopify } from "@/lib/demo-shopify";
@@ -30,6 +31,18 @@ const call = async (c: ToolContext, name: string, args: Record<string, unknown> 
 const names = async (c: ToolContext) => ((await handleMcp({ jsonrpc: "2.0", id: 2, method: "tools/list" }, c)) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
 
 describe("connector section tools", () => {
+  it("lets admins set feedback status and note, and nobody else", async () => {
+    const c = await ctx(["home", "users"], ["Admin"]);
+    const id = await addFeedback(c.db, { kind: "Bug", text: "Ticks are tall on phones", page: "/notes", by: "Brent", byEmail: "brent@avantclimbing.com" });
+    expect((await call(c, "list_sections")).text).toContain("feedback (read, change)");
+    const up = await call(c, "update_record", { section: "feedback", id, changes: { status: "Done", note: "Fixed in PR 173." } });
+    expect(up.text).toContain(`Saved ${id}: Done`);
+    expect((await readFeedback(c.db))[0]).toMatchObject({ status: "Done", note: "Fixed in PR 173." });
+    expect((await call(c, "add_records", { section: "feedback", records: [{ text: "x" }] })).text).toMatch(/\+ button/);
+    const other = await ctx(["home", "products.view"]);
+    expect((await call(other, "find_records", { section: "feedback" })).text).toMatch(/can't open feedback/);
+  });
+
   it("offers the section tools to any signed-in role, and only the sections that role can open", async () => {
     const c = await ctx(["home", "outreach.view", "products.view"]);
     expect(await names(c)).toEqual(["list_sections", "describe_section", "find_records", "get_record", "update_record", "add_records"]);
