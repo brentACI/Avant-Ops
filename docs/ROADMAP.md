@@ -40,6 +40,7 @@ The core plan is done and live. Data lives in Cloud SQL (Postgres); the Google S
 - [ ] 1026: put the spare brush head (1026-SP1) into the Clip Brush deck as a "Spare Parts" slide (BOM letters in the bag, polybag, barcode with origin), then move the SP1 deck to 00 Archive. Spare parts share their family's deck.
 - [ ] Add "V1" after "Production Specifications" on the covers that have no number (Tech-Tether, Shoe Tethers, Gear Roll tech pack) before publishing them
 - [ ] Marketing (2026-12-12): share the "Avant Marketing Team Meeting Notes" doc with the app's service account as Viewer (for To-dos → Pull from meeting notes), then retire the Trello boards "Content Creation Flow" and "Avant Projects"
+- [ ] QuickBooks transactions (2026-12-12): in QuickBooks, Banking → Rules, add two catch-all rules at the bottom (Money out → Uncategorized Expense, Money in → Uncategorized Income, Amount greater than 0, all accounts, "Automatically confirm" on), then Finance → Transactions → "Write rules from history" once and read the rules
 - [ ] Master Production Specifications: confirm the sticker and thank-you card vendor (template uses Anhui Zehong from Flip-Stop V4; five older decks say Jiangsu Huijinxuan)
 
 ## Next
@@ -469,7 +470,7 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 - Finance → Balance sheet: QuickBooks balance sheet at each month end for the last 12 months, last column today.
 - Home (shipped 2026-12-12): a Finance row in "At a glance", third after Customer service and Marketing, Finance access only: Product sales (gross receipts, QuickBooks Total Income) and net margin (Net Income / sales), for last month and the last 12 months, from the same cached P&L. Sales cards show the change vs the month before and vs the 12 months before.
 - Read only, kept 10 minutes per server. While the Intuit app has development keys, the numbers come from a sandbox company and the page says so.
-- Later: label (categorize) bank and card transactions in HQ instead of in QuickBooks.
+- Categorize bank and card transactions in HQ: shipped 2026-12-12 as Finance → Transactions (phase 34).
 
 ### Production documents (shipped 2026-12-11)
 
@@ -839,6 +840,30 @@ notes" can read it (until then, paste the Action Items). Then retire the two Tre
 
 Later: pull the meeting notes automatically after each meeting; post dates on a calendar view; link a content
 card to its Air asset preview; Trello-style labels if the team misses them.
+
+### 34. QuickBooks transactions: categorize in HQ (added and first pass shipped 2026-12-12)
+
+Brent: a Transactions tab under Finance for all accounts, Claude pre-fills the category, Brent approves or
+changes it, like the CS desk. Learn from all past years.
+
+- **Limit:** QuickBooks' API can't read or accept the bank feed's For Review list. So the feed adds every
+  transaction to an uncategorized account (two catch-all bank rules with auto-confirm, Brent's to-do above)
+  and HQ fixes the category. Which accounts count as uncategorized: Settings → QuickBooks transactions.
+- **Learning:** every categorized expense, deposit and bill line since 2015 (Settings, qb.historyFrom) is
+  read into "QB Category History", rebuilt weekly; approvals are added at once. A payee (or bank text) that
+  went to one account at least 80% of the time is suggested straight from history; the rest go to Claude
+  with the chart of accounts, the categorizing rules, the most similar past transactions and HQ hints
+  (vendors, Wise bills, PO deposits and balances, royalties, 3PL). "Write rules from history" has Claude
+  write the rules (a playbook, like the CS and inbox playbooks) from a summary of all history; Brent edits them.
+- **Approving:** Finance → Transactions (gray menu count): category preselected with High/Medium/Low and why;
+  Approve, change then Approve, Approve all High, Approve selected, Skip, Ask Claude again; filter by bank or
+  card. Approve re-reads the transaction in QuickBooks and changes only the uncategorized lines' account; one
+  already categorized in QuickBooks is left alone. HQ's only QuickBooks write (Purchase and Deposit
+  updates, a test guards it). Morning run step "QuickBooks transactions" finds and suggests; it never writes.
+- **Worth it vs. QuickBooks once a month:** QuickBooks' own suggestions only know payee rules; this learns
+  from every year and from HQ (which Wise transfer paid which PO). Most months should be one click
+  (Approve all High) plus a few Medium/Low.
+- Next: payee (vendor) on transactions without one, split lines, receipts from email, class tracking if used.
 
 ### One-time admin actions (convention, Brent 2026-12-12)
 

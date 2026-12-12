@@ -23,9 +23,9 @@ beforeEach(() => {
 
 describe("phone sign-in", () => {
   it("only runs on the connector service, and can be switched off", () => {
-    expect(phoneSessionsOn({ MCP_ONLY: "1" } as NodeJS.ProcessEnv)).toBe(true);
-    expect(phoneSessionsOn({ MCP_ONLY: "1", PHONE_APP: "off" } as NodeJS.ProcessEnv)).toBe(false);
-    expect(phoneSessionsOn({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(phoneSessionsOn({ MCP_ONLY: "1" } as unknown as NodeJS.ProcessEnv)).toBe(true);
+    expect(phoneSessionsOn({ MCP_ONLY: "1", PHONE_APP: "off" } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    expect(phoneSessionsOn({} as unknown as NodeJS.ProcessEnv)).toBe(false);
   });
 
   it("sends the person to Google with a signed state, Avant accounts only", () => {

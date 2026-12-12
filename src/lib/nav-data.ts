@@ -14,6 +14,7 @@ import { peekTable } from "@/lib/marketing-content";
 import { cardsToApprove, cardsWithChanges } from "@/lib/content";
 import { todosDue } from "@/lib/todos";
 import { readSuggestions, posWithNew } from "@/lib/po-suggest";
+import { readQbTxns, toReview } from "@/lib/qb-transactions";
 import { brokenConnections, dueChecklists, failedJobs, paymentsDue, poActions, reportToFinalize, ticketsNeedingYou } from "@/lib/menu-badges";
 import { readPoEvents } from "@/lib/po-timeline";
 import { billsToDraft, readBills } from "@/lib/bills";
@@ -54,7 +55,7 @@ export function notifications(items: NavEntry[]): { section: string; rows: Notif
 type Badge = "tickets" | "toOrder" | "poActions" | "marketingDue" | "followUps" | "checklists" | SubBadge;
 
 // Vendors lives under Products as a tab. Someone who can see vendors but not products still gets the menu item, pointing at Vendors.
-type SubBadge = "asap" | "gaps" | "report" | "payments" | "connections" | "jobs" | "feedback" | "approvals" | "todos";
+type SubBadge = "asap" | "gaps" | "report" | "payments" | "transactions" | "connections" | "jobs" | "feedback" | "approvals" | "todos";
 
 type Sub = { href: string; label: string; perm: Permission; badge?: SubBadge };
 const PRODUCTS_SUBS: Sub[] = [
@@ -79,6 +80,7 @@ const SUBS: Record<string, Sub[]> = {
   "/finance": [
     { href: "/finance", label: "Overview", perm: "finance.view" },
     { href: "/finance/invoices", label: "Invoices & payments", perm: "finance.view", badge: "payments" },
+    { href: "/finance/transactions", label: "Transactions", perm: "finance.view", badge: "transactions" },
     { href: "/finance/fulfillment", label: "Fulfillment costs", perm: "finance.view" },
     { href: "/finance/licensing", label: "Licensing", perm: "finance.view" },
     { href: "/finance/monthly-report", label: "Monthly report", perm: "finance.view", badge: "report" },
@@ -119,6 +121,7 @@ const BADGE_TITLE: Record<Badge, string> = {
   gaps: "gap(s) between the app and Shopify (cleanup, not urgent)",
   report: "monthly report to finalize",
   payments: "payment(s) to make: invoices to draft in Wise and PO balances due",
+  transactions: "QuickBooks transaction(s) to categorize (not urgent)",
   connections: "connection(s) failing",
   jobs: "scheduled job(s) that failed",
   feedback: "new feedback item(s)",
@@ -127,7 +130,7 @@ const BADGE_TITLE: Record<Badge, string> = {
 };
 
 /** Red = do it today; gray = FYI (Brent, 2026-12-11). A main item adds up only its red counts. */
-const GRAY = new Set<Badge>(["gaps", "feedback"]);
+const GRAY = new Set<Badge>(["gaps", "feedback", "transactions"]);
 
 /** Every count this person's roles can see. A count that can't be read is left off. */
 async function counts(user: AppUser, now: Date): Promise<Partial<Record<Badge, number>>> {
@@ -151,6 +154,7 @@ async function counts(user: AppUser, now: Date): Promise<Partial<Record<Badge, n
     safe(can("finance.view"), async () => ({
       report: reportToFinalize((await db.readTableIfExists(monthlyReports)).map((r) => r.values), today),
       bills: billsToDraft(await readBills(db).catch(() => [])).length,
+      transactions: toReview(await readQbTxns(db).catch(() => [])).length,
     })),
     safe(can("settings.edit") || can("jobs.view") || can("users"), async () => {
       const [runs, fb] = await Promise.all([db.readTableIfExists(jobRuns), can("users") ? db.readTableIfExists(feedback) : Promise.resolve([])]);
@@ -170,7 +174,7 @@ async function counts(user: AppUser, now: Date): Promise<Partial<Record<Badge, n
   return {
     tickets, marketingDue, followUps, asap, gaps, checklists,
     toOrder: po?.toOrder, poActions: po?.poActions, payments: can("finance.view") ? (po?.payments ?? 0) + (finance?.bills ?? 0) || undefined : undefined,
-    report: finance?.report, connections: admin?.connections, jobs: admin?.jobs, feedback: admin?.feedback,
+    report: finance?.report, transactions: finance?.transactions, connections: admin?.connections, jobs: admin?.jobs, feedback: admin?.feedback,
     approvals: content?.approvals, todos: content?.todos,
   };
 }

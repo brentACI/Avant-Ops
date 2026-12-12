@@ -155,8 +155,13 @@ export const JOBS = {
     schedule: "Daily, 4:00 AM (works once per month)",
     text: "After a month ends, works out each license deal's royalty for that month (Finance → Licensing) and adds it to Invoices to pay with the reconciliation. Read only in Shopify.",
   },
+  "qb-transactions": {
+    title: "QuickBooks transactions",
+    schedule: "Daily, 4:00 AM",
+    text: "Reads QuickBooks: learns from every categorized transaction (all years, weekly), finds bank and card transactions still in an uncategorized account, and suggests a category for each (past payees first, then Claude). Read only in QuickBooks: categories are written only when someone approves them on Finance → Transactions.",
+  },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, package tracking, 3PL invoices, royalties, Wise check, VAT, monthly report draft, database copy, backup when due)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, package tracking, 3PL invoices, royalties, Wise check, QuickBooks transactions, VAT, monthly report draft, database copy, backup when due)",
     schedule: "Daily, 4:00 AM",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -189,6 +194,8 @@ export interface JobDeps {
   wise?: () => Promise<{ client: import("../wise").WiseClient } | null>;
   /** The po@ mailbox (never support@), for royalty statements. Null until PO_MAIL_FROM is set. */
   poMailer?: Mailer | null;
+  /** QuickBooks for Finance → Transactions (tests and demo; the real client otherwise). */
+  qb?: () => import("../qb-transactions").QbApi;
   /** 17TRACK (live package tracking): null until the API key is pasted. */
   track17?: () => Promise<import("../track17").Track17Client | null>;
   /**
@@ -302,6 +309,28 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
       const [{ monthlyRoyalties }, { todayIso }, { reportTimeZone }] = await Promise.all([import("../royalties"), import("../forms"), import("../reports")]);
       return monthlyRoyalties(deps.db, deps.shopify(), todayIso(reportTimeZone()));
     }
+    case "qb-transactions": {
+      const [{ syncQbTransactions }, { getQbApi }, { readSettings: rs, setSetting }, { todayIso }, { reportTimeZone }, { claudeConfigured }] = await Promise.all([
+        import("../qb-transactions"),
+        import("../qb-api"),
+        import("../records"),
+        import("../forms"),
+        import("../reports"),
+        import("../cs/claude"),
+      ]);
+      const ask = deps.ask && (process.env.DEMO_DATA === "1" || (await claudeConfigured().catch(() => false))) ? deps.ask : null;
+      return syncQbTransactions({
+        db: deps.db,
+        qb: deps.qb ? deps.qb() : getQbApi(),
+        ask,
+        settings: (await rs(deps.db)).values,
+        today: todayIso(reportTimeZone()),
+        saveSetting: async (k, v) => {
+          const { values, records } = await rs(deps.db);
+          await setSetting(deps.db, "jobs@hq", k, v, values[k] ?? "", records);
+        },
+      });
+    }
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
@@ -352,6 +381,9 @@ async function runLogged(name: JobName, deps: JobDeps, started: Date, trigger: s
       if (deps.deskMail) steps.push("import-3pl-invoices");
       // After the invoice import, so new invoices are bills before the Wise check.
       steps.push("royalties", "wise-sync");
+      // Only once QuickBooks is connected (reads; suggestions wait for someone to approve them).
+      const { qbStatus } = await import("../quickbooks");
+      if (deps.qb || (await qbStatus().catch(() => "no-keys")) === "connected") steps.push("qb-transactions");
       if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
       if (!(await monthlyReportDone(deps.db).catch(() => true))) steps.push("monthly-report");
       // Last, so the copy has this morning's sync and sample updates.

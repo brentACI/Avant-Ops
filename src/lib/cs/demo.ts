@@ -210,7 +210,25 @@ export function seedMyGmailDemo(box: MemoryDesk): MemoryDesk {
 }
 
 /** Canned "Claude" for demo triage and Update the plan. */
-export const demoAsk: AskJson = async (_system, prompt) => {
+export const demoAsk: AskJson = async (system, prompt) => {
+  // Finance → Transactions: a category per transaction from a few keywords; the rules from history.
+  if (system.includes("categorizing rules for Avant")) {
+    return { playbook: "Advertising: Facebook Ads, Google Ads.\nSoftware & Subscriptions: Shopify, Klaviyo, Figma.\nFulfillment and shipping: OTW Shipping (Bill.com), Wise transfers to 3PL Service Netherlands.\nInventory Asset: Wise transfers to product factories (PO deposits and balances).\nRoyalties: Wise transfers to inventors.\nShopify Payouts Clearing: Shopify transfers in.\n\nWhen unsure: Low confidence, say what's missing." };
+  }
+  if (system.includes("categorize Avant Climbing's bank")) {
+    const pick = (t: string) =>
+      /united|delta|airbnb|hotel/i.test(t) ? ["44", "Medium", "Airline ticket; looks like travel."]
+      : /figma/i.test(t) ? ["41", "High", "Design software subscription."]
+      : /printful/i.test(t) ? ["47", "Low", "Printed goods; could be samples or marketing swag. Check the order."]
+      : /blue bottle|coffee/i.test(t) ? ["43", "High", "Coffee shop, like past Blue Bottle charges."]
+      : /ningbo|factory/i.test(t) ? ["30", "High", "Wise payment to a product factory: PO payment goes to Inventory Asset."]
+      : /3pl/i.test(t) ? ["42", "High", "Wise payment to 3PL Service Netherlands: fulfillment."]
+      : /shopify transfer/i.test(t) ? ["22", "High", "Shopify payout."]
+      : /deposit/i.test(t) ? ["21", "Medium", "Check from a climbing gym or shop: likely a wholesale payment."]
+      : ["46", "Low", "Not sure; no similar past transactions."];
+    const blocks = prompt.split("### id: ").slice(1);
+    return { suggestions: blocks.map((b) => { const id = b.split("\n")[0].trim(); const [accountId, confidence, reason] = pick(b.split("\n")[1] ?? ""); return { id, accountId, confidence, reason }; }) };
+  }
   if (prompt.startsWith("MY GMAIL")) {
     if (prompt.includes("Quote for 2,000")) return { bucket: "Needs you", summary: "Lily at the factory quoted 2,000 Rip-Strip HD at $3.10 each and needs the color by Friday.", suggestion: "Confirm the color (black) and ask for a proforma invoice.", draft: "Hi Lily,\n\nThanks for the quote. Please go with black. Could you send the proforma invoice?\n\nThanks!" };
     if (prompt.includes("payout")) return { bucket: "Filtered", summary: "Shopify payout of $4,212.40 sent.", suggestion: "Nothing to do.", draft: "" };
