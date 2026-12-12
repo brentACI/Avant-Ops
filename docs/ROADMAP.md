@@ -682,8 +682,8 @@ shipping) and gets corrected after that.
   `net30` (plus `NL Fulfillment` / `wholesale-DDP` for UK/EU).
 - HQ finds wholesale by the **customer tag** (Settings → `shopify.wholesaleTag`, default `wholesale`): the
   daily report, monthly report, marketing split, Wholesale tab sync and the CS desk "wholesale is never a
-  ticket" rule all use it. DDP shops are tagged `wholesale-DDP`, not `wholesale`, so check the setting
-  lists both or they count as retail.
+  ticket" rule all use it. Checked 2026-12-12: the live setting is `wholesale, wholesale-DDP` and every
+  reader splits the comma list, so DDP shops count as wholesale.
 
 **What Shopify B2B gives on Basic (since April 2026, no extra fee; [Help Center](https://help.shopify.com/en/manual/b2b/getting-started/plan-features)):**
 companies with locations and contacts, net terms with payment reminders, vaulted cards, ACH (US), quantity
@@ -724,6 +724,12 @@ market-specific storefront or checkout (that starts at Advanced). Two levels tod
   Applications list on the Wholesale tab. **Approve** creates the company, location, contact, catalog,
   net terms and tax status in one click and sends the Shopify invite; Decline sends a polite note. Needs the
   Shopify token to get the companies scopes (Settings → Connections card shows it).
+- **HQ owns the tiers** (Brent's "custom solution"): today the tags exist to pick a Wholesale Gorilla price
+  list. After the move, each shop's tier (Wholesale, Wholesale DDP, a third slot) is a field on the Wholesale
+  tab, and HQ keeps the matching Shopify company and catalog in step with it. The tier prices (percent off
+  plus any per-SKU fixed price and case-pack rules) are edited in HQ and pushed to the Shopify price lists,
+  so a price change or a shop changing tier is one edit in HQ. Shopify still does the login, cart, checkout
+  and net terms; HQ never builds its own checkout.
 - Wholesale tab shows each shop's company, catalog, terms and **open invoices with due dates** (overdue =
   red badge on the menu, like the other badges).
 - Later, HQ detects wholesale orders by their company (`purchasingEntity`) instead of tags; tags stay until
