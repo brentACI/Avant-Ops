@@ -338,7 +338,7 @@ fieldset.fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .nav-badge { min-width: 19px; height: 19px; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 19px; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* Product issues board (was Trello). */
-.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; align-items: start; margin-top: 12px; }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; align-items: stretch; /* every column as tall as the longest, so a card can be dropped anywhere down it */ margin-top: 12px; }
 .board-col { background: #efedea; border-radius: 10px; padding: 10px; border-top: 4px solid var(--line); }
 .board-col h3 { margin: 2px 4px 10px; font-size: 15px; }
 .board-col.prio-fix-asap { border-top-color: var(--red); }
@@ -876,3 +876,7 @@ html[data-busy] .busy-bar { opacity: 1; }
 /* Gray = FYI, red = do it today (menu badges). */
 .nav-badge.gray { background: #8a8781; color: #fff; }
 .nav-badge.inline-badge { display: inline-block; margin-left: 8px; vertical-align: 2px; }
+.link-button { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.link-button:hover { text-decoration: underline dotted; }
+.launch-pick-edit { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; flex-wrap: wrap; }
+.launch-pick-edit input[type="date"] { width: auto; padding: 2px 6px; }

@@ -13,7 +13,8 @@ import { draftLaunchGroups, skuFamily, summarize } from "@/lib/product-notes";
 import { checklistFromSteps, progress } from "@/lib/checklist";
 import { readSettings } from "@/lib/records";
 import { NoteChecklist } from "@/components/NoteChecklist";
-import { tickLaunchItem } from "../actions";
+import { setTargetLaunch, tickLaunchItem } from "../actions";
+import { TargetLaunchPicker } from "@/components/TargetLaunchPicker";
 import { connection } from "next/server";
 import { todayIso } from "@/lib/forms";
 import { daysBetween } from "@/lib/po";
@@ -132,9 +133,13 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
                   {g.group || `${lead} · ${g.products[0].name}`}{" "}
                   <span className={`pill ${g.stage === "Concept" ? "pill-concept" : ""}`}>{g.stage}</span>
                 </h3>
-                <p className={`small target-launch${g.targetLaunch && g.targetLaunch < today ? " late" : ""}`}>
-                  {g.targetLaunch ? <>Target launch <strong>{fmtDay(g.targetLaunch)}</strong> · {untilText(g.targetLaunch, today)}</> : <span className="muted">No target launch date yet (set it on the product page)</span>}
-                </p>
+                <div className={`small target-launch${g.targetLaunch && g.targetLaunch < today ? " late" : ""}`}>
+                  {canEdit ? (
+                    <TargetLaunchPicker sku={lead} value={g.targetLaunch} action={setTargetLaunch}>
+                      {g.targetLaunch ? <>Target launch <strong>{fmtDay(g.targetLaunch)}</strong> · {untilText(g.targetLaunch, today)}</> : <span className="muted">No target launch date yet (click to set)</span>}
+                    </TargetLaunchPicker>
+                  ) : g.targetLaunch ? <>Target launch <strong>{fmtDay(g.targetLaunch)}</strong> · {untilText(g.targetLaunch, today)}</> : <span className="muted">No target launch date yet</span>}
+                </div>
                 {p.total > 0 && (
                   <div className="dev-progress" title={`${p.done} of ${p.total} steps done`}>
                     <div className="dev-bar" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done} aria-label={`${p.done} of ${p.total} steps`}>
