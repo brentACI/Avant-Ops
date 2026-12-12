@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ProductsNav } from "@/components/ProductsNav";
-import { productNotes, products } from "@/schema/db";
+import { poLines, productNotes, products, shopifyInventory } from "@/schema/db";
+import { applyAutoTicks, autoFacts, docsRootOf } from "@/lib/checklist-auto";
 import type { SheetRecord } from "@/schema/types";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -46,10 +47,16 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
   const all = sp.show === "all";
   const stage = sp.stage === "concept" ? "Concept" : sp.stage === "draft" ? "Draft" : "";
   const order = sp.order === "least" ? "least" : sp.order === "name" ? "name" : sp.order === "launch" ? "launch" : "most";
-  let productRows: SheetRecord[], noteRows: SheetRecord[], settings: Record<string, string>;
+  let productRows: SheetRecord[], noteRows: SheetRecord[], settings: Record<string, string>, poLineRows: SheetRecord[], shopRows: SheetRecord[];
   try {
     const db = getDb();
-    [productRows, noteRows, { values: settings }] = await Promise.all([db.readTable(products), db.readTableIfExists(productNotes), readSettings(db)]);
+    [productRows, noteRows, { values: settings }, poLineRows, shopRows] = await Promise.all([
+      db.readTable(products),
+      db.readTableIfExists(productNotes),
+      readSettings(db),
+      db.readTableIfExists(poLines).catch(() => []),
+      db.readTableIfExists(shopifyInventory).catch(() => []),
+    ]);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -75,7 +82,16 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
     const p = progress(body, null);
     return p.total ? p.done / p.total : 0;
   };
-  const everyDraft = draftLaunchGroups(productRows.map((r) => r.values), checklistFromSteps(settings["products.launchChecklist"] ?? ""));
+  await connection(); // "in N days" and auto ticks depend on today
+  const today = todayIso();
+  const ctx = { products: productRows.map((r) => r.values), poLines: poLineRows.map((r) => r.values), shopify: shopRows.map((r) => r.values), docsRoot: docsRootOf(settings["products.docsFolder"]) };
+  // Steps HQ can tick from its own data show as "✓ auto" (never saved).
+  const everyDraft = await Promise.all(
+    draftLaunchGroups(ctx.products, checklistFromSteps(settings["products.launchChecklist"] ?? "")).map(async (g) => ({
+      ...g,
+      body: applyAutoTicks(g.body, await autoFacts(g.products.map((x) => x.sku), ctx), today),
+    })),
+  );
   const label = (g: (typeof everyDraft)[number]) => g.group || `${g.products[0].sku} ${g.products[0].name}`;
   const drafts = everyDraft
     .filter((g) => !stage || g.stage === stage)
@@ -85,8 +101,6 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
     for (const [k, v] of [...u]) if (!v) u.delete(k);
     return `/products/notes${u.size ? `?${u}` : ""}`;
   };
-  await connection(); // "in N days" depends on today
-  const today = todayIso();
   const stageCount = (s: string) => everyDraft.filter((g) => g.stage === s).length;
   const canEdit = user.can("products.edit");
   const draftCount = drafts.reduce((n, g) => n + g.products.length, 0);

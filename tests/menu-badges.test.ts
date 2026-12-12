@@ -56,3 +56,22 @@ describe("menu badges", () => {
     expect(brokenConnections(runs)).toEqual(["shiphero", "quickbooks"]);
   });
 });
+
+describe("dev checklist auto ticks and case barcodes", () => {
+  it("ticks matching steps from data, leaves the rest", async () => {
+    const { applyAutoTicks } = await import("@/lib/checklist-auto");
+    const body = "- [ ] Development - Create UPCs\n- [ ] Design - Design Packaging\n- [ ] Marketing - Create Product Page\n- [x] Development - Order First Production — ✓ brent 2026-12-01";
+    const out = applyAutoTicks(body, { upcs: true, specs: false, quoted: false, ordered: true, inShopify: false, pageLive: false }, "2026-12-11");
+    expect(out.split("\n")).toEqual([
+      "- [x] Development - Create UPCs — ✓ auto 2026-12-11",
+      "- [ ] Design - Design Packaging",
+      "- [ ] Marketing - Create Product Page",
+      "- [x] Development - Order First Production — ✓ brent 2026-12-01",
+    ]);
+  });
+  it("case barcode = C-<SKU>-<case qty>", async () => {
+    const { caseBarcodeFor } = await import("@/lib/po");
+    expect(caseBarcodeFor("1028-RED", 25)).toBe("C-1028-RED-25");
+    expect(caseBarcodeFor("1001", null)).toBe("");
+  });
+});

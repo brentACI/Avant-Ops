@@ -173,7 +173,7 @@ export function buildPoLines(opts: {
         productName: p.name ?? null,
         unitBarcode: p.unitBarcode ?? null,
         caseQty: p.caseQty ?? null,
-        caseIdBarcode: p.caseIdBarcode ?? null,
+        caseIdBarcode: p.caseIdBarcode || caseBarcodeFor(i.sku, p.caseQty) || null,
         usQty: i.usQty || null,
         nlQty: i.nlQty || null,
         officeQty: i.officeQty || null,
@@ -295,4 +295,10 @@ export function actualLead(v: Values): { days: number; lateBy: number | null } |
   if (days === null) return null;
   const exp = typeof v.expectedAtOrder === "string" && v.expectedAtOrder ? daysBetween(v.expectedAtOrder, to) : null;
   return { days, lateBy: exp };
+}
+
+/** The case barcode the old Product Master made: "C-<SKU>-<case qty>" (e.g. C-1001-25). "" without a case qty. */
+export function caseBarcodeFor(sku: string, caseQty: CellValue | undefined): string {
+  const q = Number(caseQty);
+  return sku && Number.isFinite(q) && q > 0 ? `C-${sku}-${q}` : "";
 }

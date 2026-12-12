@@ -2,7 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { splitVendors } from "@/lib/subvendors";
 import type { SheetRecord } from "@/schema/types";
-import { changeLog, cogsHistory, PRODUCT_EDITABLE_FIELDS, productIssues, products, vendors } from "@/schema/db";
+import { changeLog, cogsHistory, PRODUCT_EDITABLE_FIELDS, poLines, productIssues, products, shopifyInventory, vendors } from "@/schema/db";
+import type { CellValue } from "@/schema/types";
+import { applyAutoTicks, autoFacts, docsRootOf } from "@/lib/checklist-auto";
+import { connection } from "next/server";
+import { todayIso } from "@/lib/forms";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { fieldDefs } from "@/lib/fields";
@@ -79,7 +83,9 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
       {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
       <OpenIssues sku={sku} rows={issueRows.filter((r) => r.values.sku === sku)} canEdit={user.can("products.edit")} />
       {(product.values.status === "Draft" || product.values.status === "Concept") && (
-        <LaunchChecklist sku={sku} {...groupChecklist(all.map((r) => r.values), sku, checklistFromSteps(settings["products.launchChecklist"] ?? ""))} canEdit={user.can("products.edit")} />
+        <Suspense fallback={null}>
+          <LaunchChecklist sku={sku} {...groupChecklist(all.map((r) => r.values), sku, checklistFromSteps(settings["products.launchChecklist"] ?? ""))} products={all.map((r) => r.values)} docsSetting={settings["products.docsFolder"]} canEdit={user.can("products.edit")} />
+        </Suspense>
       )}
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
       <RecordForm
@@ -203,7 +209,13 @@ function OpenIssues({ sku, rows, canEdit }: { sku: string; rows: SheetRecord[]; 
 }
 
 /** Steps to take a Draft product live (steps from Settings → Products). Shown only while the product is Draft. */
-function LaunchChecklist({ sku, body, siblings, canEdit }: { sku: string; body: string; siblings: string[]; canEdit: boolean }) {
+async function LaunchChecklist({ sku, body: saved, siblings, products: productValues, docsSetting, canEdit }: { sku: string; body: string; siblings: string[]; products: Record<string, CellValue>[]; docsSetting?: string; canEdit: boolean }) {
+  // Steps HQ can tick from its own data show as "✓ auto" (never saved).
+  await connection();
+  const db = getDb();
+  const [lineRows, shopRows] = await Promise.all([db.readTableIfExists(poLines).catch(() => []), db.readTableIfExists(shopifyInventory).catch(() => [])]);
+  const facts = await autoFacts([sku, ...siblings], { products: productValues, poLines: lineRows.map((r) => r.values), shopify: shopRows.map((r) => r.values), docsRoot: docsRootOf(docsSetting) });
+  const body = applyAutoTicks(saved, facts, todayIso());
   const p = progress(body, null);
   if (!p.total) return null;
   return (
