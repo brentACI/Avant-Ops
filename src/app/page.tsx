@@ -333,6 +333,7 @@ async function DailyReportView() {
   }
   return (
       <>
+        <hr className="section-divider" />
         <h1>Daily sales report{report ? <span className="muted"> · {fmtDay(report.date)}</span> : null}</h1>
         {report ? (
           <>
