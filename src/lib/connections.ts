@@ -169,8 +169,8 @@ export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
         if (typeof r === "number") return { state: "ok", detail: `Connected to avant_hq with ${r} tables.` };
         const pending = r.migrationsTotal - r.migrationsApplied;
         const detail = `Connected (PostgreSQL ${r.version}). ${r.tablesOnDb} of ${r.tablesTotal} tables live in the database; the Google Sheet keeps a read-only copy, refreshed every morning.`;
-        if (pending > 0) return { state: "warn", detail: `${detail} ${pending} new migration${pending === 1 ? "" : "s"} to run.`, fix: "Click Run now under Database below (it runs new migrations)." };
-        if (r.tablesOnDb < r.tablesTotal) return { state: "warn", detail, fix: "Some tables still live in the Sheet: open /admin/database and use Copy and move all." };
+        if (pending > 0) return { state: "warn", detail: `${detail} ${pending} new migration${pending === 1 ? "" : "s"} to run.`, fix: "They run by themselves on the next database use; reload this page in a minute." };
+        if (r.tablesOnDb < r.tablesTotal) return { state: "warn", detail, fix: "HQ moves the rest by itself (at start-up and in the morning run). If this stays, a table has values that don't fit: the morning database copy on Scheduled jobs names it." };
         return { state: "ok", detail };
       }),
     );

@@ -179,7 +179,11 @@ export async function compareTable(pool: Pool, sheets: SheetsDb, t: TableSchema)
 export async function mirrorAll(pool: Pool, sheets: SheetsDb): Promise<{ summary: string; results: CopyResult[] }> {
   const ran = await migrate(pool);
   const { readRouting } = await import("./pg-routing");
-  const onDb = await readRouting(pool, async () => (await readSettings(sheets)).values["db.tables"] ?? "");
+  const legacy = async () => (await readSettings(sheets)).values["db.tables"] ?? "";
+  // Any table still in the Sheet moves first (pg-automove.ts), so the morning run finishes the job by itself.
+  const { moveRemainingTables } = await import("./pg-automove");
+  const auto = await moveRemainingTables(pool, sheets, "morning run (HQ)", legacy);
+  const onDb = await readRouting(pool, legacy);
   const results: CopyResult[] = [];
   const failed: string[] = [];
   const back: string[] = [];
@@ -197,6 +201,8 @@ export async function mirrorAll(pool: Pool, sheets: SheetsDb): Promise<{ summary
   const problems = results.reduce((n, r) => n + r.problems.length, 0);
   const summary = [
     ran.length ? `Ran migrations ${ran.join(", ")}.` : "",
+    auto.moved.length ? `Moved to the database: ${auto.moved.join(", ")}.` : "",
+    auto.skipped.length ? `Couldn't move: ${auto.skipped.join("; ")}.` : "",
     `Copied ${results.length} of ${DB_TABLES.length - back.length} tables (${rows.toLocaleString("en-US")} rows) from the Sheet to the database.`,
     back.length ? `Refreshed the Sheet copy of ${back.join(", ")} (they live in the database).` : "",
     problems ? `${problems} value${problems === 1 ? "" : "s"} didn't fit their column type (left empty).` : "",
