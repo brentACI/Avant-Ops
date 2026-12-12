@@ -50,6 +50,10 @@ export function AddDealForm({ vendors, skus }: { vendors: string[]; skus: { valu
         Note
         <input name="note" placeholder="Contract, minimums, anything to remember" />
       </label>
+      <label className="grow">
+        Signed contract (optional)
+        <input type="file" name="files" multiple accept="application/pdf,image/*,.doc,.docx,.txt" />
+      </label>
       <button type="submit" disabled={pending}>{pending ? "Adding…" : "Add deal"}</button>
       <Status s={state} />
     </form>

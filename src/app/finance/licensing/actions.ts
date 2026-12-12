@@ -19,6 +19,8 @@ export interface LicResult {
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const pct = (v: FormDataEntryValue | null) => Number(String(v ?? "").replace("%", "").trim());
 
+const DOC_TYPES = /^(application\/pdf|image\/(png|jpeg|gif|webp|heic)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+)|text\/plain)$/;
+
 /** Adds a deal: licensor (a vendor), SKU or family, % of net sales, optional dates. */
 export async function addDealAction(_prev: LicResult | null, form: FormData): Promise<LicResult> {
   const user = await getCurrentUser("finance.edit");
@@ -31,17 +33,34 @@ export async function addDealAction(_prev: LicResult | null, form: FormData): Pr
   if (!licensor || !sku) return { ok: false, message: "Pick the licensor and the SKU or family." };
   if (!(rate > 0 && rate <= 100)) return { ok: false, message: "The royalty is a percentage between 0 and 100." };
   if (endDate && startDate && endDate < startDate) return { ok: false, message: "The end date is before the start date." };
+  // The signed contract can come with the new deal (Brent, 2026-12-12: no upload when adding, on the phone).
+  const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  const bad = files.find((f) => !DOC_TYPES.test(f.type) || f.size > MAX_FILE_BYTES);
+  if (bad) return { ok: false, message: `${bad.name} isn't a PDF, image, Word or text file under 15 MB.` };
+  const store = files.length ? getFiles() : null;
+  if (files.length && !store) return { ok: false, message: "File storage isn't set up yet (SETUP §11). Add the deal without the file." };
   try {
     const db = getDb();
     await db.ensureTables([licenseDeals]);
     const vendorNames = (await db.readTable(vendors)).map((r) => String(r.values.name ?? "").trim());
     if (!vendorNames.includes(licensor)) return { ok: false, message: `${licensor} isn't in Vendors. Add them there first (Wise pays them from their vendor row).` };
     const now = new Date();
+    const id = newDealId(now);
     await db.appendRows(licenseDeals, [
-      { id: newDealId(now), licensor, sku, ratePct: rate, startDate: startDate || null, endDate: endDate || null, note: String(form.get("note") ?? "").trim() || null, createdAt: now.toISOString(), createdBy: user.name ?? user.email },
+      { id, licensor, sku, ratePct: rate, startDate: startDate || null, endDate: endDate || null, note: String(form.get("note") ?? "").trim() || null, createdAt: now.toISOString(), createdBy: user.name ?? user.email },
     ]);
+    let saved = 0;
+    try {
+      for (const f of files) {
+        await store!.put(`licensing/${id}/${safeName(f.name)}`, Buffer.from(await f.arrayBuffer()), f.type);
+        saved++;
+      }
+    } catch (e) {
+      refresh();
+      return { ok: false, message: `Deal added, but the file didn't save (${msg(e)}). Add it from the deal's page.`, at: Date.now() };
+    }
     refresh();
-    return { ok: true, message: `Deal added: ${licensor}, ${rate}% of net sales on ${sku}.`, at: Date.now() };
+    return { ok: true, message: `Deal added: ${licensor}, ${rate}% of net sales on ${sku}.${saved ? ` ${saved} file${saved === 1 ? "" : "s"} saved.` : ""}`, at: Date.now() };
   } catch (e) {
     return { ok: false, message: `Couldn't add the deal: ${msg(e)}` };
   }
@@ -98,7 +117,6 @@ export async function royaltyBillAction(_prev: LicResult | null, form: FormData)
   }
 }
 
-const DOC_TYPES = /^(application\/pdf|image\/(png|jpeg|gif|webp|heic)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+)|text\/plain)$/;
 
 /** Attaches the signed contract or other papers to a deal (file storage, licensing/<deal>/). */
 export async function uploadDealFilesAction(_prev: LicResult | null, form: FormData): Promise<LicResult> {

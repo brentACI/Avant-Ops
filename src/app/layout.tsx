@@ -9,6 +9,7 @@ import { ViewAsFrame } from "@/components/ViewAsFrame";
 import { UpdateBar } from "@/components/UpdateBar";
 import { FeedbackFab } from "@/components/FeedbackFab";
 import { ClickOutside } from "@/components/ClickOutside";
+import { TabScroller } from "@/components/TabScroller";
 import { TableZoom } from "@/components/TableZoom";
 import { OneTimeNotice } from "@/components/OneTimeNotice";
 import "./globals.css";
@@ -51,6 +52,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <BusyGuard />
         <ClickOutside />
+        <Suspense fallback={null}>
+          <TabScroller />
+        </Suspense>
         <main className="content">{children}</main>
         <Suspense fallback={null}>
           <ViewAsFrame />

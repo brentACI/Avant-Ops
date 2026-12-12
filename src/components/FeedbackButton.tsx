@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { CropOverlay, NO_CAPTURE, captureViewport } from "@/components/ScreenCapture";
+import { CropOverlay, NO_CAPTURE, captureViewport, cropToFile } from "@/components/ScreenCapture";
 
 /** Same cap as the server (MAX_SHOTS in lib/feedback). */
 const MAX_SHOTS = 6;
@@ -87,7 +87,13 @@ export function FeedbackButton({ canSeeList }: { canSeeList: boolean }) {
     setCaptureError("");
     setCapturing(true);
     try {
-      setCapture(await captureViewport());
+      const shot = await captureViewport();
+      // Phones attach the whole screen straight away; computers drag a box (Brent, 2026-12-12).
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        addShots([await cropToFile(shot.canvas, shot.scale, { x: 0, y: 0, w: shot.canvas.width / shot.scale, h: shot.canvas.height / shot.scale })]);
+      } else {
+        setCapture(shot);
+      }
     } catch (e) {
       setCaptureError(`Couldn't capture the screen: ${e instanceof Error ? e.message : String(e)}. Paste or add a screenshot instead.`);
     } finally {

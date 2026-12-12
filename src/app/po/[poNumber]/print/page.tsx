@@ -1,13 +1,14 @@
 import { io } from "next/cache";
 import { Suspense } from "react";
 import Link from "next/link";
-import { poLines, vendors } from "@/schema/db";
+import { poLines, products, vendors } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { readSettings } from "@/lib/records";
 import { fmtMoney, fmtNum, lineTotals, sumTotals, supplierLines } from "@/lib/po";
 import { todayIso } from "@/lib/forms";
 import { PrintButton } from "@/components/PrintButton";
+import { DocZoom } from "@/components/DocZoom";
 import { SheetError } from "@/components/SheetError";
 
 /**
@@ -36,10 +37,10 @@ async function Doc({
   const poNumber = decodeURIComponent((await params).poNumber);
   const rfq = (await searchParams).type === "rfq";
 
-  let lines, vendorRows, settings;
+  let lines, vendorRows, settings, productRows;
   try {
     const db = getDb();
-    [lines, vendorRows, { values: settings }] = await Promise.all([db.readTable(poLines), db.readTable(vendors), readSettings(db)]);
+    [lines, vendorRows, { values: settings }, productRows] = await Promise.all([db.readTable(poLines), db.readTable(vendors), readSettings(db), db.readTableIfExists(products)]);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -48,6 +49,10 @@ async function Doc({
   const vendorName = String(mine[0].vendor ?? "");
   const vendor = vendorRows.find((v) => v.values.name === vendorName)?.values ?? {};
   const totals = sumTotals(mine);
+  // RFQ: unit cost from Products as an estimate for the vendor to confirm; shipping is to be quoted (Brent, 2026-12-12).
+  const masterCost = new Map(productRows.map((p) => [String(p.values.sku ?? "").toUpperCase(), typeof p.values.unitCost === "number" ? p.values.unitCost : null]));
+  const estCost = (l: (typeof mine)[number]) => masterCost.get(String(l.sku ?? "").toUpperCase()) ?? (typeof l.unitCost === "number" ? l.unitCost : null);
+  const estSubtotal = mine.reduce((t, l) => t + (estCost(l) ?? 0) * (lineTotals(l).orderQty), 0);
   const shipping = mine.reduce((sum, l) => sum + (typeof l.shippingCost === "number" ? l.shippingCost : 0), 0);
   const has = (k: string) => mine.some((l) => typeof l[k] === "number" && (l[k] as number) > 0);
   const shipTo = [
@@ -72,6 +77,7 @@ async function Doc({
         <Link href={`?type=${rfq ? "po" : "rfq"}`} className="button secondary">Switch to {rfq ? "PO" : "RFQ"}</Link>
         <PrintButton />
       </div>
+      <DocZoom>
       <article className="doc po-doc po-sheet">
         <header className="po-head">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -126,7 +132,7 @@ async function Doc({
               {split && has("officeQty") && <th className="num">Office qty</th>}
               <th className="num">{split ? "Total qty" : "Unit qty"}</th>
               <th>Case ID</th><th className="num">Case qty</th>
-              {!rfq && <><th className="num">Unit cost</th><th className="num">Item total (USD)</th></>}
+              {rfq ? <><th className="num">Unit cost (est., please confirm)</th><th className="num">Item total (est.)</th></> : <><th className="num">Unit cost</th><th className="num">Item total (USD)</th></>}
             </tr>
           </thead>
           <tbody>
@@ -140,7 +146,11 @@ async function Doc({
                   {split && has("officeQty") && <td className="num">{fmtNum(l.officeQty)}</td>}
                   <td className="num">{fmtNum(t.orderQty)}</td>
                   <td>{l.caseIdBarcode}</td><td className="num">{fmtNum(l.caseQty)}</td>
-                  {!rfq && <><td className="num">{fmtMoney(l.unitCost)}</td><td className="num">{fmtMoney(t.subtotal)}</td></>}
+                  {rfq ? (
+                    <><td className="num">{estCost(l) == null ? "Please quote" : fmtMoney(estCost(l))}</td><td className="num">{estCost(l) == null ? "—" : fmtMoney((estCost(l) ?? 0) * t.orderQty)}</td></>
+                  ) : (
+                    <><td className="num">{fmtMoney(l.unitCost)}</td><td className="num">{fmtMoney(t.subtotal)}</td></>
+                  )}
                 </tr>
               );
             })}
@@ -150,13 +160,17 @@ async function Doc({
         <div className="po-bottom">
           <div className="po-notes">
             <div className="po-label">Notes to vendor:</div>
-            {rfq ? "Please quote unit price, tooling or mold fees, production lead time and shipping options for the quantities above.\n" : ""}
+            {rfq ? "Unit costs shown are our estimates: please confirm or correct them. Please quote tooling or mold fees, production lead time and shipping options for the quantities above.\n" : ""}
             {settings["po.terms"]}
           </div>
           <table className="po-totals">
             <tbody>
               {rfq ? (
-                <tr className="grand"><th>Total units</th><td>{fmtNum(totals.orderQty)}</td></tr>
+                <>
+                  <tr><th>Total units</th><td>{fmtNum(totals.orderQty)}</td></tr>
+                  <tr><th>Subtotal (est.)</th><td>{fmtMoney(estSubtotal)}</td></tr>
+                  <tr><th>Shipping</th><td>Quote</td></tr>
+                </>
               ) : (
                 <>
                   <tr><th>Subtotal</th><td>{fmtMoney(totals.subtotal)}</td></tr>
@@ -178,6 +192,7 @@ async function Doc({
           <PoFooter settings={settings} page={2} pages={pages} docId={docId} />
         </article>
       )}
+      </DocZoom>
     </>
   );
 }
