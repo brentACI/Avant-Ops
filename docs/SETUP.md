@@ -291,3 +291,15 @@ curl -s https://avant-hq-connector-1099317411441.us-west1.run.app/.well-known/oa
 
 To cut someone off, change their role under Users (takes effect on their next call). To sign everyone
 out, paste a new signing key.
+
+## 14. Wise (draft payments)
+
+HQ only drafts transfers; you approve and pay each one in Wise. It never funds a transfer.
+
+1. In Wise: Settings → Developer tools → API tokens → Add new token. Start with a **Sandbox** token
+   (wise-sandbox.com) if you want to try it with test money. HQ needs read access and the ability to
+   create transfers.
+2. In Avant HQ → Settings → Connections, paste it in the Wise box.
+3. Settings → Wise payments: environment (Live or Sandbox), and leave the profile blank to use your
+   business profile. Then on Finance → Invoices & payments, pick the Wise recipient for 3PL NL (and for
+   each vendor you pay) from your saved Wise recipients.

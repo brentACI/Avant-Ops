@@ -18,7 +18,7 @@ describe("columns added later", () => {
     const rows = await db.readTable(vendors);
     expect(rows[0].values).toMatchObject({ name: "Acme", website: null });
     const [header] = await sheet.getValues("db", "'Vendors'!A1:ZZ1");
-    expect(header).toEqual([...old, "Website / Store URL"]);
+    expect(header).toEqual([...old, ...vendors.columns.filter((c) => c.addedLater).map((c) => c.header)]);
   });
 
   it("widens a tab whose grid ends at its last header before adding the column", async () => {
@@ -28,8 +28,8 @@ describe("columns added later", () => {
     const db = new SheetsDb(sheet);
     await db.readTable(vendors);
     const [header] = await sheet.getValues("db", "'Vendors'!A1:ZZ1");
-    expect(header).toEqual([...old, "Website / Store URL"]);
-    expect(sheet.columnCounts.Vendors).toBe(old.length + 1);
+    expect(header).toEqual([...old, ...vendors.columns.filter((c) => c.addedLater).map((c) => c.header)]);
+    expect(sheet.columnCounts.Vendors).toBe(vendors.columns.length);
   });
 
   it("still refuses a tab with a missing column that wasn't added later", async () => {

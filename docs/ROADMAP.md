@@ -373,9 +373,15 @@ on POs, Inventory, Products, Vendors, Sales report and Team Notes (no desk, mark
 - **Invoices from email:** Claude reads invoices that arrive by email (3PL NL monthly fulfillment,
   vendors, freight), saves each as an invoice row (vendor, number, date, amount, currency, due date,
   PDF), and matches it to its PO, or to the month's NL orders for 3PL NL.
-- **Draft Wise transfers:** each approved invoice, and each PO deposit or balance, becomes a draft Wise
-  transfer (CNY to Chinese businesses works; batch payments) that Brent approves and releases in Wise.
-  The app never sends money by itself.
+- **Wise drafts (shipped 2026-12-12):** Finance → Invoices & payments starts with **Invoices to pay**
+  (above POs). Every 3PL NL invoice from email becomes a bill; "Create Wise draft" (or "Draft all in
+  Wise") quotes and creates the transfer to a recipient picked from Wise's own saved list, and Brent
+  approves and pays it in Wise ("Approve in Wise ↗"). HQ never funds a transfer (no payments endpoint;
+  a test guards it). Paid status comes back each morning (job wise-sync) or with "Check Wise now"; a
+  paid PO deposit or balance lands on the PO timeline. POs to pay shows the **Next payment** from the
+  vendor's terms, now a pick list (100% upfront; 50% deposit, 50% at shipping; 100% at shipping).
+  Setup: paste the Wise API token in Settings → Connections, then Settings → Wise payments (environment,
+  profile, 3PL NL recipient). Next: vendor invoices from email, batch payments.
 - **Paid on the PO (shipped 2026-12-11):** deposit and balance steps on the PO timeline (amount, currency,
   fees); Finance → POs to pay shows Paid and Still owed. Landed cost doesn't include fees yet.
 - **P&L tab (QuickBooks Online):** Brent connects QuickBooks once (an Intuit app, Client ID and Secret
@@ -468,6 +474,28 @@ Saved in the "PO Suggestions" table (migration 0016); POs with updates waiting c
 - Claude production spec check against product data.
 - Marketing reel idea bank fed by CS questions, and the winners pipeline.
 - Pulling Meta and Google Ads spend and ROAS automatically.
+
+### 27. Licensing (added 2026-12-11)
+
+Brent has a license deal with an inventor for one product. A **Licensing** tab in Finance: link an
+inventor (a vendor row, so Wise pays them like any payee) and set a **deal per SKU** at a percentage of
+**net sales**, where net sales = collected amount − COGS − discounts. Computing it from each order's
+collected amount means retail and wholesale sales work out on their own. Shows royalties owed per
+period, statements to send the inventor, and a "Draft Wise payment" like other bills.
+
+### 28. iPhone app (added 2026-12-11)
+
+Brent definitely wants an iPhone app, first for **product notes on the go** while prototyping: quick
+notes and photos from the phone camera into a product's notes log. Start as an installable web app
+(HQ is already phone-friendly, phase 16) with a camera upload button; a native app later if needed.
+
+### 29. SaaS and Shopify app audit (added 2026-12-11)
+
+Brent: "SaaS creep is real." List every software subscription from the QuickBooks P&L software and
+subscription lines (Finance → P&L) and every installed Shopify app with its monthly cost. For each: what
+it does, whether HQ already does it or could (an automation here), whether it could be a small separate
+app on top of Shopify, or whether it stays. Output: a ranked list by monthly savings and effort, then
+build the top picks.
 
 ### Later
 - Live PO tracking (Brent, 2026-12-11: consider later, not now): a tracking API such as 17TRACK auto-detects the carrier from the PO's tracking number, pushes status changes (In transit, Customs, Delivered) and the carrier ETA onto the PO, and moves the expected arrival with it. Ocean freight (container or bill of lading numbers) likely stays a manual ETA.

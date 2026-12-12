@@ -920,3 +920,21 @@ html[data-busy] .busy-bar { opacity: 1; }
 .qb-scroll .qb-report th[scope="row"] { position: sticky; left: 0; z-index: 1; background: #fff; }
 .qb-scroll .qb-report .qb-key th[scope="row"] { background: #f6f6f7; }
 .qb-scroll .qb-report thead th:first-child { left: 0; z-index: 3; }
+
+/* Finance → Invoices & payments (Wise drafts). */
+.wise-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin: 4px 0 8px; }
+.wise-bar .inline-form { margin: 0; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; background: #b5b3b0; }
+.dot.ok { background: #2e8b57; }
+.dot.off { background: #c9a227; }
+.grid.bills td { vertical-align: top; }
+.grid.bills .row-actions, .grid .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.grid.bills .inline-form, .po-pay, .recipient-pick { margin: 0; }
+.amount-fix input { width: 96px; text-align: right; }
+.po-pay input[type="number"] { width: 96px; text-align: right; }
+.po-pay button, .grid.bills button { padding: 4px 10px; font-size: 13px; min-height: 0; }
+.link-btn { background: none; border: 0; padding: 0 2px; color: var(--red-2); text-decoration: underline; cursor: pointer; font: inherit; min-height: 0; }
+.link-btn:hover { background: none; color: var(--red-3); }
+.recipients h3 { margin: 0 0 4px; }
+.recipient-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--line); }
+.recipient-row > span:first-child { min-width: 220px; font-weight: 600; }

@@ -6,7 +6,8 @@
  * is in fulfillment-kpi.ts.
  */
 import type { KpiOrder } from "./fulfillment-kpi";
-import { fulfillmentCharges, fulfillmentInvoiceLines, FULFILLMENT_CATEGORIES } from "@/schema/db";
+import { bills, fulfillmentCharges, fulfillmentInvoiceLines, FULFILLMENT_CATEGORIES } from "@/schema/db";
+import { nlBill } from "./bills";
 import { readDetailFile, classifyLine, type Charge } from "./fulfillment-detail";
 import type { SheetsDb } from "./sheets";
 import type { ShopifyClient } from "./shopify";
@@ -27,6 +28,10 @@ export interface ParsedInvoice {
   date: string;
   currency: string;
   lines: InvoiceLine[];
+  /** Total due including VAT, when the invoice states it (UBL PayableAmount, or Claude's "total"). */
+  payable?: number | null;
+  /** Payment due date, when stated. */
+  dueDate?: string | null;
 }
 
 const tag = (xml: string, name: string) => xml.match(new RegExp(`<(?:\\w+:)?${name}\\b[^>]*>([\\s\\S]*?)</(?:\\w+:)?${name}>`))?.[1]?.trim() ?? "";
@@ -58,14 +63,16 @@ export function parseUblInvoice(xml: string): ParsedInvoice {
     };
   });
   if (!number || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("This doesn't look like a UBL invoice (no number or date).");
-  return { number, date, currency, lines };
+  const payableRaw = numOrNull(tag(tag(body, "LegalMonetaryTotal"), "PayableAmount"));
+  const due = tag(head, "DueDate") || tag(tag(body, "PaymentMeans"), "PaymentDueDate");
+  return { number, date, currency, lines, payable: payableRaw == null ? null : Math.round(sign * payableRaw * 100) / 100, dueDate: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null };
 }
 
 /** Which bucket a 3PL line goes in. Duties and import VAT are customs; clearance and advance-payment commission are broker fees. */
 
 export const CLAUDE_INVOICE_SYSTEM = `You read invoices from a Dutch 3PL warehouse (3PL Service Netherlands B.V.) for Avant Climbing.
-Return only JSON: {"number": "...", "date": "YYYY-MM-DD", "currency": "EUR", "lines": [{"lineNo": 1, "description": "...", "quantity": 1, "unitPrice": 2.5, "amount": 2.5, "orderRef": ""}]}.
-Copy every invoice line exactly as printed, amounts excluding VAT, with a minus sign for credits. orderRef is any order or sales order number printed on the line, else "".
+Return only JSON: {"number": "...", "date": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD or empty", "currency": "EUR", "total": 123.45, "lines": [{"lineNo": 1, "description": "...", "quantity": 1, "unitPrice": 2.5, "amount": 2.5, "orderRef": ""}]}.
+Copy every invoice line exactly as printed, amounts excluding VAT, with a minus sign for credits. "total" is the amount due as printed (including VAT), or null if you can't see it. orderRef is any order or sales order number printed on the line, else "".
 Never invent lines or totals. If the document isn't an invoice, return {"number": "", "lines": []}.`;
 
 /** Checks what Claude returned for a PDF invoice. */
@@ -82,7 +89,10 @@ export function checkClaudeInvoice(raw: unknown): ParsedInvoice | null {
       orderRef: String(l?.orderRef ?? ""),
     }))
     .filter((l) => Number.isFinite(l.amount));
-  return lines.length ? { number: r.number, date: r.date, currency: String(r.currency || "EUR").toUpperCase().slice(0, 3), lines } : null;
+  const rr = raw as { total?: unknown; dueDate?: unknown };
+  const total = rr.total == null || rr.total === "" ? null : Number(rr.total);
+  const due = typeof rr.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rr.dueDate) ? rr.dueDate : null;
+  return lines.length ? { number: r.number, date: r.date, currency: String(r.currency || "EUR").toUpperCase().slice(0, 3), lines, payable: total != null && Number.isFinite(total) ? Math.round(total * 100) / 100 : null, dueDate: due } : null;
 }
 
 export interface MailFile {
@@ -104,9 +114,9 @@ export type ReadPdf = (system: string, prompt: string, pdf: Buffer) => Promise<u
  * Imports new 3PL NL invoices: every invoice number not yet saved. XML first; a PDF alone is read by
  * Claude when it's connected, otherwise it's listed as skipped. Returns a summary for the job log.
  */
-export async function importNlInvoices(deps: { db: SheetsDb; mail: InvoiceMail; readPdf?: ReadPdf; query: string; max?: number; now?: Date }): Promise<string> {
+export async function importNlInvoices(deps: { db: SheetsDb; mail: InvoiceMail; readPdf?: ReadPdf; query: string; max?: number; now?: Date; billPayee?: string }): Promise<string> {
   const { db, mail } = deps;
-  await db.ensureTables([fulfillmentInvoiceLines, fulfillmentCharges]);
+  await db.ensureTables(deps.billPayee !== undefined ? [fulfillmentInvoiceLines, fulfillmentCharges, bills] : [fulfillmentInvoiceLines, fulfillmentCharges]);
   const have = new Set((await db.readTable(fulfillmentInvoiceLines)).map((r) => `${r.values.warehouse}|${r.values.invoiceNumber}`));
   const haveCharges = await chargeKeys(db);
   let detailCount = 0;
@@ -173,6 +183,15 @@ export async function importNlInvoices(deps: { db: SheetsDb; mail: InvoiceMail; 
         );
         added.push(inv.number);
         lineCount += inv.lines.length;
+        // Finance → Invoices & payments: the invoice as a bill to pay (drafted in Wise from there).
+        if (deps.billPayee !== undefined) {
+          try {
+            const lineTotal = inv.lines.reduce((t, l) => t + l.amount, 0);
+            if ((inv.payable ?? lineTotal) > 0) await db.appendRows(bills, [nlBill({ ...inv, lineTotal, gmailId: m.id, source }, deps.billPayee || "3PL Service Netherlands B.V.", deps.now ?? new Date())]);
+          } catch {
+            /* the bills safety net (backfillNlBills) picks it up */
+          }
+        }
       }
       // The detail spreadsheets (per parcel, per order pick, storage, DDP duties) for this invoice.
       const numbers = new Set([...parsed.map((p) => p.inv.number), ...[...xmls, ...pdfs].map((f) => f.name.match(/(\d{5,})/)?.[1] ?? "").filter(Boolean)]);

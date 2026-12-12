@@ -10,6 +10,7 @@ import { periodOf, progress } from "@/lib/checklist";
 import { todayIso } from "@/lib/forms";
 import { isFinanceChecklist, posToPay } from "@/lib/finance";
 import { fmtMoney } from "@/lib/po";
+import { billsToDraft, readBills } from "@/lib/bills";
 import { FinanceNav } from "@/components/FinanceNav";
 import { SheetError } from "@/components/SheetError";
 
@@ -42,6 +43,9 @@ async function Overview() {
     .filter((r) => isFinanceChecklist(r.values) && canSeeNote(user, r.values))
     .map((r) => ({ r, p: progress(String(r.values.body ?? ""), periodOf(r.values.repeats, today, r.values.repeatOn)) }));
   const toPay = posToPay(lines.map((r) => r.values));
+  const allBills = await readBills(getDb()).catch(() => []);
+  const toDraft = billsToDraft(allBills);
+  const drafts = allBills.filter((b) => b.status === "Wise draft").length;
   const owed = toPay.reduce((t, p) => t + p.landed, 0);
   return (
     <>
@@ -61,6 +65,11 @@ async function Overview() {
             <span className="kpi-note">Add a monthly checklist in Team Notes, assigned to Finance</span>
           </Link>
         )}
+        <Link href="/finance/invoices" className={`kpi ${toDraft.length ? "alert" : "good"}`}>
+          <span className="kpi-label">Invoices to pay</span>
+          <strong className="kpi-value">{toDraft.length}</strong>
+          <span className="kpi-note">{toDraft.length ? "Draft them in Wise, then approve in Wise" : drafts ? `${drafts} waiting for you in Wise` : "All drafted or paid"}</span>
+        </Link>
         <Link href="/finance/invoices" className={`kpi ${toPay.length ? "alert" : "good"}`}>
           <span className="kpi-label">Open POs (ordered, not received)</span>
           <strong className="kpi-value">{toPay.length}</strong>
@@ -74,9 +83,8 @@ async function Overview() {
       </div>
       <h2 className="home-h">Coming next</h2>
       <ul className="muted">
-        <li>Vendor and 3PL invoices (3PL NL and others) read from email, matched to POs and fulfillment.</li>
-        <li>Draft Wise transfers for each invoice and PO deposit or balance, for you to approve and release in Wise.</li>
-        <li>Deposit and balance paid on each PO, so this tab shows exactly what&apos;s owed.</li>
+        <li>Invoices from other vendors and freight forwarders read from email, matched to their POs.</li>
+        <li>Batch payments: one Wise batch for several bills.</li>
       </ul>
     </>
   );

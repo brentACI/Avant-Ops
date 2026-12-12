@@ -573,4 +573,39 @@ create table if not exists "po_suggestions" (
 create index if not exists "po_suggestions_identity" on "po_suggestions" ("id");
 `,
   },
+  {
+    id: "0017_bills",
+    sql: `
+alter table "vendors" add column if not exists "wise_recipient" text;
+create table if not exists "bills" (
+  "_sheet_row" integer,
+  "id" text,
+  "kind" text,
+  "payee" text,
+  "po_number" text,
+  "invoice_number" text,
+  "invoice_date" text,
+  "due_date" text,
+  "amount" double precision,
+  "currency" text,
+  "status" text,
+  "wise_recipient" text,
+  "wise_quote" text,
+  "wise_transfer" text,
+  "wise_status" text,
+  "source_amount" double precision,
+  "source_currency" text,
+  "note" text,
+  "source" text,
+  "gmail_id" text,
+  "created_at" text,
+  "created_by" text,
+  "drafted_at" text,
+  "drafted_by" text,
+  "paid_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "bills_identity" on "bills" ("id");
+`,
+  },
 ];

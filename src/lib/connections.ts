@@ -60,6 +60,8 @@ export interface CheckDeps {
   shiphero?: { configured: () => Promise<boolean>; ping: () => Promise<{ account: string; renewed: boolean; expiresAt: number | null }> };
   /** QuickBooks Online: setup state and a read-only ping returning the company name. */
   quickbooks?: { status: () => Promise<"no-keys" | "not-connected" | "connected">; ping: () => Promise<string> };
+  /** Wise: whether a token is saved, and a read-only ping returning the profile it pays from. */
+  wise?: { configured: () => Promise<boolean>; ping: () => Promise<string> };
   now?: Date;
 }
 
@@ -182,6 +184,16 @@ export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
         const r = await sh.ping();
         const exp = r.expiresAt ? ` Access token good until ${new Date(r.expiresAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium" })}.` : "";
         return { state: "ok", detail: `Connected as ${r.account}.${r.renewed ? " Renewed the access token just now." : ""}${exp} Read only for now; the app will only create POs there, never touch products.` };
+      }),
+    );
+  }
+
+  if (d.wise) {
+    const w = d.wise;
+    out.push(
+      await check("wise", "Wise (payments)", async () => {
+        if (!(await w.configured())) return { state: "off", detail: "No Wise API token yet.", fix: "Paste a Wise API token below (Wise → Settings → Integrations and tools → API tokens)." };
+        return { state: "ok", detail: `${await w.ping()} HQ only drafts transfers; you approve and pay each one in Wise.` };
       }),
     );
   }

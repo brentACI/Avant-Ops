@@ -15,9 +15,11 @@ import { pgAvailable } from "./pg";
 import { askClaudeJson, claudeConfigured, type AskJson } from "./cs/claude";
 import type { DeskDeps } from "./cs/run";
 import { delegatedGmailToken } from "./mail";
-import { canStoreSecrets } from "./secrets";
+import { canStoreSecrets, getSecret } from "./secrets";
+import { readSettings } from "./records";
 import { DESK_MODEL, claudeClient } from "./cs/claude";
 import { SHOPIFY_SCOPES, type CheckDeps } from "./connections";
+import { WiseClient, wiseEnvOf, wiseHttp, type WiseEnv, type WiseFetch } from "./wise";
 
 const demo = () => process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production";
 
@@ -115,7 +117,7 @@ export function getBackupStore(): BackupStore {
 }
 
 export function jobDeps(sendEmail = true): JobDeps {
-  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore, shiphero: demo() ? getShipheroGql() : undefined };
+  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore, shiphero: demo() ? getShipheroGql() : undefined, wise: getWise };
 }
 
 const GMAIL_SCOPE = { send: "https://www.googleapis.com/auth/gmail.send", modify: "https://www.googleapis.com/auth/gmail.modify" };
@@ -136,6 +138,7 @@ export function checkDeps(): CheckDeps {
       database: null,
       shiphero: { configured: async () => true, ping: async () => ({ account: "demo@avantclimbing.com", renewed: false, expiresAt: Date.now() + 20 * 86_400_000 }) },
       quickbooks: { status: async () => "connected", ping: async () => "Avant Climbing Innovations (demo)" },
+      wise: { configured: async () => true, ping: async () => "Connected to Avant Climbing Innovations (demo), Wise sandbox." },
     };
   }
   return {
@@ -170,6 +173,17 @@ export function checkDeps(): CheckDeps {
       : null,
     shiphero: { configured: () => shipheroConfigured(), ping: () => shipheroPing() },
     quickbooks: { status: () => qbStatus(), ping: () => qbPing() },
+    wise: {
+      configured: async () => !!(await getSecret("wise")),
+      ping: async () => {
+        const w = await getWise();
+        if (!w) throw new Error("No Wise token.");
+        const profiles = await w.client.profiles();
+        const id = await w.client.profileId(w.profileId);
+        const p = profiles.find((x) => x.id === id);
+        return `Connected to ${p?.name || `profile ${id}`}${w.env === "Sandbox" ? " (Wise sandbox)" : ""}.`;
+      },
+    },
   };
 }
 
@@ -188,4 +202,58 @@ export function getShipheroGql(): <T>(query: string, variables?: Record<string, 
 /** Whether ShipHero tokens are pasted (always in demo mode). */
 export async function shipheroReady(): Promise<boolean> {
   return demo() ? true : shipheroConfigured();
+}
+
+/**
+ * Wise for Finance → Invoices & payments. Null when no token is pasted. Demo mode answers from a
+ * stand-in with three recipients that keeps transfers in memory (never reaches Wise).
+ */
+export async function getWise(): Promise<{ client: WiseClient; env: WiseEnv; profileId: string; sourceCurrency: string } | null> {
+  const { values } = await readSettings(getDb());
+  const env = wiseEnvOf(values["wise.env"]);
+  const base = { env, profileId: values["wise.profileId"] ?? "", sourceCurrency: (values["wise.sourceCurrency"] || "USD").toUpperCase() };
+  if (demo()) return { client: new WiseClient(demoWiseFetch()), ...base, env: "Sandbox" };
+  const token = await getSecret("wise");
+  return token ? { client: new WiseClient(wiseHttp(token, env)), ...base } : null;
+}
+
+let demoTransfers: Map<string, { status: string; body: Record<string, unknown> }> | null = null;
+function demoWiseFetch(): WiseFetch {
+  demoTransfers ??= new Map();
+  const transfers = demoTransfers;
+  const recipients = [
+    { id: 70001, accountHolderName: "3PL Service Netherlands B.V.", currency: "EUR", type: "iban", details: { iban: "NL00DEMO0000004321" } },
+    { id: 70002, accountHolderName: "Harbor Buckle Ltd.", currency: "USD", type: "swift_code", details: { accountNumber: "DEMO8812" } },
+    { id: 70003, accountHolderName: "Northwind Webbing Co.", currency: "CNY", type: "chinese_alipay", details: { accountNumber: "DEMO5550" } },
+  ];
+  const rates: Record<string, number> = { EUR: 0.93, CNY: 7.1, USD: 1 };
+  return async (method, path, body) => {
+    if (path === "/v2/profiles") return [{ id: 5551, type: "BUSINESS", businessName: "Avant Climbing Innovations (demo)" }];
+    if (path.startsWith("/v1/accounts")) {
+      const cur = new URLSearchParams(path.split("?")[1] ?? "").get("currency");
+      return recipients.filter((r) => !cur || r.currency === cur);
+    }
+    if (path.includes("/quotes")) {
+      const b = body as { sourceCurrency: string; targetCurrency: string; targetAmount?: number; sourceAmount?: number };
+      const rate = (rates[b.targetCurrency] ?? 1) / (rates[b.sourceCurrency] ?? 1);
+      const target = b.targetAmount ?? Math.round((b.sourceAmount ?? 0) * rate * 100) / 100;
+      const fee = Math.round((target / rate) * 0.0045 * 100) / 100 + 0.5;
+      return { id: `demo-quote-${Date.now()}`, rate, sourceCurrency: b.sourceCurrency, targetCurrency: b.targetCurrency, paymentOptions: [{ payIn: "BALANCE", sourceAmount: Math.round((target / rate + fee) * 100) / 100, targetAmount: target, fee: { total: fee } }] };
+    }
+    if (path === "/v1/transfers" && method === "POST") {
+      const b = body as { customerTransactionId: string; details: { reference: string } };
+      const id = `9${String(Math.abs([...b.customerTransactionId].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))).slice(0, 8)}`;
+      if (!transfers.has(id)) transfers.set(id, { status: "incoming_payment_waiting", body: { ...b, reference: b.details.reference } });
+      const t = transfers.get(id)!;
+      return { id, status: t.status, reference: b.details.reference };
+    }
+    const m = path.match(/^\/v1\/transfers\/([^/]+)(\/cancel)?$/);
+    if (m) {
+      const t = transfers.get(m[1]);
+      if (!t) throw new Error("Wise GET transfer failed (404): not found");
+      if (m[2]) t.status = "cancelled";
+      return { id: m[1], status: t.status, reference: t.body.reference };
+    }
+    throw new Error(`Demo Wise doesn't answer ${method} ${path}`);
+  };
 }

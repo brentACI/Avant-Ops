@@ -80,6 +80,8 @@ export const vendors: TableSchema = {
     { key: "paymentTerms", header: "Payment Terms", type: "string" },
     { key: "notes", header: "Notes", type: "string" },
     { key: "website", header: "Website / Store URL", type: "string", addedLater: true },
+    // The vendor's recipient in Wise (picked from Wise's own list on Finance → Invoices), so payments can be drafted there.
+    { key: "wiseRecipient", header: "Wise Recipient ID", type: "string", addedLater: true },
   ],
 };
 
@@ -147,7 +149,7 @@ export const PO_EDITABLE_FIELDS = [
 /** Product fields people can edit in the app (everything but the SKU). */
 export const PRODUCT_EDITABLE_FIELDS = products.columns.map((c) => c.key).filter((k) => k !== "sku");
 /** Vendor fields people can edit in the app (everything but the name, which POs refer to). */
-export const VENDOR_EDITABLE_FIELDS = vendors.columns.map((c) => c.key).filter((k) => k !== "name");
+export const VENDOR_EDITABLE_FIELDS = vendors.columns.map((c) => c.key).filter((k) => k !== "name" && k !== "wiseRecipient");
 
 export const cogsHistory: TableSchema = {
   name: "COGS History",
@@ -198,6 +200,7 @@ export const SETTING_GROUPS = [
   { id: "vat", title: "Monthly VAT export", text: "The CSV of last month's EU (NL-fulfilled) orders with their VAT invoice numbers, emailed on the 1st. Same columns as the old VAT Orders Monthly Report sheet." },
   { id: "fulfillment", title: "Fulfillment costs", text: "Finance → Fulfillment: how 3PL invoices are read and converted." },
   { id: "myGmail", title: "My Gmail", text: "The inbox-zero desk for the desk mailbox owner's own inbox (only they see it)." },
+  { id: "wise", title: "Wise payments", text: "Finance → Invoices & payments: the app drafts Wise transfers for invoices and PO payments. You approve and pay each one in Wise; the app never funds a transfer." },
   { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, and the Marketing Director cost per week." },
 ] as const;
 
@@ -255,6 +258,11 @@ export const SETTING_DEFS = [
   { key: "fulfillment.eurUsd", group: "fulfillment", label: "EUR → USD rate for the fulfillment dashboard (estimate)", default: "1.08" },
   { key: "fulfillment.usQuery", group: "fulfillment", label: "Gmail search that finds the US warehouse's (OTW) bill emails with the CSV", default: "from:hq.bill.com \"OTW Shipping\" filename:csv" },
   { key: "fulfillment.nlQuery", group: "fulfillment", label: "Gmail search that finds 3PL NL invoice emails", default: "from:(klantmail.snelstart.nl OR 3plnl.com) has:attachment (invoice OR factuur)" },
+  { key: "wise.env", group: "wise", label: "Wise environment: Live (real money) or Sandbox (Wise's test site, for trying it out)", default: "Live" },
+  { key: "wise.profileId", group: "wise", label: "Wise profile id (blank = the business profile on the token)", default: "" },
+  { key: "wise.sourceCurrency", group: "wise", label: "Pay from this Wise balance currency", default: "USD" },
+  { key: "wise.nlPayee", group: "wise", label: "Payee name for 3PL NL invoices", default: "3PL Service Netherlands B.V." },
+  { key: "wise.nlRecipient", group: "wise", label: "Wise recipient id for 3PL NL (pick it on Finance → Invoices & payments)", default: "" },
   { key: "vat.to", group: "vat", label: "Send the monthly VAT CSV to (comma-separated emails)", default: "" },
   { key: "vat.cc", group: "vat", label: "CC (e.g. the VAT broker, once you're happy with the file)", default: "" },
   { key: "vat.tag", group: "vat", label: "Order tag that marks EU (NL-fulfilled) orders", default: "NL Fulfillment" },
@@ -793,6 +801,47 @@ export const poSuggestions: TableSchema = {
 };
 
 /**
+ * Bills to pay (Brent, 2026-12-11): 3PL NL invoices read from email, and PO deposits and balances. Each can
+ * become a draft Wise transfer that Brent approves and pays in Wise. The app never funds a transfer.
+ * Status: To pay → Wise draft (waiting for Brent in Wise) → Paid; Ignored for ones paid elsewhere.
+ */
+export const BILL_STATUSES = ["To pay", "Wise draft", "Paid", "Ignored"] as const;
+export const BILL_KINDS = ["3PL invoice", "PO deposit", "PO balance", "Other"] as const;
+export const bills: TableSchema = {
+  name: "Bills",
+  spreadsheet: "db",
+  tab: "Bills",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Bill ID", type: "string", required: true },
+    { key: "kind", header: "Kind", type: "enum", options: BILL_KINDS, required: true },
+    { key: "payee", header: "Payee", type: "string", required: true },
+    { key: "poNumber", header: "PO #", type: "string" },
+    { key: "invoiceNumber", header: "Invoice #", type: "string" },
+    { key: "invoiceDate", header: "Invoice Date", type: "date" },
+    { key: "dueDate", header: "Due Date", type: "date" },
+    { key: "amount", header: "Amount", type: "number", required: true },
+    { key: "currency", header: "Currency", type: "string", required: true },
+    { key: "status", header: "Status", type: "enum", options: BILL_STATUSES, required: true },
+    { key: "wiseRecipient", header: "Wise Recipient ID", type: "string" },
+    { key: "wiseQuote", header: "Wise Quote ID", type: "string" },
+    { key: "wiseTransfer", header: "Wise Transfer ID", type: "string" },
+    { key: "wiseStatus", header: "Wise Status", type: "string" },
+    { key: "sourceAmount", header: "Pay Amount", type: "number" },
+    { key: "sourceCurrency", header: "Pay Currency", type: "string" },
+    { key: "note", header: "Note", type: "string" },
+    { key: "source", header: "Read From", type: "string" },
+    { key: "gmailId", header: "Gmail Message ID", type: "string" },
+    { key: "createdAt", header: "Created At", type: "string" },
+    { key: "createdBy", header: "Created By", type: "string" },
+    { key: "draftedAt", header: "Drafted At", type: "string" },
+    { key: "draftedBy", header: "Drafted By", type: "string" },
+    { key: "paidAt", header: "Paid At", type: "string" },
+  ],
+};
+
+/**
  * Cost buckets. Per order: pick & pack, postage, packaging, DDP duties and DDP broker fees, returns.
  * Overhead (spread over the month's orders): storage, inbound receiving, account fees, other.
  * Stock import duties (import duty and the 3PL's advance commission on inventory coming INTO the EU)
@@ -886,6 +935,7 @@ export const DB_TABLES = [
   poSuggestions,
   fulfillmentInvoiceLines,
   fulfillmentCharges,
+  bills,
   inventoryInputs,
   shopifyInventory,
   reports,
