@@ -84,7 +84,3 @@ export function moveWriter(): MoveWriter {
     },
   };
 }
-
-/** Only Brent sees the one-time pop-up (his ask, 2026-12-12); his pref records that it ran or was dismissed. */
-export const TIDY_OWNER = "brent@avantclimbing.com";
-export const TIDY_PREF = "docsTidy.v1";
