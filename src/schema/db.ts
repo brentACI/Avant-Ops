@@ -201,7 +201,7 @@ export const SETTING_GROUPS = [
   { id: "fulfillment", title: "Fulfillment costs", text: "Finance → Fulfillment: how 3PL invoices are read and converted." },
   { id: "myGmail", title: "My Gmail", text: "The inbox-zero desk for the desk mailbox owner's own inbox (only they see it)." },
   { id: "wise", title: "Wise payments", text: "Finance → Invoices & payments: the app drafts Wise transfers for invoices and PO payments. You approve and pay each one in Wise; the app never funds a transfer." },
-  { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, and the Marketing Director cost per week." },
+  { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, the Marketing Director cost per week, and the meeting notes doc the To-dos tab reads." },
 ] as const;
 
 export const SETTING_DEFS = [
@@ -245,6 +245,7 @@ export const SETTING_DEFS = [
   { key: "products.launchChecklist", group: "products", label: "Development checklist steps for Concept and Draft products, one per line. HQ ticks some by itself (shown \"✓ auto\"): Create UPCs, Production Specifications, Factory Quoting, First Production, Upload … Shopify, Product Page (a product that already has ticks keeps its own copy)", default: "Design - Functional Prototype Confirmation\nDevelopment - Initial Factory Quoting\nDevelopment - Order Factory Samples\nDesign - Final Aesthetic Prototype Confirmation\nDevelopment - Create UPCs\nDesign - Design Packaging\nDevelopment - Create Production Specifications\nDevelopment - Upload Product and Case info to Ship Hero & Shopify\nDevelopment - Order First Production\nMarketing - Take Studio Photos\nMarketing - Create Product Page\nMarketing - Create Instructions Page" },
   { key: "marketing.summaryTo", group: "marketing", label: "Weekly marketing summary: send to (comma-separated emails), when Marketing submits a week", default: "" },
   { key: "marketing.links", group: "marketing", label: "Quick links on the Marketing tab, one per line: Label | URL", default: "Air (media library) | https://app.air.inc/all\nGoogle Ads overview | https://ads.google.com/aw/overview\nMeta Ads Manager | https://adsmanager.facebook.com/adsmanager/manage/campaigns\nContent creation flow (Trello) | https://trello.com/b/67c9ac35caee498f9cdcf2d2/content-creation-flow\nTeam meeting notes (Google Doc) | https://docs.google.com/document/d/1A5da94LMFGmb2QBv4NsWFn0mJ3UH4ISuTHVeGAWSgN8/edit" },
+  { key: "marketing.meetingNotesDoc", group: "marketing", label: "Team meeting notes Google Doc (link or id). Marketing → To-dos pulls the newest meeting's Action Items from it. Share it with the app's service account as Viewer.", default: "https://docs.google.com/document/d/1A5da94LMFGmb2QBv4NsWFn0mJ3UH4ISuTHVeGAWSgN8/edit" },
   { key: "marketing.mdMonthly", group: "marketing", label: "Marketing Director pay per month ($)", default: "3450" },
   { key: "marketing.mdMultiplier", group: "marketing", label: "Marketing Director cost multiplier (taxes, etc.; weekly cost = pay × this ÷ 4)", default: "1.1" },
   { key: "sales.emailSubject", group: "sales", label: "Bulk outreach email: subject ({shop} and {first_name} are filled in per shop)", default: "Avant Climbing gear for {shop}" },
@@ -679,6 +680,139 @@ export const marketingWeekly: TableSchema = {
   ],
 };
 
+/**
+ * Marketing content (was the Trello "Content Creation Flow" board). One row per piece of content, from idea
+ * to posted. Stages follow the Trello lists: Content Brainstorming = Idea (the Content Ideas tab), Content
+ * to REVISE = In progress, Content to APPROVE = Needs approval, APPROVED = Approved, the SCHEDULED label =
+ * Scheduled, archived = Posted. Needs approval means the OTHER collaborator approves: whoever sent it
+ * (submittedBy) can't approve their own card.
+ */
+export const CONTENT_STAGES = ["Idea", "In progress", "Needs approval", "Approved", "Scheduled", "Posted"] as const;
+/** Card title prefixes used on the Trello board ("REEL | …", "EMAIL | …", "LONG | …"). */
+export const CONTENT_TYPES = ["Reel", "Email", "Long video", "Story", "Photo", "Ad", "Blog", "Other"] as const;
+export const contentCards: TableSchema = {
+  name: "Content Cards",
+  spreadsheet: "db",
+  tab: "Content Cards",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Card ID", type: "string", required: true },
+    { key: "title", header: "Title", type: "string", required: true },
+    { key: "type", header: "Type", type: "enum", options: CONTENT_TYPES },
+    { key: "stage", header: "Stage", type: "enum", options: CONTENT_STAGES, required: true },
+    { key: "theme", header: "Theme", type: "string" },
+    { key: "details", header: "Details", type: "string" },
+    { key: "mediaLink", header: "Media Link", type: "string" },
+    { key: "postDate", header: "Post Date", type: "date" },
+    { key: "owner", header: "Owner", type: "string" },
+    { key: "submittedBy", header: "Sent For Approval By", type: "string" },
+    { key: "submittedAt", header: "Sent For Approval", type: "string" },
+    { key: "approvedBy", header: "Approved By", type: "string" },
+    { key: "approvedAt", header: "Approved", type: "string" },
+    { key: "changesBy", header: "Changes Asked By", type: "string" },
+    { key: "changesNote", header: "Changes Asked", type: "string" },
+    { key: "postedAt", header: "Posted", type: "date" },
+    { key: "createdAt", header: "Created", type: "date" },
+    { key: "createdBy", header: "Created By", type: "string" },
+    { key: "updatedAt", header: "Last Updated", type: "date" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+    { key: "source", header: "Source", type: "string" },
+  ],
+};
+export const CONTENT_EDITABLE_FIELDS = ["title", "type", "theme", "postDate", "mediaLink", "owner", "details"] as const;
+
+/** Comments on content cards, oldest first. Added only, never edited (like Issue Comments). */
+export const contentComments: TableSchema = {
+  name: "Content Comments",
+  spreadsheet: "db",
+  tab: "Content Comments",
+  headerRow: 1,
+  identity: ["cardId", "at", "by"],
+  columns: [
+    { key: "cardId", header: "Card ID", type: "string", required: true },
+    { key: "at", header: "When", type: "string", required: true },
+    { key: "by", header: "Who", type: "string" },
+    { key: "text", header: "Comment", type: "string", required: true },
+  ],
+};
+
+/** Shot lists: one row per shoot day (was a Trello card per shoot, e.g. "DONNER SUMMIT | 4/8/2026"). */
+export const SHOOT_STATUSES = ["Planning", "Done"] as const;
+export const shoots: TableSchema = {
+  name: "Shoots",
+  spreadsheet: "db",
+  tab: "Shoots",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Shoot ID", type: "string", required: true },
+    { key: "name", header: "Shoot", type: "string", required: true },
+    { key: "date", header: "Date", type: "date" },
+    { key: "location", header: "Location", type: "string" },
+    { key: "crew", header: "Crew", type: "string" },
+    { key: "notes", header: "Notes", type: "string" },
+    { key: "status", header: "Status", type: "enum", options: SHOOT_STATUSES, required: true },
+    { key: "createdAt", header: "Created", type: "date" },
+    { key: "createdBy", header: "Created By", type: "string" },
+    { key: "updatedAt", header: "Last Updated", type: "date" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+    { key: "source", header: "Source", type: "string" },
+  ],
+};
+
+/** A shoot's checklist lines: shots grouped by scene, and the packing list grouped by bag or kit. */
+export const SHOOT_ITEM_LISTS = ["Shot", "Pack"] as const;
+export const shootItems: TableSchema = {
+  name: "Shoot Items",
+  spreadsheet: "db",
+  tab: "Shoot Items",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Item ID", type: "string", required: true },
+    { key: "shootId", header: "Shoot ID", type: "string", required: true },
+    { key: "list", header: "List", type: "enum", options: SHOOT_ITEM_LISTS, required: true },
+    { key: "group", header: "Scene Or Kit", type: "string" },
+    { key: "text", header: "Item", type: "string", required: true },
+    { key: "position", header: "Position", type: "number" },
+    { key: "doneAt", header: "Done", type: "string" },
+    { key: "doneBy", header: "Done By", type: "string" },
+    { key: "cardId", header: "Content Card", type: "string" },
+  ],
+};
+
+/**
+ * The marketing to-do scratch pad (was the "Marketing Priorities" and "Marketing Ongoing" lists on the
+ * Trello "Avant Projects" board, plus the meeting notes' Action Items). Repeating ones roll their due
+ * date forward when ticked instead of closing.
+ */
+export const TODO_REPEATS = ["Weekly", "Every 2 weeks", "Monthly"] as const;
+export const TODO_STATUSES = ["Open", "Done"] as const;
+export const todos: TableSchema = {
+  name: "To-dos",
+  spreadsheet: "db",
+  tab: "To-dos",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "To-do ID", type: "string", required: true },
+    { key: "text", header: "To-do", type: "string", required: true },
+    { key: "owner", header: "Owner", type: "string" },
+    { key: "due", header: "Due", type: "date" },
+    { key: "repeats", header: "Repeats", type: "enum", options: TODO_REPEATS },
+    { key: "notes", header: "Notes", type: "string" },
+    { key: "status", header: "Status", type: "enum", options: TODO_STATUSES, required: true },
+    { key: "doneAt", header: "Done", type: "string" },
+    { key: "doneBy", header: "Done By", type: "string" },
+    { key: "source", header: "Source", type: "string" },
+    { key: "createdAt", header: "Created", type: "date" },
+    { key: "createdBy", header: "Created By", type: "string" },
+    { key: "updatedAt", header: "Last Updated", type: "date" },
+    { key: "updatedBy", header: "Updated By", type: "string" },
+  ],
+};
+
 /** Outreach statuses, in pipeline order. The old sheet's "Active – Onboarding (0 Orders)" is "Onboarding". */
 export const SHOP_STATUSES = ["Not Contacted", "Cold Email Sent", "Follow-Up Sent", "Sample Box Sent", "Interested - Warm", "Onboarding", "Active Account", "Closed"] as const;
 export const SHOP_REGIONS = ["US", "EU", "Intl (Non-EU)"] as const;
@@ -1019,6 +1153,11 @@ export const DB_TABLES = [
   issueComments,
   productNotes,
   marketingWeekly,
+  contentCards,
+  contentComments,
+  shoots,
+  shootItems,
+  todos,
   shops,
   feedback,
   cogsHistory,

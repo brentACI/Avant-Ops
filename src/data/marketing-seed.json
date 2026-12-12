@@ -1,0 +1,1734 @@
+{
+ "_about": "First data for Marketing content tools, copied from Trello (Content Creation Flow + Avant Projects boards) and the meeting notes on 2026-12-12. Loaded once, into empty tables.",
+ "cards": [
+  {
+   "title": "LONG | History of the comfort catch... how to give yourself a soft catch",
+   "source": "https://trello.com/c/rRwVDXmt",
+   "stage": "Idea"
+  },
+  {
+   "title": "LONG | TRS Setups deep dive",
+   "source": "https://trello.com/c/dIEbFA24",
+   "stage": "Idea"
+  },
+  {
+   "title": "LONG | Why different Rope Protectors and Re-Anchoring Explanation",
+   "source": "https://trello.com/c/wJz1kygg",
+   "details": "Buttermilks + multipitch location?",
+   "stage": "Idea"
+  },
+  {
+   "title": "EMAIL | DEEP DIVE | Rope weight compared to cams and carabiner weight",
+   "source": "https://trello.com/c/YUWS0b7M",
+   "details": "Draft in Omnisend: https://app.omnisend.com/campaigns/edit/6a6bb0384c7bdd715c13d8f5/content\n\nSubject line: Rope weight compared to cams and carabiner weight\nPreheader: The rope is actually the heaviest thing we bring up the wall",
+   "stage": "Idea"
+  },
+  {
+   "title": "EMAIL | DEEP DIVE | Why Hand Ascenders a Key for TRS",
+   "source": "https://trello.com/c/HHstBXC7",
+   "details": "Subject line:\nPreheader:",
+   "stage": "Idea"
+  },
+  {
+   "title": "EMAIL | DEEP DIVE | Why different types of rope protectors?",
+   "source": "https://trello.com/c/ZkaFTA44",
+   "details": "Subject line:\nPreheader:",
+   "stage": "Idea"
+  },
+  {
+   "title": "EMAIL | Items in my LRS kit",
+   "source": "https://trello.com/c/UThgKEbN",
+   "details": "- Forgetting one item can ruin a day\n- Checklist in a phone note app",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | The slide cinch will “wear-in”",
+   "source": "https://trello.com/c/6dPGVAzw",
+   "details": "This is a critical piece to hold up the heavy absorber assembly, while still allowing movement in the case of a fall. It is a firmer cinch than the Soft-Cinch. It is a consumable piece for gear, but will last more than a season for even the most dedicated lead soloist.",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | Flipstop install steps",
+   "source": "https://trello.com/c/dpFDTXSU",
+   "details": "Be sure to use water and soap",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | TRS cragging packlist",
+   "source": "https://trello.com/c/n5dvteCW",
+   "details": "Like https://www.youtube.com/shorts/cL0cDUaI26A",
+   "stage": "Idea"
+  },
+  {
+   "title": "PHOTO | Why I use Climbing Pack Lists",
+   "source": "https://trello.com/c/yrm3Xesd",
+   "details": "Like https://www.instagram.com/avant_climbing_innovations/p/DHg6YE-tfag/?img_index=3",
+   "stage": "Idea"
+  },
+  {
+   "title": "RECUT REEL | Flip Stop Launch Media",
+   "source": "https://trello.com/c/3RzGKCnI",
+   "details": "Original: https://www.instagram.com/p/C409bCCNKWZ/",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | TRS Setup Mistakes",
+   "source": "https://trello.com/c/Ekbz4mDy",
+   "details": "Upside down devices… unengaged pulley… only one device, no backup… no rope weight…",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | Transition to lowering",
+   "source": "https://trello.com/c/dAlU9pnK",
+   "details": "Yes, another reason to have the handle ascender. In our experience, it's easiest to go in with a PAS and weight the handle ascender directly. You then can switch out the loose devices for a GriGri below, doing them in an order that always keeps you redundant on two or more devices.",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | GriGri for top belay?",
+   "source": "https://trello.com/c/HLEweh60",
+   "details": "Caption:",
+   "mediaLink": "https://www.instagram.com/avant_climbing_innovations/reel/DcG82G-AXBM/",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | Carabiner size Flex-Link",
+   "source": "https://trello.com/c/8vwvnFVI",
+   "details": "Caption:",
+   "mediaLink": "https://www.instagram.com/avant_climbing_innovations/reel/DcjmPTJABT_/",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | Camp lift for TRS?",
+   "source": "https://trello.com/c/NdXLYzhg",
+   "details": "Caption:",
+   "mediaLink": "https://www.instagram.com/avant_climbing_innovations/reel/DW9XOneDeg6/",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | Multipitch efficiency, downtime content",
+   "source": "https://trello.com/c/WNegZuNq",
+   "stage": "Idea"
+  },
+  {
+   "title": "REEL | Follower Downtime",
+   "source": "https://trello.com/c/l19llf45",
+   "details": "Caption:\nMultipitch efficiency isn't about climbing faster. It's about minimizing the downtime when neither climber is moving.\n\nWe've talked before about how moving quickly through a pitch or using advanced tactics like fix-and-follow doesn't necessarily make for a faster day. The biggest gains often come from making better use of the transitions between pitches.\n\nUse the anchor-building window.\n\nAs the follower, one of the easiest places to save time is during the final few minutes of the pitch. Once the leader reaches the stance and clips in, there is almost always a stationary window while they build the anchor where they are still on belay, but no rope needs to be fed out.\n\nWhile maintaining control of the GriGri brake strand, I use that time to switch into my climbing shoes, take off my belay jacket, and get my anchor tether ready to remove.\n\nBy the time the leader puts me on belay, I'm ready to leave the stance without wasting another minute getting organized.",
+   "mediaLink": "https://app.air.inc/a/a98475f4d",
+   "stage": "Scheduled",
+   "submittedBy": "Mantas",
+   "submittedAt": "2026-12-09T18:56:00Z",
+   "approvedBy": "Brent",
+   "approvedAt": "2026-12-10T04:30:00Z",
+   "owner": "Mantas"
+  },
+  {
+   "title": "STORY | New Avant brand gear soft launch",
+   "source": "https://trello.com/c/smOWq6NF",
+   "details": "Just “New Avant Brand Gear” text, with a screenshot that shows both the hat and conditions sensor. A nice additional soft launch for both of those.",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "Product catalog card in product shipments (about Avant, sticker ideas etc.)",
+   "source": "https://trello.com/c/FLGLDzJ9",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "Brent in Squamish all of August. Collaborations?",
+   "source": "https://trello.com/c/lvdve96L",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "LONG | Petzl self-belay response",
+   "source": "https://trello.com/c/MQdyGGqU",
+   "details": "Deep dive on this article: https://www.petzl.com/INT/en/Sport/Self-belay--solo-climbing-with-one-or-two-fixed-ropes?ActivityName=Indoor-and-Outdoor-Climbing",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "Possible spring collaboration with Anna Hazlett",
+   "source": "https://trello.com/c/2gAbb6op",
+   "details": "- Anna is interested in trying Avant gear; waiting for her product list when timing makes sense.\n- Discussed potential media collaboration with Brent during Magic Line and Bishop projects.\n- Anna might be in Bishop and Yosemite in early spring (around March) after her Colombia trip.\n- She will reach back out in early March to explore aligning plans and possibly coordinating a shoot.",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "LONG | Connor Herson Sedona weekend film",
+   "source": "https://trello.com/c/3qMoCwH5",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "LONG | Magic Line project spotlight film",
+   "source": "https://trello.com/c/plFME4yx",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "Video reference (YouTube)",
+   "source": "https://trello.com/c/0rGW9McS",
+   "details": "https://www.youtube.com/watch?v=8vfLCYvZ-q8",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "EMAIL | Upsell email automations",
+   "source": "https://trello.com/c/U2e9XCqK",
+   "details": "Neck Lanyard → Rope Protector",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "LinkTree sales tracking",
+   "source": "https://trello.com/c/fkFmSPGY",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "PHOTO | Tech-Tether customer photo",
+   "source": "https://trello.com/c/sbSBDBog",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  },
+  {
+   "title": "Bliss Climbing Taz Lov + Lanyard thoughts",
+   "source": "https://trello.com/c/bH198xe6",
+   "theme": "Brain dump",
+   "stage": "Idea"
+  }
+ ],
+ "shoots": [
+  {
+   "id": "S-1",
+   "name": "Overlook shoot with Tim Morgan",
+   "date": "2026-10-21",
+   "status": "Planning",
+   "location": "Overlook",
+   "crew": "Brent, Tim Morgan",
+   "source": "https://trello.com/c/ng3JPGCZ",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Do Flip Stops make cams more likely to walk?",
+     "position": 1
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Overcomplicated edge protection vs easy re-anchor",
+     "position": 2
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | PAS on belay loop vs double points",
+     "position": 3
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | TRS cragging packlist",
+     "position": 4
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Flipstop install steps + tips",
+     "position": 5
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | TRS weighting the rope options (rope coil, shoes, water bottle with Hydro Hauler, noisy gear)",
+     "position": 6
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | TRS device performance: how much does drag matter?",
+     "position": 7
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Accessory carabiner racking - misc items, keys in pack",
+     "position": 8
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Primary TRS anchor way back from cliff, to hit multiple routes (not on trees at Overlook). POV shot looking out over cliff w/ arrows for different routes",
+     "position": 9
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | TRS transitions - always weight your next system. No \"trust falls\" allowed",
+     "position": 10
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Some crags are top down, rappel in courtesy - avoid knocking rocks, keep rope on your person until you can see the base",
+     "position": 11
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Re-anchor \"Am I top rope soloing on a one cam anchor\"",
+     "position": 12
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Emergency communications on your harness/person while solo",
+     "position": 13
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Spoc on top? https://www.instagram.com/p/DNymlxpWJQi/",
+     "position": 14
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Flex-Link basic demo https://www.instagram.com/p/DJ7M0vNyF7R/",
+     "position": 15
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | TRS setup mistakes: upside down devices, unengaged pulley, only one device no backup, no rope weight",
+     "position": 16
+    }
+   ]
+  },
+  {
+   "id": "S-2",
+   "name": "Donner Summit",
+   "date": "2026-04-08",
+   "status": "Done",
+   "location": "Black Wall (pseudo multipitch, afternoon shade) + Space Wall nearby for variety",
+   "source": "https://trello.com/c/5HfthsaM",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Approach hat (approach & during other setups)",
+     "text": "REEL | We try to climb in the shade, but we hike in the sun (why explainer)",
+     "position": 1,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Approach hat (approach & during other setups)",
+     "text": "REEL | Approach shoes + hat",
+     "position": 2,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Approach hat (approach & during other setups)",
+     "text": "PHOTOS | Out in the wild, crag base, approaching, etc",
+     "position": 3,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "REEL | How to carry water on a multipitch (bring other competing options)",
+     "position": 4,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "REEL | Water bottle can become a missile (Nalgene strap is not reliable, Hydro Hauler redundancy)",
+     "position": 5,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "REEL | How the Nalgene strap will fail",
+     "position": 6,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "REEL | Equalized + redundant bottle hauler",
+     "position": 7,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "REEL | Weight weenie versions - Fuji bottle in hauler sleeve weight vs capacity",
+     "position": 8,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "REEL | Bottle compatibility at the base",
+     "position": 9,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "REEL | Leader vs follower water bottle",
+     "position": 10,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "REEL | Design process over 10 years (focus on the bottle, then realizing the sleeve is the answer)",
+     "position": 11,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "AD VIDEO CLIPS | Racking the bottle hauler, drinking on route, anchor coverage",
+     "position": 12,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "PHOTOS | Laying on the rock, with and without Snack Pack/MP kit",
+     "position": 13,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "PHOTOS | Mid route belay (on harness, drinking, opening up, hanging at anchor)",
+     "position": 14,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hydro Hauler (base & pseudo multipitch)",
+     "text": "HOOK | Slow motion bottle explosion",
+     "position": 15,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tech-Tether swivel (pseudo multipitch)",
+     "text": "REEL | Don't drop your phone on a multipitch",
+     "position": 16,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tech-Tether swivel (pseudo multipitch)",
+     "text": "REEL | Introducing the new Tech-Tether",
+     "position": 17,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tech-Tether swivel (pseudo multipitch)",
+     "text": "REEL | Why is there a swivel on the Tech-Tether?",
+     "position": 18,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "NF accessory biner (base)",
+     "text": "REEL | Dedicated racking biner for the small essentials (why)",
+     "position": 19,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "NF accessory biner (base)",
+     "text": "HOOK | Lightweight items on a bulky rated carabiner?",
+     "position": 20,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "NF accessory biner (base)",
+     "text": "REEL | Purposely not that strong - no awkward middle ground, 2kN why?",
+     "position": 21,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "NF accessory biner (base)",
+     "text": "REEL | Is it ok to bring unrated carabiners out climbing?",
+     "position": 22,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "NF accessory biner (base)",
+     "text": "REEL | Snag-free nose feature, design tradeoffs",
+     "position": 23,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "NF accessory biner (base)",
+     "text": "Closeup shot of accessory biner - 0kN",
+     "position": 24,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "NF accessory biner (base)",
+     "text": "PHOTOS | Essentials on the harness, on the ground",
+     "position": 25,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Rip Strip HD (base & sharp edge)",
+     "text": "REEL | Introducing the Rip Strip HD",
+     "position": 26,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Rip Strip HD (base & sharp edge)",
+     "text": "REEL | Difference between the versions, why there are two (red in use when you might not otherwise use rope pro)",
+     "position": 27,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Rip Strip HD (base & sharp edge)",
+     "text": "REEL | Why is the length different between the two versions",
+     "position": 28,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Rip Strip HD (base & sharp edge)",
+     "text": "REEL | Usability vs competitor",
+     "position": 29
+    },
+    {
+     "list": "Shot",
+     "group": "Rip Strip HD (base & sharp edge)",
+     "text": "PHOTOS | In use, cragging? Boulder lip?",
+     "position": 30,
+     "doneAt": "2026-04-08T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Rip Strip HD (base & sharp edge)",
+     "text": "REEL | PSA don't leave fixed lines up overnight on projects",
+     "position": 31
+    },
+    {
+     "list": "Shot",
+     "group": "Conditions sensor (base)",
+     "text": "REEL | When I use it? Conditions through the course of a day for future planning",
+     "position": 32
+    },
+    {
+     "list": "Shot",
+     "group": "Conditions sensor (base)",
+     "text": "PHOTOS | Base shots",
+     "position": 33
+    }
+   ]
+  },
+  {
+   "id": "S-3",
+   "name": "Lovers Leap",
+   "date": "2026-04-09",
+   "status": "Done",
+   "location": "Lovers Leap / South Lake Tahoe (day multipitch)",
+   "source": "https://trello.com/c/tkmH27e9",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "LONG | Backpackless multipitch climbing",
+     "text": "What I carry on a multipitch fast & light",
+     "position": 1
+    },
+    {
+     "list": "Shot",
+     "group": "LONG | Backpackless multipitch climbing",
+     "text": "No fix and follow",
+     "position": 2
+    },
+    {
+     "list": "Shot",
+     "group": "LONG | Backpackless multipitch climbing",
+     "text": "Systems + tips",
+     "position": 3
+    },
+    {
+     "list": "Shot",
+     "group": "Misc (at the van)",
+     "text": "REEL | PSA don't leave fixed lines up overnight on projects",
+     "position": 4
+    },
+    {
+     "list": "Shot",
+     "group": "Misc (at the van)",
+     "text": "REEL | Rope dangling in the way on multipitch climbs",
+     "position": 5
+    },
+    {
+     "list": "Shot",
+     "group": "Misc (at the van)",
+     "text": "REEL | When does it make sense to go backpackless (packing thought process at the van): rappelling options? Fixed anchors? Length? Weather?",
+     "position": 6
+    },
+    {
+     "list": "Shot",
+     "group": "Misc (at the van)",
+     "text": "REEL | Mistakes I've made over the years, lessons learned (at the van)",
+     "position": 7
+    },
+    {
+     "list": "Shot",
+     "group": "Misc (at the van)",
+     "text": "LONG | LRS multipitch climbing system",
+     "position": 8
+    }
+   ]
+  },
+  {
+   "id": "S-4",
+   "name": "ORG Bishop",
+   "date": "2026-01-14",
+   "status": "Done",
+   "location": "Eldorado Roof Area (option: multipitch on Towering Inferno)",
+   "source": "https://trello.com/c/qvEJHapl",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "General use media",
+     "text": "Top rope solo coverage - 60fps progress capturing setups - tracking shot",
+     "position": 1,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "General use media",
+     "text": "Top rope solo setups at base - 30fps & 60fps",
+     "position": 2,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "General use media",
+     "text": "Flex-Link coverage - LRS + TRS scenarios",
+     "position": 3,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "General use media",
+     "text": "Snack Pack 60fps + 30fps coverage",
+     "position": 4,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "General use media",
+     "text": "Snack Pack vs chalk bag visual",
+     "position": 5,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "General use media",
+     "text": "Autofeeding crossloading TRS scenarios coverage",
+     "position": 6,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | Chest Harness | Can I use this for TRS?",
+     "position": 7,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | TRS Lanyard | Can I use this for LRS?",
+     "position": 8,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | Rip Strip | This is NOT industrial equipment",
+     "position": 9
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | Transition safety - always weight your next system before undoing your previous",
+     "position": 10,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | Static vs dynamic rope TRS, bounce on a long pitch",
+     "position": 11,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | Crossload protection for device alignment (clear visuals of devices riding sideways)",
+     "position": 12,
+     "doneAt": "2026-01-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | What is the chest fuse",
+     "position": 13
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | Taz Lov 2 vs 3 - why I prefer the 2 (backup knot comfort)",
+     "position": 14
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | Pack list reminder (with working links!)",
+     "position": 15
+    },
+    {
+     "list": "Shot",
+     "group": "Reel ideas",
+     "text": "REEL | Slip knots vs rope pro",
+     "position": 16
+    }
+   ]
+  },
+  {
+   "id": "S-5",
+   "name": "Paradise Forks",
+   "date": "2026-08-14",
+   "status": "Done",
+   "location": "Paradise Forks",
+   "crew": "Brent, Mantas, Tim",
+   "source": "https://trello.com/c/GZYB8hvg",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Mantas",
+     "text": "REEL | Flex-Link fits on I-beam carabiners + snaps into place \"in plane\"",
+     "position": 1,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Mantas",
+     "text": "REEL | Carabiner size matters for Flex-Link: hard to open the gate and install devices",
+     "position": 2,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Mantas",
+     "text": "REEL | Don't bother using the Flex-Link for sport cragging",
+     "position": 3
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | Rip Strip HD for top of route and red Rip Strip for mid route",
+     "position": 4,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | Headpointing process / planning quick fire crux placements",
+     "position": 5
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | Top rope solo setup",
+     "position": 6,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | Hydro Hauler different carabiners + locker",
+     "position": 7,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | We use both rope protectors all the time, here's why we love this little red one",
+     "position": 8,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | What rope I use for TRS",
+     "position": 9
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | Neck Lanyard adjustability",
+     "position": 10,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | Phone tether trust fall demo",
+     "position": 11,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Tim",
+     "text": "REEL | Tech-Tether install",
+     "position": 12,
+     "doneAt": "2026-08-14T12:00:00Z",
+     "doneBy": "Trello"
+    }
+   ]
+  },
+  {
+   "id": "S-6",
+   "name": "The Pit",
+   "date": "2025-06-10",
+   "status": "Done",
+   "location": "The Pit (afternoon shade; sport crag for Comfort Catch media)",
+   "crew": "Brent, Mantas",
+   "source": "https://trello.com/c/JWqawSDf",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Comfort Catch LRS absorber / LRS misc",
+     "text": "REEL | What is the \"Comfort Catch LRS Absorber\"",
+     "position": 1,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Comfort Catch LRS absorber / LRS misc",
+     "text": "REEL | Minimalist vs plush bungee",
+     "position": 2,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Comfort Catch LRS absorber / LRS misc",
+     "text": "REEL | Stick clipping inline anchors for LRS",
+     "position": 3,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Comfort Catch LRS absorber / LRS misc",
+     "text": "REEL | Why are bungee anchors necessary for LRS?",
+     "position": 4,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Comfort Catch LRS absorber / LRS misc",
+     "text": "REEL | DIY LRS bungee vs Avant LRS bungee (not its own reel)",
+     "position": 5,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Comfort Catch LRS absorber / LRS misc",
+     "text": "REEL | What is the Pinch Cinch",
+     "position": 6,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Comfort Catch LRS absorber / LRS misc",
+     "text": "REEL | Why LRS backfeeding is dangerous",
+     "position": 7
+    },
+    {
+     "list": "Shot",
+     "group": "Comfort Catch LRS absorber / LRS misc",
+     "text": "PHOTOS | Soft Catch anchor setups",
+     "position": 8
+    },
+    {
+     "list": "Shot",
+     "group": "Rope protectors / Solo Haul Hook / multipitch misc",
+     "text": "REEL | How is the Avant rope protector unique?",
+     "position": 9,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Rope protectors / Solo Haul Hook / multipitch misc",
+     "text": "REEL | Avant rope protector climbing demo",
+     "position": 10,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Rope protectors / Solo Haul Hook / multipitch misc",
+     "text": "REEL | Rope protector vs re-fixing",
+     "position": 11
+    },
+    {
+     "list": "Shot",
+     "group": "Rope protectors / Solo Haul Hook / multipitch misc",
+     "text": "REEL | What is the \"Solo Haul Hook\"?",
+     "position": 12,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Rope protectors / Solo Haul Hook / multipitch misc",
+     "text": "REEL | \"What is the Flip-Stop\" closeup",
+     "position": 13,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Snack Pack v2",
+     "text": "REEL | What we improved with the Snack Pack",
+     "position": 14,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Snack Pack v2",
+     "text": "REEL | How the Snack Pack is more than a chalk bag",
+     "position": 15,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Snack Pack v2",
+     "text": "REEL | Snack Pack demo (what goes in the Snack Pack v2)",
+     "position": 16,
+     "doneAt": "2025-06-10T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Snack Pack v2",
+     "text": "PHOTO | Snack Pack refinements",
+     "position": 17
+    },
+    {
+     "list": "Shot",
+     "group": "Snack Pack v2",
+     "text": "End of day | YouTube video LRS bungee",
+     "position": 18
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Old LRS absorbers",
+     "position": 19
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "LRS kit",
+     "position": 20
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Stick clip",
+     "position": 21
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Static line",
+     "position": 22
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Lead line",
+     "position": 23
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Old Snack Pack",
+     "position": 24
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "New Snack Pack",
+     "position": 25
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Competitor rope protector",
+     "position": 26
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "TRS kit (spocs, traxions, and Taz Lov)",
+     "position": 27
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Draws",
+     "position": 28
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Mini bag",
+     "position": 29
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Tag line",
+     "position": 30
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "A few cams with Flip Stops",
+     "position": 31
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "A few alpine draws",
+     "position": 32
+    }
+   ]
+  },
+  {
+   "id": "S-7",
+   "name": "Hobo Jungle & Garage",
+   "date": "2025-04-25",
+   "status": "Done",
+   "location": "Hobo Jungle, then the garage",
+   "notes": "Wear different shirts.",
+   "source": "https://trello.com/c/qtOeNupa",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | PAS customization - why I use the mod version",
+     "position": 1,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | Pack list demo",
+     "position": 2,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | How do we get the rope up there?",
+     "position": 3,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | Taz Lov vs pulley setup for TRS",
+     "position": 4,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | Taz Lov 2 vs 3",
+     "position": 5,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | Device side cross load protection",
+     "position": 6,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | Static vs dynamic rope for TRS",
+     "position": 7,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | TRS demo with & without Neck Lanyard",
+     "position": 8,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | Rope thickness for TRS",
+     "position": 9,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "REEL | Sulu Go review (live first impressions?)",
+     "position": 10,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "PHOTO | Dial in your top rope solo kit with the Avant Neck Lanyard and \"Flex-Link\" anti-crossload protector",
+     "position": 11
+    },
+    {
+     "list": "Shot",
+     "group": "Hobo Jungle",
+     "text": "PHOTO | Neck Lanyard carousel ad",
+     "position": 12
+    },
+    {
+     "list": "Shot",
+     "group": "Garage",
+     "text": "REEL | TRS devices drag test p2",
+     "position": 13
+    },
+    {
+     "list": "Shot",
+     "group": "Garage",
+     "text": "REEL | Flip-Stop for extendable slings",
+     "position": 14
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Taz Lov 2 (Mantas)",
+     "position": 15
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Totem (Mantas)",
+     "position": 16
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Blue alien (Mantas)",
+     "position": 17
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Petzl Adjust old rope",
+     "position": 18,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "TRS kit (Taz and pulleys)",
+     "position": 19,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Sulu Go",
+     "position": 20,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Static rope",
+     "position": 21,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Lead rope",
+     "position": 22,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Rope protector",
+     "position": 23
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Avant van",
+     "position": 24,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Bin of extra gear (for packing shot)",
+     "position": 25
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Draws",
+     "position": 26,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Biners for fixing",
+     "position": 27,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Pack",
+     "group": "Pack list",
+     "text": "Extra shirts",
+     "position": 28,
+     "doneAt": "2025-04-25T12:00:00Z",
+     "doneBy": "Trello"
+    }
+   ]
+  },
+  {
+   "id": "S-8",
+   "name": "Lower Solitude",
+   "date": "2025-06-16",
+   "status": "Done",
+   "location": "Dr. Office / Ultimates / Peaks Crag (7:30am start)",
+   "source": "https://trello.com/c/wdfSuHqq",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Top rope solo",
+     "text": "LONG | How to get the rope up for TRS?",
+     "position": 1,
+     "doneAt": "2025-06-16T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Top rope solo",
+     "text": "REEL | How do you get the rope up there?",
+     "position": 2,
+     "doneAt": "2025-06-16T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Top rope solo",
+     "text": "REEL | Stick clipping up a route for TRS",
+     "position": 3,
+     "doneAt": "2025-06-16T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Top rope solo",
+     "text": "REEL | Why use a Taz Lov for TRS?",
+     "position": 4
+    },
+    {
+     "list": "Shot",
+     "group": "Top rope solo",
+     "text": "REEL | Why do people top rope solo? Silent",
+     "position": 5
+    },
+    {
+     "list": "Shot",
+     "group": "Top rope solo",
+     "text": "REEL | Static vs dynamic rope - v2",
+     "position": 6,
+     "doneAt": "2025-06-16T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Top rope solo",
+     "text": "REEL | One hand removable rope protector mid pitch action shot",
+     "position": 7,
+     "doneAt": "2025-06-16T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Top rope solo",
+     "text": "REEL | What's the rope diameter for TRS?",
+     "position": 8
+    },
+    {
+     "list": "Shot",
+     "group": "LRS - Comfort Catch",
+     "text": "REEL | Comfort Catch is like a mountain bike shock",
+     "position": 9
+    },
+    {
+     "list": "Shot",
+     "group": "LRS - Comfort Catch",
+     "text": "REEL | Comfort Catch whip on plush vs compact",
+     "position": 10
+    },
+    {
+     "list": "Shot",
+     "group": "LRS - Comfort Catch",
+     "text": "REEL | How many falls is Comfort Catch good for?",
+     "position": 11
+    },
+    {
+     "list": "Shot",
+     "group": "Snack Pack - multipitch misc",
+     "text": "REEL | How to bring water with Snack Pack?",
+     "position": 12,
+     "doneAt": "2025-06-16T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Snack Pack - multipitch misc",
+     "text": "REEL | Snack Pack vs chalk bag - v2",
+     "position": 13
+    },
+    {
+     "list": "Shot",
+     "group": "Snack Pack - multipitch misc",
+     "text": "REEL | Don't drop your phone on a multipitch",
+     "position": 14
+    }
+   ]
+  },
+  {
+   "id": "S-9",
+   "name": "Overlook",
+   "date": "2025-03-20",
+   "status": "Done",
+   "location": "Overlook (9am)",
+   "notes": "Shoot everything horizontal in 4K, gut check wide framing for cropped-in reels. Wear different shirts.",
+   "source": "https://trello.com/c/5PcYePjb",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Tech-Tether phone falling on route",
+     "position": 1,
+     "doneAt": "2025-03-20T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL & PHOTOS | Tech-Tether upgraded locking biner",
+     "position": 2,
+     "doneAt": "2025-03-20T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Why we made the metal buckle for Snack Packs",
+     "position": 3,
+     "doneAt": "2025-03-20T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Snack Pack vs chalk bag: limitations of a chalk bag for holding gear",
+     "position": 4
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "PHOTOS | Outdoor product glamour shots (one at a time, or categories, laid out on a nice rock)",
+     "position": 5,
+     "doneAt": "2025-03-20T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Snack Pack packing at the base",
+     "position": 6,
+     "doneAt": "2025-03-20T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Racking gear in order vs by size / quickfire demo",
+     "position": 7,
+     "doneAt": "2025-03-20T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "REEL | Can you fall upside down when TRS? (Will the lanyard choke you?)",
+     "position": 8
+    },
+    {
+     "list": "Shot",
+     "group": "Shots",
+     "text": "Flip Stop figment",
+     "position": 9,
+     "doneAt": "2025-03-20T12:00:00Z",
+     "doneBy": "Trello"
+    }
+   ]
+  },
+  {
+   "id": "S-10",
+   "name": "Brent solo shooting ideas",
+   "status": "Planning",
+   "notes": "Ongoing FPV / vlog-style ideas for whenever Brent is out (Flagstaff). Batch shoots get their own shot list.",
+   "source": "https://trello.com/c/1zhaWKZP",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Studio",
+     "text": "REEL | TRS drag part 2",
+     "position": 1
+    },
+    {
+     "list": "Shot",
+     "group": "Studio",
+     "text": "REEL | Top belay devices for multipitch, drag experiment",
+     "position": 2
+    },
+    {
+     "list": "Shot",
+     "group": "Studio",
+     "text": "REEL | Studio/Driveway | MTB suspension analogy for Comfort Catch",
+     "position": 3
+    },
+    {
+     "list": "Shot",
+     "group": "At the crag",
+     "text": "REEL | Stick clip TRS vlog",
+     "position": 4
+    },
+    {
+     "list": "Shot",
+     "group": "At the crag",
+     "text": "REEL | Rope abrasion risk with Comfort Catch",
+     "position": 5
+    },
+    {
+     "list": "Shot",
+     "group": "At the crag",
+     "text": "REEL | Tensioned line TRS",
+     "position": 6
+    },
+    {
+     "list": "Shot",
+     "group": "At the crag",
+     "text": "REEL | On route mini probe stick clip",
+     "position": 7
+    },
+    {
+     "list": "Shot",
+     "group": "At the crag",
+     "text": "REEL | Solo haul backup knot",
+     "position": 8
+    },
+    {
+     "list": "Shot",
+     "group": "At the crag",
+     "text": "REEL | Slip knot tag line management",
+     "position": 9
+    },
+    {
+     "list": "Shot",
+     "group": "At the crag",
+     "text": "REEL | TRS for route development",
+     "position": 10
+    },
+    {
+     "list": "Shot",
+     "group": "Multipitch",
+     "text": "REEL | Backpackless multipitch vlog",
+     "position": 11
+    },
+    {
+     "list": "Shot",
+     "group": "Multipitch",
+     "text": "REEL | Multipitch LRS vlog: system follow along",
+     "position": 12
+    }
+   ]
+  },
+  {
+   "id": "S-11",
+   "name": "Mantas solo shooting ideas",
+   "status": "Planning",
+   "source": "https://trello.com/c/l8fF3d3I",
+   "items": [
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "Shooting a photographer using a Rip Strip HD",
+     "position": 1
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "B-roll: missing racking carabiner",
+     "position": 2
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "Hydro Hauler carabiners are interchangeable, can use a locker (needs b-roll)",
+     "position": 3,
+     "doneAt": "2026-01-01T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "Rip Strip HD for the top of the cliff vs Rip Strip for mid route",
+     "position": 4,
+     "doneAt": "2026-01-01T12:00:00Z",
+     "doneBy": "Trello"
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "Flip Stop install: screwdriver vs benchtop",
+     "position": 5
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "REEL | TRS cragging packlist",
+     "position": 6
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "REEL | Do Flip Stops make cams more likely to walk?",
+     "position": 7
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "REEL | The Rip Strip HD for bouldering",
+     "position": 8
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "REEL | Overcomplicated edge protection vs easy re-anchor",
+     "position": 9
+    },
+    {
+     "list": "Shot",
+     "group": "Things to film",
+     "text": "REEL | Flip Stop install tip",
+     "position": 10
+    }
+   ]
+  }
+ ],
+ "todos": [
+  {
+   "text": "Content creation onboarding video",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/lBP3blYS"
+  },
+  {
+   "text": "Retargeting_EU_SummerLaunch (ad campaign)",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/TJleoxOk"
+  },
+  {
+   "text": "Athlete photos and GIFs to product page / Air",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/lqh8Yxnu",
+   "notes": "Drifters Escape screen grabs of Connor?"
+  },
+  {
+   "text": "Welcome series - 30 pitches in under 3 hours REVISION",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/aLTS476U",
+   "notes": "- Looking into rope solo? You probably mean top rope solo\n- Here's an example of how useful TRS can be"
+  },
+  {
+   "text": "Brainstorm archival narration YT long videos",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/fGBWUOMX"
+  },
+  {
+   "text": "Email unsub segment settings?",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/6nOC2MZe"
+  },
+  {
+   "text": "Video editing (ongoing)",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/xSIcvXvN"
+  },
+  {
+   "text": "Email campaign monthly discount rotation",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/GPi3Kv6O",
+   "notes": "Last discount: 15% TRS gear",
+   "due": "2026-11-27",
+   "repeats": "Monthly"
+  },
+  {
+   "text": "Bulk schedule YT Shorts",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/h6D46dEP",
+   "notes": "Last post: intro Avant approach hat",
+   "due": "2026-12-17"
+  },
+  {
+   "text": "System guides blog posts (ongoing)",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/QT2QCcZw",
+   "notes": "Outline project scope of how many emails to turn into blogs."
+  },
+  {
+   "text": "External media collaboration (ongoing)",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/WTMinXbm"
+  },
+  {
+   "text": "Promo email schedule",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/6Tf7eWX6",
+   "due": "2026-11-25"
+  },
+  {
+   "text": "Go through \"Answered Questions\" list in Q&A Flow for content",
+   "owner": "Mantas",
+   "source": "https://trello.com/c/xwX1llM2"
+  },
+  {
+   "text": "Send promo samples to athletes",
+   "source": "https://trello.com/c/Ip4U6x2V"
+  },
+  {
+   "text": "YouTube Shorts Google campaign",
+   "owner": "Mantas",
+   "source": "Meeting notes Dec 7, 2026: Mantas | YouTube Shorts Google Campaign",
+   "notes": "- Test best performers from Meta\n- Neck Lanyard DIY\n- Hydro Hauler\n- Snack Pack\n- Tech-Tether"
+  }
+ ]
+}

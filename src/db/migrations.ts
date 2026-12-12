@@ -674,4 +674,99 @@ create table if not exists "shipment_tracking" (
 create index if not exists "shipment_tracking_identity" on "shipment_tracking" ("number");
 `,
   },
+  {
+    id: "0023_marketing_content",
+    // Content Cards, Content Comments, Shoots, Shoot Items, To-dos (Marketing content tools), from createTableSql.
+    sql: `
+create table if not exists "content_cards" (
+  "_sheet_row" integer,
+  "id" text,
+  "title" text,
+  "type" text,
+  "stage" text,
+  "theme" text,
+  "details" text,
+  "media_link" text,
+  "post_date" text,
+  "owner" text,
+  "submitted_by" text,
+  "submitted_at" text,
+  "approved_by" text,
+  "approved_at" text,
+  "changes_by" text,
+  "changes_note" text,
+  "posted_at" text,
+  "created_at" text,
+  "created_by" text,
+  "updated_at" text,
+  "updated_by" text,
+  "source" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "content_cards_identity" on "content_cards" ("id");
+
+create table if not exists "content_comments" (
+  "_sheet_row" integer,
+  "card_id" text,
+  "at" text,
+  "by" text,
+  "text" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "content_comments_identity" on "content_comments" ("card_id", "at", "by");
+
+create table if not exists "shoots" (
+  "_sheet_row" integer,
+  "id" text,
+  "name" text,
+  "date" text,
+  "location" text,
+  "crew" text,
+  "notes" text,
+  "status" text,
+  "created_at" text,
+  "created_by" text,
+  "updated_at" text,
+  "updated_by" text,
+  "source" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "shoots_identity" on "shoots" ("id");
+
+create table if not exists "shoot_items" (
+  "_sheet_row" integer,
+  "id" text,
+  "shoot_id" text,
+  "list" text,
+  "group" text,
+  "text" text,
+  "position" double precision,
+  "done_at" text,
+  "done_by" text,
+  "card_id" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "shoot_items_identity" on "shoot_items" ("id");
+
+create table if not exists "to_dos" (
+  "_sheet_row" integer,
+  "id" text,
+  "text" text,
+  "owner" text,
+  "due" text,
+  "repeats" text,
+  "notes" text,
+  "status" text,
+  "done_at" text,
+  "done_by" text,
+  "source" text,
+  "created_at" text,
+  "created_by" text,
+  "updated_at" text,
+  "updated_by" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "to_dos_identity" on "to_dos" ("id");
+`,
+  },
 ];

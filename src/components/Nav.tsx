@@ -6,7 +6,10 @@ import { readTickets } from "@/lib/cs/store";
 import { loadInventory } from "@/lib/inventory-data";
 import { computeKpis } from "@/lib/kpis";
 import { todayIso } from "@/lib/forms";
-import { feedback, jobRuns, marketingWeekly, monthlyReports, notes, productIssues, shops } from "@/schema/db";
+import { contentCards, feedback, jobRuns, marketingWeekly, monthlyReports, notes, productIssues, shops, todos } from "@/schema/db";
+import { peekTable } from "@/lib/marketing-content";
+import { cardsToApprove, cardsWithChanges } from "@/lib/content";
+import { todosDue } from "@/lib/todos";
 import { readSuggestions, posWithNew } from "@/lib/po-suggest";
 import { brokenConnections, dueChecklists, failedJobs, paymentsDue, poActions, reportToFinalize, ticketsNeedingYou } from "@/lib/menu-badges";
 import { readPoEvents } from "@/lib/po-timeline";
@@ -24,7 +27,7 @@ import { myGmailOwner } from "@/lib/my-gmail-owner";
 type Badge = "tickets" | "toOrder" | "poActions" | "marketingDue" | "followUps" | "checklists" | SubBadge;
 
 // Vendors lives under Products as a tab. Someone who can see vendors but not products still gets the menu item, pointing at Vendors.
-type SubBadge = "asap" | "gaps" | "report" | "payments" | "connections" | "jobs" | "feedback";
+type SubBadge = "asap" | "gaps" | "report" | "payments" | "connections" | "jobs" | "feedback" | "approvals" | "todos";
 
 type Sub = { href: string; label: string; perm: Permission; badge?: SubBadge };
 const PRODUCTS_SUBS: Sub[] = [
@@ -39,6 +42,10 @@ const SUBS: Record<string, Sub[]> = {
   "/products": PRODUCTS_SUBS,
   "/marketing": [
     { href: "/marketing", label: "Dashboard", perm: "marketing.view" },
+    { href: "/marketing/content", label: "Content flow", perm: "marketing.view", badge: "approvals" },
+    { href: "/marketing/ideas", label: "Content ideas", perm: "marketing.view" },
+    { href: "/marketing/shots", label: "Shot lists", perm: "marketing.view" },
+    { href: "/marketing/todos", label: "To-dos", perm: "marketing.view", badge: "todos" },
     { href: "/marketing/skus", label: "Active SKUs", perm: "marketing.view" },
     { href: "/marketing/links", label: "Quick links", perm: "marketing.view" },
   ],
@@ -87,6 +94,8 @@ const BADGE_TITLE: Record<Badge, string> = {
   connections: "connection(s) failing",
   jobs: "scheduled job(s) that failed",
   feedback: "new feedback item(s)",
+  approvals: "content card(s) waiting on you (to approve, or changes asked)",
+  todos: "marketing to-do(s) due today or late",
 };
 
 /** Red = do it today; gray = FYI (Brent, 2026-12-11). A main item adds up only its red counts. */
@@ -99,7 +108,7 @@ async function counts(user: AppUser): Promise<Partial<Record<Badge, number>>> {
   await io(); // today's date
   const today = todayIso(reportTimeZone());
   const safe = <T,>(on: boolean, f: () => Promise<T>) => (on ? f().catch(() => undefined) : Promise.resolve(undefined));
-  const [tickets, po, marketingDue, followUps, asap, gaps, checklists, finance, admin] = await Promise.all([
+  const [tickets, po, marketingDue, followUps, asap, gaps, checklists, finance, admin, content] = await Promise.all([
     safe(can("cs.view"), async () => ticketsNeedingYou(await readTickets(db))),
     safe(can("po.view"), async () => {
       const [d, events, suggested] = await Promise.all([loadInventory(db), readPoEvents(db), readSuggestions(db).then(posWithNew).catch(() => [] as string[])]);
@@ -125,11 +134,17 @@ async function counts(user: AppUser): Promise<Partial<Record<Badge, number>>> {
         feedback: fb.filter((r) => r.values.status === "New").length,
       };
     }),
+    // Marketing content: cards the other collaborator sent for approval (or sent back with changes), and my due to-dos.
+    safe(can("marketing.edit"), async () => {
+      const [cards, todoRows] = await Promise.all([peekTable(db, contentCards), peekTable(db, todos)]);
+      return { approvals: cardsToApprove(cards, user).length + cardsWithChanges(cards, user).length, todos: todosDue(todoRows, user, today).length };
+    }),
   ]);
   return {
     tickets, marketingDue, followUps, asap, gaps, checklists,
     toOrder: po?.toOrder, poActions: po?.poActions, payments: can("finance.view") ? (po?.payments ?? 0) + (finance?.bills ?? 0) || undefined : undefined,
     report: finance?.report, connections: admin?.connections, jobs: admin?.jobs, feedback: admin?.feedback,
+    approvals: content?.approvals, todos: content?.todos,
   };
 }
 

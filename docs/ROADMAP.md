@@ -39,6 +39,7 @@ The core plan is done and live. Data lives in Cloud SQL (Postgres); the Google S
 - [ ] Production specifications (2026-12-12): turn on the Slides API once in Cloud Shell: `gcloud services enable slides.googleapis.com --project avant-ops` (Create and Publish need it)
 - [ ] 1026: put the spare brush head (1026-SP1) into the Clip Brush deck as a "Spare Parts" slide (BOM letters in the bag, polybag, barcode with origin), then move the SP1 deck to 00 Archive. Spare parts share their family's deck.
 - [ ] Add "V1" after "Production Specifications" on the covers that have no number (Tech-Tether, Shoe Tethers, Gear Roll tech pack) before publishing them
+- [ ] Marketing (2026-12-12): share the "Avant Marketing Team Meeting Notes" doc with the app's service account as Viewer (for To-dos → Pull from meeting notes), then retire the Trello boards "Content Creation Flow" and "Avant Projects"
 - [ ] Master Production Specifications: confirm the sticker and thank-you card vendor (template uses Anhui Zehong from Flip-Stop V4; five older decks say Jiangsu Huijinxuan)
 
 ## Next
@@ -802,6 +803,42 @@ Nothing changes until the key is pasted.
 
 Later: move a PO's expected arrival with the carrier ETA; a red PO badge when the carrier says delivered
 but nothing is received; ocean freight (container or bill of lading numbers) likely stays a manual ETA.
+
+### 33. Marketing content tools (added and first pass shipped 2026-12-12)
+
+Brent and Mantas ran content on Trello ("Content Creation Flow", plus "Avant Projects" as Mantas's to-do
+list). Four new tabs under Marketing replace them. The tables start with the real Trello data (open cards,
+the brainstorm and brain dump lists, 11 past shoots with their shot and pack lists, Mantas's priorities and
+ongoing to-dos), loaded once from src/data/marketing-seed.json the first time each table is empty.
+
+- **Content flow** (/marketing/content): a board like the product issues board. Columns In progress →
+  Needs approval → Approved → Scheduled, with Posted as the drop zone (posted cards live at
+  /marketing/content/posted). Cards keep the Trello habits: "REEL | …" titles set the type, media link
+  (Air, Omnisend), caption or subject line in details, comments, post date.
+- **Approval rule:** whoever sends a card to Needs approval can't approve it; the other collaborator does
+  (Mantas → Brent mostly, Brent → Mantas for his emails). Approve, "Ask for changes" (with a note, back to
+  In progress) and "Take it back" buttons on each card. Scheduled and Posted need an approval first.
+  Post dates under the 2-week lead time show amber; a passed date shows red.
+- **Notifications:** Marketing → Content flow gets a red badge (and a bell line) for cards waiting on your
+  approval and cards sent back to you with changes.
+- **Content ideas** (/marketing/ideas): the old "Content Brainstorming" and "Marketing Brain Dump" lists.
+  Quick add, search, type filters, Start (moves it onto the board) and Delete.
+- **Shot lists** (/marketing/shots): one page per shoot day, phone first. Shots grouped by scene
+  (product + spot, as on the Trello shoot cards), big tick boxes, Hide done, progress bar, paste many lines
+  at once, turn a shot into a content card. A Packing list tab per shoot with starters (camera kit, TRS, LRS,
+  multipitch, props) built from past Trello pack lists, or copy a past shoot's list. "Untick all" to reuse.
+- **To-dos** (/marketing/todos): a scratch pad for quick to-dos with owner, due date and repeats (weekly,
+  every 2 weeks, monthly: ticking rolls the date forward, like Mantas's "Marketing Ongoing" cards).
+  "Pull from meeting notes" reads the newest meeting's Action Items in the Avant Marketing Team Meeting Notes
+  doc (Settings → Marketing → meeting notes doc) and adds one to-do per bullet for the named person, skipping
+  struck-through ones and anything already pulled. Pasting the Action Items works too. Red badge when one of
+  yours is due today or late.
+
+Brent's to-do: share the meeting notes doc with the app's service account as Viewer, so "Pull from meeting
+notes" can read it (until then, paste the Action Items). Then retire the two Trello boards.
+
+Later: pull the meeting notes automatically after each meeting; post dates on a calendar view; link a content
+card to its Air asset preview; Trello-style labels if the team misses them.
 
 ### One-time admin actions (convention, Brent 2026-12-12)
 
