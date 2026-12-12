@@ -766,6 +766,32 @@ read off the Shopify bill) and the manual net-30 chasing.
 prices (e.g. $19.31 vs $19.50) are one tier or two; any order minimum; keep the $20 flat rate; which two shops
 pilot; and what the application form should ask.
 
+### 32. Live package tracking with 17TRACK (added and built 2026-12-12)
+
+Brent, 2026-12-12: set it all up; he makes the 17TRACK account and key himself. 17TRACK Tracking API v2.4
+(register a number once, 17TRACK detects the carrier and follows it, pushes each change to a webhook).
+Nothing changes until the key is pasted.
+
+- **Settings → Connections:** "17TRACK API key" box (tested before saving) and a green-light card with the
+  quota left (yellow at 20 or fewer). The 17TRACK section shows the webhook address to paste into 17TRACK
+  (on the connector service, which has no IAP; the address carries a secret made from the key).
+- **Desk:** when a new email is about shipping (where is it, not arrived, delivered but missing…), triage
+  follows the order's tracking numbers from the last 60 days (the orders the email names, else the newest
+  two, at most 4) and gives Claude the live status and latest scans, so the draft quotes them. The ticket's
+  Order card shows each number's status, last scan and ETA as it changes, with all scans and a link;
+  "Get live tracking" for older tickets. "Update the plan" sees the live status too.
+- **POs:** a tracking number on the timeline (typed with Shipped, from an applied vendor email, or from
+  ShipHero) is followed until the PO is received. The PO page shows "Shipment tracking" with status, last
+  scan and ETA, and Follow / Refresh.
+- **Updates:** pushes arrive live. Signed pushes are used as is; anything else makes HQ read the number from
+  17TRACK itself, and pushes for numbers HQ doesn't follow are ignored. The morning run's "Package tracking"
+  step follows new PO numbers and re-reads anything quiet for 6 hours.
+- **Quota:** one unit per new number (new accounts get 200 once; paid plans after). HQ never registers a
+  number twice and skips emails that aren't about shipping.
+
+Later: move a PO's expected arrival with the carrier ETA; a red PO badge when the carrier says delivered
+but nothing is received; ocean freight (container or bill of lading numbers) likely stays a manual ETA.
+
 ### One-time admin actions (convention, Brent 2026-12-12)
 
 Any one-time admin change (a Drive tidy, a data fix, a bulk rename) is **temp-coded, not built into the app**:
@@ -775,7 +801,6 @@ don't ask again"; the outcome is saved in their prefs (`oneTime.<id>`) so it nev
 no menu item. Delete the file and its registry line once it has run. First use: the Production Documents tidy.
 
 ### Later
-- Live PO tracking (Brent, 2026-12-11: consider later, not now): a tracking API such as 17TRACK auto-detects the carrier from the PO's tracking number, pushes status changes (In transit, Customs, Delivered) and the carrier ETA onto the PO, and moves the expected arrival with it. Ocean freight (container or bill of lading numbers) likely stays a manual ETA.
 - Separate, limited Claude connector (Brent, 2026-12-12): today's connector runs with the app's full service account, which is fine while only Brent uses it. If anyone else ever connects Claude, give them their own connector service with a narrower service account first.
 - Concept products without a SKU: placeholder IDs, "No SKU yet", and an "Assign SKU" button that renames the product and carries its notes and issues (only while it has no POs).
 

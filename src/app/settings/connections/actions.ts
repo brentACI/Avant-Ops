@@ -9,6 +9,7 @@ import { isKeyId, KEYS, PASTED_KEYS, setSecret, type KeyId } from "@/lib/secrets
 import { createShopifyClient } from "@/lib/shopify";
 import { claudeClient, DESK_MODEL } from "@/lib/cs/claude";
 import { isDemo } from "@/lib/services";
+import { Track17Client } from "@/lib/track17";
 
 export interface KeyResult {
   ok: boolean;
@@ -21,6 +22,7 @@ async function test(id: KeyId, value: string): Promise<string | null> {
   try {
     if (id === "shopify") await createShopifyClient({ token: value }).graphql(`query KeyTest { shop { name } }`);
     if (id === "anthropic") await (await claudeClient(value)).models.retrieve(DESK_MODEL);
+    if (id === "track17") await new Track17Client(value).quota();
     return null;
   } catch (e) {
     return (e instanceof Error ? e.message : String(e)).slice(0, 200);

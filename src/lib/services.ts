@@ -22,6 +22,7 @@ import { readSettings } from "./records";
 import { DESK_MODEL, claudeClient } from "./cs/claude";
 import { SHOPIFY_SCOPES, type CheckDeps } from "./connections";
 import { WiseClient, wiseEnvOf, wiseHttp, type WiseEnv, type WiseFetch } from "./wise";
+import { Track17Client, type Track17Fetch } from "./track17";
 
 const demo = () => process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production";
 
@@ -126,7 +127,7 @@ export function getBackupStore(): BackupStore {
 }
 
 export function jobDeps(sendEmail = true): JobDeps {
-  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore, shiphero: demo() ? getShipheroGql() : undefined, wise: getWise, poMailer: getPoMailer().mailer, lock: jobLock() };
+  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore, shiphero: demo() ? getShipheroGql() : undefined, wise: getWise, poMailer: getPoMailer().mailer, lock: jobLock(), track17: getTrack17 };
 }
 
 /** Run-at-a-time lock for jobs, on the database (none in the demo or tests). */
@@ -154,6 +155,7 @@ export function checkDeps(): CheckDeps {
       shiphero: { configured: async () => true, ping: async () => ({ account: "demo@avantclimbing.com", renewed: false, expiresAt: Date.now() + 20 * 86_400_000 }) },
       quickbooks: { status: async () => "connected", ping: async () => "Avant Climbing Innovations (demo)" },
       wise: { configured: async () => true, ping: async () => "Connected to Avant Climbing Innovations (demo), Wise sandbox." },
+      track17: { configured: async () => true, quota: async () => ({ total: 200, used: 12, remain: 188 }) },
     };
   }
   return {
@@ -205,6 +207,14 @@ export function checkDeps(): CheckDeps {
         const id = await w.client.profileId(w.profileId);
         const p = profiles.find((x) => x.id === id);
         return `Connected to ${p?.name || `profile ${id}`}${w.env === "Sandbox" ? " (Wise sandbox)" : ""}.`;
+      },
+    },
+    track17: {
+      configured: async () => !!(await getSecret("track17")),
+      quota: async () => {
+        const c = await getTrack17();
+        if (!c) throw new Error("No 17TRACK key.");
+        return c.quota();
       },
     },
   };
@@ -278,5 +288,40 @@ function demoWiseFetch(): WiseFetch {
       return { id: m[1], status: t.status, reference: t.body.reference };
     }
     throw new Error(`Demo Wise doesn't answer ${method} ${path}`);
+  };
+}
+
+/**
+ * 17TRACK (live package tracking). Null until the API key is pasted in Settings → Connections. Demo mode
+ * answers from a stand-in that never reaches 17TRACK.
+ */
+export async function getTrack17(): Promise<Track17Client | null> {
+  if (demo()) return new Track17Client("demo", demoTrack17Fetch(), async () => undefined);
+  const key = await getSecret("track17");
+  return key ? new Track17Client(key) : null;
+}
+
+function demoTrack17Fetch(): Track17Fetch {
+  const ok = (data: unknown) => ({ ok: true, status: 200, json: async () => ({ code: 0, data }) });
+  return async (url, init) => {
+    const items = JSON.parse(init.body) as { number: string }[] | Record<string, never>;
+    if (url.endsWith("/getquota")) return ok({ quota_total: 200, quota_used: 12, quota_remain: 188 });
+    const list = Array.isArray(items) ? items : [];
+    if (url.endsWith("/register")) return ok({ accepted: list.map((i) => ({ number: i.number, carrier: 21051 })), rejected: [] });
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 19) + "Z";
+    return ok({
+      accepted: list.map((i, k) => ({
+        number: i.number,
+        carrier: 21051,
+        track_info: {
+          latest_status: { status: k % 2 ? "Delivered" : "InTransit", sub_status: k % 2 ? "Delivered_Other" : "InTransit_Other" },
+          latest_event: { time_iso: day(k % 2 ? 1 : 0), description: k % 2 ? "Delivered, In/At Mailbox" : "Departed USPS Regional Facility", location: k % 2 ? "BOULDER, CO 80301" : "DENVER CO DISTRIBUTION CENTER" },
+          time_metrics: { estimated_delivery_date: { from: k % 2 ? null : day(-1), to: k % 2 ? null : day(-2) } },
+          milestone: k % 2 ? [{ key_stage: "Delivered", time_iso: day(1) }] : [],
+          tracking: { providers: [{ provider: { name: "USPS" }, events: [{ time_iso: day(2), description: "Accepted at USPS Origin Facility", location: "SALT LAKE CITY, UT 84101" }] }] },
+        },
+      })),
+      rejected: [],
+    });
   };
 }

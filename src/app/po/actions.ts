@@ -14,7 +14,10 @@ import { getCurrentUser } from "@/lib/user";
 import { diffForm, todayIso } from "@/lib/forms";
 import { logChanges } from "@/lib/changelog";
 import { readSettings } from "@/lib/records";
-import { getShipheroGql } from "@/lib/services";
+import { getShipheroGql, getTrack17 } from "@/lib/services";
+import { follow } from "@/lib/tracking";
+import { trackingNumbersIn } from "@/lib/tracking-view";
+import { eventsFor, readPoEvents } from "@/lib/po-timeline";
 import { sendPoToShiphero, usLines } from "@/lib/shiphero-po";
 import { addPoEvent, type PoStep } from "@/lib/po-timeline";
 import { poEmailHtml, poEmailSubject, vendorEmails } from "@/lib/po-email";
@@ -543,6 +546,7 @@ export async function addPoEventAction(_prev: ActionResult | null, form: FormDat
   if (paid && amount == null) return { ok: false, message: "Enter the amount paid." };
   const note = String(form.get("note") ?? "").trim().slice(0, 2000);
   if (step === "Note" && !note) return { ok: false, message: "Write the note." };
+  const tracking = String(form.get("tracking") ?? "").trim().slice(0, 200);
   try {
     await addPoEvent(getDb(), {
       poNumber,
@@ -551,15 +555,48 @@ export async function addPoEventAction(_prev: ActionResult | null, form: FormDat
       amount: paid ? amount : null,
       currency: paid ? String(form.get("currency") ?? "USD").trim().toUpperCase().slice(0, 3) || "USD" : "",
       fees: paid ? fees : null,
-      tracking: String(form.get("tracking") ?? "").trim().slice(0, 200),
+      tracking,
       note,
       by: user.name ?? user.email,
     });
   } catch (e) {
     return { ok: false, message: errorMessage(e) };
   }
+  const trackNote = await followPoTracking(poNumber, tracking);
   refresh();
-  return { ok: true, message: `${step} added to PO ${poNumber}.` };
+  return { ok: true, message: `${step} added to PO ${poNumber}.${trackNote}` };
+}
+
+/** Starts following a PO's new tracking numbers with 17TRACK, when it's connected. Never fails the save. */
+async function followPoTracking(poNumber: string, tracking: string): Promise<string> {
+  const numbers = trackingNumbersIn(tracking);
+  if (!numbers.length) return "";
+  try {
+    const client = await getTrack17();
+    if (!client) return "";
+    const views = Object.values(await follow(getDb(), client, numbers.map((number) => ({ number, kind: "PO" as const, ref: poNumber }))));
+    return views.length ? ` Tracking: ${views.map((v) => v.words).join(", ")}.` : "";
+  } catch (e) {
+    return ` (Live tracking didn't start: ${errorMessage(e).slice(0, 120)})`;
+  }
+}
+
+/** "Follow with 17TRACK" / "Refresh tracking" on the PO timeline: every tracking number on the PO. */
+export async function trackPoAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("po.edit");
+  if (!user) return { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
+  const poNumber = String(form.get("poNumber") ?? "");
+  try {
+    const client = await getTrack17();
+    if (!client) return { ok: false, message: "17TRACK isn't connected yet. An admin pastes its API key in Settings → Connections." };
+    const numbers = [...new Set(eventsFor(await readPoEvents(getDb()), poNumber).flatMap((e) => trackingNumbersIn(e.tracking)))];
+    if (!numbers.length) return { ok: false, message: "This PO has no tracking number yet. Add a Shipped step with one." };
+    const views = Object.values(await follow(getDb(), client, numbers.map((number) => ({ number, kind: "PO" as const, ref: poNumber }))));
+    refresh();
+    return { ok: true, message: views.map((v) => `${v.number}: ${v.words}`).join(" · ") || "Asked 17TRACK; check back in a few minutes." };
+  } catch (e) {
+    return { ok: false, message: errorMessage(e) };
+  }
 }
 
 /**
@@ -649,6 +686,7 @@ export async function decidePoSuggestion(form: FormData): Promise<void> {
       note: [s.note, `From ${s.vendor}'s email "${s.subject}"`].filter(Boolean).join(" · ").slice(0, 2000),
       by: who,
     });
+    if (s.tracking) await followPoTracking(s.poNumber, s.tracking);
   }
   await saveRecord(db, user.email, poSuggestions, s.record, { status: apply ? "Applied" : "Dismissed", decidedBy: who, decidedAt: new Date().toISOString() }, { status: "New" });
   refresh();

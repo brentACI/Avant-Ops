@@ -5,7 +5,7 @@
  */
 import { refresh } from "next/cache";
 import { getCurrentUser } from "@/lib/user";
-import { connections, deskDeps, getAsk, getFiles } from "@/lib/services";
+import { connections, deskDeps, getAsk, getFiles, getTrack17 } from "@/lib/services";
 import { BRAND_KINDS, listBrandAssets, MAX_ATTACH_TOTAL, MAX_FILE_BYTES, safeName, validPath, type StoredFile } from "@/lib/files";
 import { approveAll, getTicket, runAction, settleStale, skipAction, undoEdit, unskipAction, type RunMode } from "@/lib/cs/run";
 import { replanTicket, saveAnswers, saveDraft, setStatus } from "@/lib/cs/desk-ops";
@@ -13,6 +13,7 @@ import { readCsSettings, readTickets, saveCsSettings, saveTicket } from "@/lib/c
 import { isHidden } from "@/lib/cs/triage";
 import { renderSignature, signerFor } from "@/lib/cs/signature";
 import type { CsSettings, Ticket, TicketDraft } from "@/lib/cs/types";
+import { follow, ticketTrackingNumbers, trackingViews, type TrackView } from "@/lib/tracking";
 
 export interface DeskData {
   tickets: Ticket[];
@@ -25,6 +26,10 @@ export interface DeskData {
   signedAs: string;
   /** Logos and other brand files that can go on a reply; null when file storage isn't set up. */
   brandAssets: StoredFile[] | null;
+  /** Live carrier status (17TRACK) of the tracking numbers on the tickets, by number. */
+  tracking: Record<string, TrackView>;
+  /** Whether a 17TRACK key is pasted (so "Get live tracking" can work). */
+  track17: boolean;
 }
 
 export interface DeskResult {
@@ -43,11 +48,13 @@ export async function loadDesk(): Promise<DeskData | { error: string }> {
   try {
     const { db } = deskDeps();
     const [tickets, s] = await Promise.all([readTickets(db), readCsSettings(db)]);
-    const c = await connections();
+    const visible = tickets.filter((t) => !isHidden(t));
+    const numbers = visible.flatMap(ticketTrackingNumbers);
+    const [c, tracking, track17] = await Promise.all([connections(), trackingViews(db, numbers).catch(() => ({})), getTrack17().then(Boolean).catch(() => false)]);
     const { signature: _sig, ...settings } = s;
     void _sig;
     return {
-      tickets: tickets.filter((t) => !isHidden(t)).map((t) => settleStale(t)),
+      tickets: visible.map((t) => settleStale(t)),
       settings,
       conn: { gmail: c.deskMail, shopify: c.shopify, claude: c.claude, demo: c.demo },
       canEdit: user.can("cs.edit"),
@@ -55,6 +62,8 @@ export async function loadDesk(): Promise<DeskData | { error: string }> {
       email: user.email,
       signedAs: renderSignature(s.signature, await signerFor(db, user.email)),
       brandAssets: await brandAssetList(),
+      tracking,
+      track17,
     };
   } catch (e) {
     return { error: `Couldn't load tickets: ${msg(e)}` };
@@ -169,6 +178,26 @@ export async function setDeskStatus(id: string, status: "open" | "done"): Promis
 /** "Update the plan": Claude rewrites the reply and the open actions from the answers and note. */
 export async function replanDesk(id: string, answers: string[], note: string): Promise<DeskResult> {
   return wrap(async (email) => replanTicket(deskDeps(), getAsk(), id, answers, note, email));
+}
+
+/**
+ * "Get live tracking" on a ticket: starts following the order's tracking numbers with 17TRACK (one quota
+ * unit per new number) and returns their status.
+ */
+export async function trackDeskTicket(id: string): Promise<{ tracking?: Record<string, TrackView>; error?: string }> {
+  const user = await editor();
+  if (!user) return { error: NO_ACCESS };
+  try {
+    const client = await getTrack17();
+    if (!client) return { error: "17TRACK isn't connected yet. An admin pastes its API key in Settings → Connections." };
+    const { db } = deskDeps();
+    const t = await getTicket(db, id);
+    const numbers = ticketTrackingNumbers(t).slice(0, 6);
+    if (!numbers.length) return { error: "This ticket's order has no tracking number." };
+    return { tracking: await follow(db, client, numbers.map((number) => ({ number, kind: "Customer order", ref: t.order?.name ?? "" }))) };
+  } catch (e) {
+    return { error: `Couldn't get tracking: ${msg(e).slice(0, 200)}` };
+  }
 }
 
 /** The guardrails panel. Admins only (Settings access), since it controls automatic order changes. */

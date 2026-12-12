@@ -153,3 +153,8 @@
 .csdesk .fulltext-msg { border-top: 1px solid var(--line, #e4e1dc); margin-top: 10px; padding-top: 8px; }
 .csdesk .fulltext-msg pre { white-space: pre-wrap; font: inherit; font-size: 14px; margin: 4px 0 0; max-height: 420px; overflow: auto; }
 .csdesk .nosig { display: flex; align-items: center; gap: 6px; margin-top: 8px; cursor: pointer; }
+
+/* Live tracking (17TRACK) on the Order card */
+.csdesk .trk { margin-bottom: 6px; }
+.csdesk .trk .hint { margin-top: 2px; }
+.csdesk .trk-events { margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: var(--mute); }

@@ -961,6 +961,39 @@ export const fulfillmentCharges: TableSchema = {
   ],
 };
 
+/**
+ * Live package tracking (17TRACK): one row per tracking number HQ follows. Customer orders get one when a
+ * desk ticket is about a shipped order; inbound PO shipments when a PO gets a tracking number. 17TRACK
+ * pushes changes to the webhook; the morning run reads the rest. Kind + Ref say what it belongs to.
+ */
+export const TRACKING_KINDS = ["Customer order", "PO", "Other"] as const;
+export const shipmentTracking: TableSchema = {
+  name: "Shipment Tracking",
+  spreadsheet: "db",
+  tab: "Shipment Tracking",
+  headerRow: 1,
+  identity: ["number"],
+  columns: [
+    { key: "number", header: "Tracking #", type: "string", required: true },
+    { key: "kind", header: "Kind", type: "enum", options: TRACKING_KINDS, required: true },
+    { key: "ref", header: "Ref (order or PO #)", type: "string" },
+    { key: "carrier", header: "Carrier", type: "string" },
+    { key: "carrierCode", header: "17TRACK Carrier Code", type: "number" },
+    { key: "status", header: "Status", type: "string" },
+    { key: "subStatus", header: "Sub Status", type: "string" },
+    { key: "lastEvent", header: "Last Event", type: "string" },
+    { key: "lastEventAt", header: "Last Event At", type: "string" },
+    { key: "lastLocation", header: "Last Location", type: "string" },
+    { key: "etaFrom", header: "Expected From", type: "string" },
+    { key: "etaTo", header: "Expected To", type: "string" },
+    { key: "deliveredAt", header: "Delivered At", type: "string" },
+    { key: "events", header: "Events (JSON)", type: "string" },
+    { key: "problem", header: "Problem", type: "string" },
+    { key: "registeredAt", header: "Registered At", type: "string" },
+    { key: "updatedAt", header: "Updated At", type: "string" },
+  ],
+};
+
 export const DB_TABLES = [
   users,
   userPrefs,
@@ -975,6 +1008,7 @@ export const DB_TABLES = [
   fulfillmentCharges,
   bills,
   licenseDeals,
+  shipmentTracking,
   inventoryInputs,
   shopifyInventory,
   reports,

@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addPoEventAction, emailPoAction, syncShipheroAction, type ActionResult } from "@/app/po/actions";
+import { addPoEventAction, emailPoAction, syncShipheroAction, trackPoAction, type ActionResult } from "@/app/po/actions";
+import type { TrackView } from "@/lib/tracking-view";
 import { PO_EVENT_STEPS } from "@/schema/db";
 import type { PoEvent } from "@/lib/po-timeline";
 
@@ -25,7 +26,13 @@ export function PoTimeline({
   poMail,
   inShiphero,
   today,
+  trackingNumbers = [],
+  tracking = {},
+  canTrack = false,
 }: {
+  trackingNumbers?: string[];
+  tracking?: Record<string, TrackView>;
+  canTrack?: boolean;
   poMail: { from: string; off: string };
   poNumber: string;
   events: PoEvent[];
@@ -60,6 +67,7 @@ export function PoTimeline({
       {late.map((l) => (
         <p key={l} className="notice small">{l}</p>
       ))}
+      {trackingNumbers.length > 0 && <Shipments numbers={trackingNumbers} tracking={tracking} poNumber={poNumber} canTrack={canTrack} />}
       {events.length > 0 && (
         <ul className="tl-events small">
           {[...events].reverse().map((e) => (
@@ -148,5 +156,51 @@ function CheckShiphero({ poNumber }: { poNumber: string }) {
       <span className="muted small"> Units received and tracking, read from ShipHero (also every morning).</span>
       {state && <span className={state.ok ? "ok small" : "fail small"} role="status"> {state.message}</span>}
     </form>
+  );
+}
+
+/** Where the PO's shipment is, from the carrier (17TRACK), with a button to start or refresh it. */
+function Shipments({ numbers, tracking, poNumber, canTrack }: { numbers: string[]; tracking: Record<string, TrackView>; poNumber: string; canTrack: boolean }) {
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>(trackPoAction, null);
+  return (
+    <div className="po-shipments small">
+      <strong>Shipment tracking</strong>
+      <ul>
+        {numbers.map((n) => {
+          const v = tracking[n];
+          return (
+            <li key={n}>
+              <a href={v?.url ?? `https://t.17track.net/en#nums=${encodeURIComponent(n)}`} target="_blank" rel="noopener noreferrer"><code>{n}</code></a>{" "}
+              {v ? (
+                <>
+                  <span className={v.isProblem ? "fail" : v.delivered ? "ok" : ""}>{v.words}</span>
+                  <span className="muted"> · {v.line}</span>
+                  {v.events.length > 1 && (
+                    <details>
+                      <summary className="muted">All scans</summary>
+                      <ul>
+                        {v.events.map((e, i) => (
+                          <li key={i}>{e.at.slice(0, 16).replace("T", " ")} · {e.description}{e.location ? ` (${e.location})` : ""}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </>
+              ) : (
+                <span className="muted">Not followed yet.</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {canTrack && (
+        <form action={action} className="inline-form">
+          <input type="hidden" name="poNumber" value={poNumber} />
+          <button type="submit" className="secondary" disabled={pending}>{pending ? "Asking 17TRACK…" : numbers.every((n) => tracking[n]) ? "Refresh tracking" : "Follow with 17TRACK"}</button>
+          <span className="muted"> Updates also arrive by themselves as the carrier scans it.</span>
+          {state && <span className={state.ok ? "ok small" : "fail small"} role="status"> {state.message}</span>}
+        </form>
+      )}
+    </div>
   );
 }

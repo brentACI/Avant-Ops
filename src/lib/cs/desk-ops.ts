@@ -2,6 +2,7 @@
  * Desk steps shared by the desk screen (src/app/customerservice/actions.ts) and the Claude connector
  * (src/lib/mcp/tools.ts), so both follow the same rules. The caller checks the person's role first.
  */
+import { ticketTrackingNumbers, trackingViews } from "../tracking";
 import { csTickets } from "@/schema/db";
 import type { SheetsDb } from "@/lib/sheets";
 import { logChanges } from "@/lib/changelog";
@@ -44,7 +45,10 @@ export async function replanTicket(deps: DeskDeps, ask: AskJson, id: string, ans
   const qa = (t.questions ?? []).map((q, qi) => ({ question: q, answer: String(answers[qi] ?? "").trim() })).filter((x) => x.answer);
   const settings = await readCsSettings(deps.db);
   try {
-    const patch = await replan(ask, { ticket: t, answers: qa, note: note.trim(), catalog: await catalog(deps.shopify()), signature: settings.signature });
+    // What the carrier says now (17TRACK), so a re-written reply quotes the latest scan. Not saved on the ticket.
+    const live = Object.values(await trackingViews(deps.db, ticketTrackingNumbers(t)).catch(() => ({})));
+    const withTracking = live.length ? { ...t, facts: [...(t.facts ?? []), ...live.map((v) => `Live tracking ${v.number}: ${v.line}`)] } : t;
+    const patch = await replan(ask, { ticket: withTracking, answers: qa, note: note.trim(), catalog: await catalog(deps.shopify()), signature: settings.signature });
     return { ticket: await saveTicket(deps.db, id, patch, email) };
   } catch (e) {
     if (e instanceof BadPlanError) return { error: e.message === "Write an answer or a note first." ? e.message : `${e.message} Nothing was changed; try rewording.`, warn: true };

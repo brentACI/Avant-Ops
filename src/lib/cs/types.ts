@@ -100,7 +100,7 @@ export interface Ticket {
   summary?: string;
   facts?: string[];
   customer?: { name?: string; email?: string };
-  order?: { name?: string; date?: string; items?: string; shipTo?: string; status?: string; url?: string; id?: string };
+  order?: { name?: string; date?: string; items?: string; shipTo?: string; status?: string; url?: string; id?: string; tracking?: { number: string; company?: string; url?: string }[] };
   gmailUrl?: string;
   threadId?: string;
   receivedAt?: string;
