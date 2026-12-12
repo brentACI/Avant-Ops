@@ -61,11 +61,15 @@ export async function createRecordAction(_prev: ActionResult | null, form: FormD
   if (!isEditableTable(key)) return { ok: false, message: "Unknown table." };
   const user = await getCurrentUser(EDIT_PERMISSION[key]);
   if (!user) return NO_USER;
-  const { table, path } = EDITABLE_TABLES[key];
+  const { table, path, fields } = EDITABLE_TABLES[key];
+  // Only what the form may set: the editable fields plus the record's name/SKU. Never a computed column
+  // or one owned by another area (e.g. a vendor's Wise recipient, which only Finance sets).
+  const settable = new Set<string>([...fields, ...table.identity, ...(key === "vendors" ? ["name"] : [])]);
 
   const values: Record<string, CellValue> = {};
   const errors: string[] = [];
   for (const col of table.columns) {
+    if (!settable.has(col.key) || col.readOnly) continue;
     const raw = form.get(`f_${col.key}`);
     if (raw === null) continue;
     const v = parseInput(col.type, String(raw));

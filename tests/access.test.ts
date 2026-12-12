@@ -4,9 +4,10 @@ import { buildMatrix, parseRoles, parseViewAs, permissionsFor, resolveRoles, ROL
 const row = (email: string, roles: string, active = true) => ({ email, roles: parseRoles(roles), active });
 
 describe("access", () => {
-  it("is in setup mode (everyone admin) until an admin exists, so turning roles on can't lock anyone out", () => {
+  it("is in setup mode (everyone admin) only while the Users tab is empty", () => {
     expect(resolveRoles("a@avantclimbing.com", [], [])).toEqual({ roles: ["Admin"], setupMode: true });
-    expect(resolveRoles("a@avantclimbing.com", [row("b@avantclimbing.com", "Purchasing")], []).setupMode).toBe(true);
+    // Once anyone is in the Users tab it never falls open, even with no active admin.
+    expect(resolveRoles("a@avantclimbing.com", [row("b@avantclimbing.com", "Purchasing")], [])).toEqual({ roles: [], setupMode: false });
   });
 
   it("uses the Users tab once there is an admin; unknown and deactivated people get nothing", () => {

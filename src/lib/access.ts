@@ -122,13 +122,14 @@ export interface UserRow {
 /**
  * Roles for a signed-in Avant account.
  * - ADMIN_EMAILS are always Admin.
- * - With no active Admin in the Users tab and no ADMIN_EMAILS ("setup mode"), everyone is Admin,
- *   as before roles existed, so turning roles on can't lock anyone out.
+ * - With an empty Users tab and no ADMIN_EMAILS ("setup mode"), everyone is Admin, so the very first
+ *   sign-in can set roles up. Once the tab has any row, it never falls open again: a missing or
+ *   deactivated admin row means no admin (ADMIN_EMAILS, set on deploy, keeps Brent in), not everyone.
  * - Otherwise: the person's active row, or no roles at all.
  */
 export function resolveRoles(email: string, rows: UserRow[], admins = adminEmails()): { roles: Role[]; setupMode: boolean } {
   const e = email.toLowerCase();
-  const setupMode = !rows.some((r) => r.active && r.roles.includes("Admin")) && admins.length === 0;
+  const setupMode = rows.length === 0 && admins.length === 0;
   if (setupMode) return { roles: ["Admin"], setupMode };
   const row = rows.find((r) => r.email.toLowerCase() === e && r.active);
   const roles = new Set<Role>(row?.roles ?? []);

@@ -11,6 +11,22 @@ const nextConfig: NextConfig = {
   // proxy.ts runs on every request and only buffers the first 10 MB of a body by default, which cut
   // off uploads of several phone screenshots (the + button's "failed submission"). Same cap as actions.
   experimental: { serverActions: { bodySizeLimit: "20mb" }, proxyClientMaxBodySize: "20mb" },
+  async headers() {
+    // Baseline browser protections on every page and file: no framing by other sites (clickjacking),
+    // no MIME sniffing, no full URLs (PO numbers, ticket ids) leaked to sites people click through to,
+    // and HTTPS only. SAMEORIGIN so the app may still frame its own pages if it ever needs to.
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     // Reorder moved into Inventory (the "Create POs" view).
     return [

@@ -26,10 +26,10 @@ export function ticketsNeedingYou(tickets: Ticket[]): number {
 
 /**
  * POs with a step to take today: no vendor confirmation 3+ days after sending, ready but not shipped,
- * shipped long ago but not received, or fully received and ready to close. Late arrival on its own isn't
- * an action. Balance payments are Finance's (see paymentsDue).
+ * shipped long ago but not received, fully received and ready to close, or vendor-email updates waiting
+ * for Apply or Dismiss (`suggested`). Late arrival on its own isn't an action. Balance payments are
+ * Finance's (see paymentsDue).
  */
-/** POs with a step to take. `suggested` = POs with vendor-email updates waiting for Apply or Dismiss. */
 export function poActions(poLines: Values[], events: PoEvent[], today: string, suggested: string[] = []): string[] {
   const byPo = new Map<string, Values[]>();
   for (const l of poLines) {
