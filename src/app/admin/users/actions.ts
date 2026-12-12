@@ -32,6 +32,10 @@ export async function saveUserAction(_prev: UsersResult | null, form: FormData):
   const active = form.get("active") === "No" ? "No" : "Yes";
   const name = String(form.get("name") ?? "").trim() || null;
   const title = String(form.get("title") ?? "").trim() || null;
+  // The first row switches roles on for everyone, so it has to be the person adding it, as Admin.
+  if (me.setupMode && !(email === me.email && roles.includes("Admin") && active === "Yes")) {
+    return { ok: false, message: "Add yourself as Admin first: the first person on this list switches roles on, and everyone else loses access until they're added." };
+  }
   if (email === me.email && (active === "No" || !roles.includes("Admin")) && !me.setupMode) {
     return { ok: false, message: "You can't remove your own admin access. Ask another admin." };
   }

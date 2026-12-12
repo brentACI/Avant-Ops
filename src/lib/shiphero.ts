@@ -61,8 +61,50 @@ export async function shipheroToken(deps: ShipHeroDeps = defaults()): Promise<{ 
   return { token: body.access_token, renewed: true, expiresAt: jwtExpiry(body.access_token) };
 }
 
+/** The only writes HQ may make in ShipHero: purchase orders, and webhooks (which only tell HQ what happened). */
+const ALLOWED_MUTATION = /^(purchase_order_\w+|webhook_(create|delete))$/;
+
+/** The top-level fields of a GraphQL mutation (aliases resolved), or [] for a query. */
+export function mutationFields(query: string): string[] {
+  const src = query.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/#[^\n]*/g, "");
+  const m = /\bmutation\b[^{]*\{/.exec(src);
+  if (!m) return [];
+  const out: string[] = [];
+  let depth = 1;
+  let paren = 0;
+  let expectField = true;
+  for (let i = m.index + m[0].length; i < src.length && depth > 0; i++) {
+    const ch = src[i];
+    if (ch === "(") paren++;
+    else if (ch === ")") paren--;
+    else if (paren === 0 && ch === "{") depth++;
+    else if (paren === 0 && ch === "}") {
+      depth--;
+      if (depth === 1) expectField = true;
+    } else if (paren === 0 && depth === 1 && /[A-Za-z_]/.test(ch)) {
+      const word = /^[A-Za-z_]\w*/.exec(src.slice(i))![0];
+      const rest = src.slice(i + word.length).trimStart();
+      if (rest.startsWith(":")) {
+        i += word.length; // an alias: the field name comes next
+        continue;
+      }
+      if (expectField) out.push(word);
+      expectField = false;
+      i += word.length - 1;
+    }
+  }
+  return out;
+}
+
+/** Throws unless every write in the query is one HQ is allowed to make (Brent: never product data). */
+export function assertAllowedShipheroWrite(query: string): void {
+  const bad = mutationFields(query).filter((f) => !ALLOWED_MUTATION.test(f));
+  if (bad.length) throw new Error(`HQ only writes purchase orders to ShipHero; refused: ${bad.join(", ")}.`);
+}
+
 /** Runs a ShipHero GraphQL query (reads, and purchase orders only). */
 export async function shipheroGraphql<T>(query: string, variables: Record<string, unknown> = {}, deps: ShipHeroDeps = defaults()): Promise<T> {
+  assertAllowedShipheroWrite(query);
   const { token } = await shipheroToken(deps);
   const r = await deps.fetch(`${API}/graphql`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ query, variables }) });
   const body = (await r.json().catch(() => ({}))) as { data?: T; errors?: { message: string }[] };

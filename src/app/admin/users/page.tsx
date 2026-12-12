@@ -38,8 +38,8 @@ async function Users() {
     <>
       {me.setupMode && (
         <p className="notice">
-          <strong>Roles aren&apos;t switched on yet.</strong> Until someone is added as an Admin, everyone with an Avant account can
-          do everything (as before). Add yourself as Admin first, then add your team.
+          <strong>Roles aren&apos;t switched on yet.</strong> While this list is empty, everyone with an Avant account can do
+          everything. Add yourself as Admin first, then add your team.
         </p>
       )}
       <p className="muted">

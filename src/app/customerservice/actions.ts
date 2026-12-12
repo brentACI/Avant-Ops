@@ -249,7 +249,9 @@ export async function removeDeskAttachment(id: string, path: string): Promise<De
     const { db } = deskDeps();
     const t = await getTicket(db, id);
     const have = t.draft?.attachments ?? [];
+    if (!have.some((a) => a.path === path)) return { ticket: t };
     const saved = await saveTicket(db, id, { draft: { ...(t.draft ?? {}), attachments: have.filter((a) => a.path !== path) } }, email);
+    // Only a file uploaded onto this ticket's reply is deleted; never another ticket's.
     if (path.startsWith("cs/") && validPath(path)) await getFiles()?.remove(path).catch(() => undefined);
     return { ticket: saved };
   });

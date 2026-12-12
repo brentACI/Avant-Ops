@@ -12,7 +12,8 @@ import { GcsFiles, MemoryFiles, type FileStore } from "./files";
 import { DriveBackupStore, MemoryBackupStore, type BackupStore } from "./backup";
 import { shipheroConfigured, shipheroGraphql, shipheroPing } from "./shiphero";
 import { qbPing, qbStatus } from "./quickbooks";
-import { pgAvailable } from "./pg";
+import { getPool, pgAvailable } from "./pg";
+import { pgJobLock } from "./job-lock";
 import { askClaudeJson, claudeConfigured, type AskJson } from "./cs/claude";
 import type { DeskDeps } from "./cs/run";
 import { delegatedGmailToken } from "./mail";
@@ -125,7 +126,13 @@ export function getBackupStore(): BackupStore {
 }
 
 export function jobDeps(sendEmail = true): JobDeps {
-  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore, shiphero: demo() ? getShipheroGql() : undefined, wise: getWise, poMailer: getPoMailer().mailer };
+  return { db: getDb(), shopify: getShopify, mailer: sendEmail ? getMailer() : null, alertMailer: getMailer(), deskMail: getDeskMail, ask: getAsk(), files: getFiles, checks: checkDeps, backupStore: getBackupStore, shiphero: demo() ? getShipheroGql() : undefined, wise: getWise, poMailer: getPoMailer().mailer, lock: jobLock() };
+}
+
+/** Run-at-a-time lock for jobs, on the database (none in the demo or tests). */
+export function jobLock(): JobDeps["lock"] {
+  if (demo() || !pgAvailable()) return undefined;
+  return pgJobLock(getPool);
 }
 
 const GMAIL_SCOPE = { send: "https://www.googleapis.com/auth/gmail.send", modify: "https://www.googleapis.com/auth/gmail.modify" };
