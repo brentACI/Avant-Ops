@@ -1247,3 +1247,32 @@ a.strong { font-weight: 600; text-decoration: underline; }
   .doc-pane-inner { zoom: 1 !important; width: auto; }
   .doc-pane-inner .po-doc { width: auto; }
 }
+
+/* Brent's session clock, beside the bell. */
+.session-timer { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); padding: 4px 8px; border-radius: 999px; background: #f4f3f0; position: relative; z-index: 61; }
+.session-timer.warn { background: #fff4d6; color: #8a5a00; }
+.session-timer.late { background: #f8e9ea; color: var(--red-2); font-weight: 600; }
+@media (min-width: 761px) { .session-timer { order: 1; align-self: flex-start; margin-top: -6px; } }
+
+/* Speedrun mode: just the red tiles, no menu, bell or search. The logo still goes home. */
+.speedrun-btn { margin-top: auto; text-align: center; }
+.speedrun-btn + .notif-foot { margin-top: 4px; }
+body:has(.speedrun) .navwrap, body:has(.speedrun) .askbar, body:has(.speedrun) .fab-wrap, body:has(.speedrun) .table-zoom { display: none !important; }
+@media (min-width: 761px) {
+  body:has(.speedrun) .topbar { position: static; width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 24px; }
+  body:has(.speedrun) { padding-left: 0 !important; }
+}
+.speedrun { max-width: 720px; margin: 0 auto; }
+.speedrun-head { font-size: 15px; color: var(--muted); margin: 8px 0 14px; }
+.speedrun-head strong { color: var(--charcoal); }
+.speedrun-tiles { display: grid; gap: 10px; }
+.speedrun-tile { display: grid; grid-template-columns: 64px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 14px; background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--red); border-radius: 10px; padding: 14px 16px; color: var(--charcoal); text-decoration: none; }
+.speedrun-tile:hover { background: #fbf6f6; }
+.speedrun-count { grid-row: span 2; font-size: 30px; font-weight: 700; color: var(--red-2); text-align: center; font-variant-numeric: tabular-nums; }
+.speedrun-title { font-size: 17px; font-weight: 600; }
+.speedrun-section { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.speedrun-done { text-align: center; padding: 18vh 0; }
+.speedrun-done h1 { font-size: clamp(30px, 6vw, 48px); margin: 0 0 8px; }
+.speedrun-return { position: fixed; z-index: 790; left: 50%; transform: translateX(-50%); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 52px); white-space: nowrap; display: flex; align-items: center; gap: 2px; background: var(--charcoal); border-radius: 999px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); padding: 2px 4px 2px 14px; }
+.speedrun-return a { color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; padding: 8px 4px; }
+.speedrun-return button { background: none; border: 0; color: #fff; font-size: 18px; min-height: 32px; width: 32px; padding: 0; }

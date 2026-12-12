@@ -10,6 +10,7 @@ import { UpdateBar } from "@/components/UpdateBar";
 import { FeedbackFab } from "@/components/FeedbackFab";
 import { ClickOutside } from "@/components/ClickOutside";
 import { TabScroller } from "@/components/TabScroller";
+import { SpeedrunReturn } from "@/components/SpeedrunReturn";
 import { TableZoom } from "@/components/TableZoom";
 import { OneTimeNotice } from "@/components/OneTimeNotice";
 import "./globals.css";
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <TabScroller />
         </Suspense>
         <main className="content">{children}</main>
+        <SpeedrunReturn />
         <Suspense fallback={null}>
           <ViewAsFrame />
         </Suspense>
