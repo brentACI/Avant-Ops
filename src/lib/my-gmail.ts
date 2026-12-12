@@ -18,6 +18,7 @@ import type { SheetsDb } from "./sheets";
 import type { SheetRecord } from "@/schema/types";
 import type { AskJson } from "./cs/claude";
 import type { CsMail, ThreadMessage } from "./cs/gmail";
+import { INBOX_PLAYBOOK } from "./my-gmail-playbook";
 
 /** The whole inbox: Brent keeps it near zero and treats it as his to-do list (2026-12-11). */
 export const MY_GMAIL_QUERY = "in:inbox";
@@ -81,7 +82,10 @@ Buckets:
 - "FYI": worth knowing but nothing to do (a vendor update, a report, a colleague's note).
 - "Filtered": automated mail with no action: order or payment confirmations, receipts, shipping and delivery notices, sign-in alerts that Brent caused, newsletters, marketing, social notifications, calendar acceptances.
 When unsure between buckets, pick the one that shows it to Brent more (Needs you over FYI over Filtered).
-Draft a reply only when replying is the suggestion: short, warm, plain, first person. Don't sign it (the app adds Brent's signature). Never use em dashes.`;
+Draft a reply only when replying is the suggestion: short, warm, plain, first person. Don't sign it (the app adds Brent's signature). Never use em dashes.
+Follow Brent's inbox playbook below for how he handles each kind of mail. Where it differs from the JSON format above, the JSON format wins. Customer service mail (orders, warranty, returns) is handled by the CS desk; if one reaches you, it is "Needs you" with the suggestion "Customer service: handle in the CS desk".
+
+${INBOX_PLAYBOOK}`;
 
 export function threadPrompt(msgs: ThreadMessage[]): string {
   const recent = msgs.slice(-4);

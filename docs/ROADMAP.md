@@ -408,6 +408,7 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 - Auto-archive of Filtered mail (label "HQ filtered") is off by default: Settings → My Gmail.
 - Laid out like the Customer Service Desk: queue tabs (Needs you, FYI, Filtered, Done), the email with what's going on, an editable draft with the signature shown, and proposed actions as rows (Send reply / Save as draft, Archive, move to another list, clear from here). Replies are signed with the sender's signature from Users.
 - Remind me later (1 day, 1 week, 1 month): archives the thread in Gmail with the label "HQ snoozed" and puts it back in the inbox at 7 AM Pacific that day (the 15-minute check). A Later tab lists snoozed mail with Bring back now. New mail in the thread, or moving it back by hand in Gmail, ends the snooze early.
+- Sorting follows Brent's inbox playbook (src/lib/my-gmail-playbook.ts, 2026-12-11), built from a year of his non customer service mail: wholesale shop steps and terms, in-kind donations, athletes and pro deals, newsletter replies he answers himself, vendors and 3PL invoices, and which cold pitches he leaves unanswered.
 
 ### Later
 
