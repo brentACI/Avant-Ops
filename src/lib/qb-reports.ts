@@ -146,6 +146,23 @@ export function financeKpis(r: FlatReport): { lastMonth: FinancePeriod; prevMont
   return { lastMonth: at(total - 1), prevMonth: total >= 2 ? at(total - 2) : null, last12: at(total) };
 }
 
+/**
+ * Net margin for each month column of the P&L (every column except Total), for Finance → P&L's
+ * chart. Same Total Income and Net Income lines as the table. Empty when either line is missing.
+ */
+export function monthlyMargins(r: FlatReport): FinancePeriod[] {
+  const find = (label: string) => r.rows.find((x) => x.kind === "total" && x.label.trim().toLowerCase() === label);
+  const income = find("total income");
+  const net = find("net income");
+  if (!income || !net) return [];
+  return r.columns.flatMap((label, i) => {
+    if (label.toLowerCase() === "total") return [];
+    const sales = income.amounts[i] ?? 0;
+    const netIncome = net.amounts[i] ?? 0;
+    return [{ label, sales, netIncome, margin: sales ? netIncome / sales : null }];
+  });
+}
+
 /** A report's last Total Income amount (the Total column), or null. */
 export function totalIncome(r: FlatReport): number | null {
   const row = r.rows.find((x) => x.kind === "total" && x.label.trim().toLowerCase() === "total income");

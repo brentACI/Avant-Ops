@@ -469,6 +469,7 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 ### Finance: P&L and Balance sheet (shipped 2026-12-11)
 
 - Finance → P&L: QuickBooks Online profit and loss, last 12 full months by month plus a Total, accrual basis.
+  A small net margin chart (Net Income / Total Income by month, dashed line = 12-month margin) sits above the table (shipped 2026-12-12).
 - Finance → Balance sheet: QuickBooks balance sheet at each month end for the last 12 months, last column today.
 - Home (shipped 2026-12-12): a Finance row in "At a glance", third after Customer service and Marketing, Finance access only: Product sales (gross receipts, QuickBooks Total Income) and net margin (Net Income / sales), for last month and the last 12 months, from the same cached P&L. Sales cards show the change vs the month before and vs the 12 months before.
 - Read only, kept 10 minutes per server. While the Intuit app has development keys, the numbers come from a sandbox company and the page says so.

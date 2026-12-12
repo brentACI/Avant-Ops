@@ -1,7 +1,8 @@
 import { io } from "next/cache";
 import { getCurrentUser } from "@/lib/user";
 import { qbIsSandbox, qbStatus } from "@/lib/quickbooks";
-import { cachedReport, dayIn, demoReport, type FlatReport } from "@/lib/qb-reports";
+import { cachedReport, dayIn, demoReport, financeKpis, monthlyMargins, type FlatReport } from "@/lib/qb-reports";
+import { NetMarginChart } from "@/components/NetMarginChart";
 import { reportTimeZone } from "@/lib/reports";
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -35,6 +36,7 @@ export async function QbReport({ kind }: { kind: "pl" | "bs" }) {
       <p className="muted small">
         {kind === "pl" ? "Last 12 full months, accrual basis." : "At the end of each month, accrual basis; the last column is today."} From QuickBooks Online{report.period ? `, ${report.period}` : ""}. Amounts in USD, negatives in parentheses.
       </p>
+      {kind === "pl" && <NetMarginChart months={monthlyMargins(report)} last12={financeKpis(report)?.last12.margin ?? null} />}
       {report.rows.length === 0 ? (
         <p className="card muted">QuickBooks returned an empty report.</p>
       ) : (

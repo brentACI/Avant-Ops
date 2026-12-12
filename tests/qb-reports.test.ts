@@ -85,3 +85,22 @@ describe("Home finance change vs previous period", () => {
     expect(asked).toContain("summarize_column_by=Total");
   });
 });
+
+describe("P&L net margin chart data", () => {
+  it("gives one margin per month column, skipping Total, null with no income", async () => {
+    const { monthlyMargins, demoReport } = await import("@/lib/qb-reports");
+    const r = {
+      name: "", period: "", columns: ["Oct 2026", "Nov 2026", "Total"],
+      rows: [
+        { label: "Total Income", depth: 0, kind: "total" as const, amounts: [0, 2000, 30000], key: true },
+        { label: "Net Income", depth: 0, kind: "total" as const, amounts: [-100, 300, 3000], key: true },
+      ],
+    };
+    const m = monthlyMargins(r);
+    expect(m.map((x) => x.label)).toEqual(["Oct 2026", "Nov 2026"]);
+    expect(m[0].margin).toBeNull();
+    expect(m[1].margin).toBeCloseTo(0.15);
+    expect(monthlyMargins({ ...r, rows: [] })).toEqual([]);
+    expect(monthlyMargins(demoReport("pl", "2026-12-12"))).toHaveLength(12);
+  });
+});
