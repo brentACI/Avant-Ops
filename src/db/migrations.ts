@@ -546,4 +546,31 @@ alter table "po_lines" add column if not exists "first_received_date" text;
     id: "0015_note_repeat_on",
     sql: `alter table "notes" add column if not exists "repeat_on" text;`,
   },
+  {
+    id: "0016_po_suggestions",
+    sql: `
+create table if not exists "po_suggestions" (
+  "_sheet_row" integer,
+  "id" text,
+  "po_number" text,
+  "step" text,
+  "date" text,
+  "amount" double precision,
+  "currency" text,
+  "tracking" text,
+  "note" text,
+  "vendor" text,
+  "from" text,
+  "subject" text,
+  "thread_id" text,
+  "message_id" text,
+  "status" text,
+  "created_at" text,
+  "decided_by" text,
+  "decided_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "po_suggestions_identity" on "po_suggestions" ("id");
+`,
+  },
 ];

@@ -2,7 +2,7 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, csTickets, fulfillmentCharges, fulfillmentInvoiceLines, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, shops, vendors } from "@/schema/db";
+import { DB_TABLES, poSuggestions, csTickets, fulfillmentCharges, fulfillmentInvoiceLines, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, shops, vendors } from "@/schema/db";
 import { previousWeeks, shiftDate } from "./reports";
 import { todayIso } from "./forms";
 import { inventorySync } from "@/schema/legacy";
@@ -83,6 +83,10 @@ export function demoSheet(): MemorySheet {
   tabs[settings.tab] = tab(settings, s);
   tabs[notes.tab] = tab(notes, n);
   tabs[productIssues.tab] = tab(productIssues, iss);
+  tabs[poSuggestions.tab] = tab(poSuggestions, [
+    { id: "SG-1", poNumber: "83", step: "Ready", date: "2026-12-10", note: "Goods finished, booking the container for Dec 18.", vendor: "Harbor Buckle Ltd.", from: "Sunny <sunny@harborbuckle.example>", subject: "Re: Purchase order PO83", threadId: "t1", messageId: "m1", status: "New", createdAt: "2026-12-11T10:00:00Z" },
+    { id: "SG-2", poNumber: "83", step: "Note", date: "2026-12-10", amount: 3760, currency: "USD", note: "Asks for the 70% balance before loading.", vendor: "Harbor Buckle Ltd.", from: "Sunny <sunny@harborbuckle.example>", subject: "Re: Purchase order PO83", threadId: "t1", messageId: "m1", status: "New", createdAt: "2026-12-11T10:00:00Z" },
+  ]);
   // Four submitted weeks before last week, so the Marketing tab has history and last week is due.
   const lastWeek = previousWeeks(todayIso()).start;
   tabs[marketingWeekly.tab] = tab(

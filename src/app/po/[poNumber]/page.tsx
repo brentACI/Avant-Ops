@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { poLines, products, vendors } from "@/schema/db";
 import { PoTimeline } from "@/components/PoTimeline";
+import { readSuggestions } from "@/lib/po-suggest";
+import { decidePoSuggestion } from "../actions";
 import { eventsFor, lateSteps, milestoneDates, paidOn, readPoEvents } from "@/lib/po-timeline";
 import { vendorEmails } from "@/lib/po-email";
 import { todayIso } from "@/lib/forms";
@@ -98,6 +100,9 @@ async function PoDetail({ params }: { params: PageProps<"/po/[poNumber]">["param
         </Suspense>
       )}
       <Suspense fallback={null}>
+        <VendorSuggestions poNumber={poNumber} canEdit={user.can("po.edit")} />
+      </Suspense>
+      <Suspense fallback={null}>
         <Timeline poNumber={poNumber} vendor={String(lines[0].values.vendor ?? "")} total={totals.landed} canEdit={user.can("po.edit")} inShiphero={lines.some((l) => !!l.values.shipheroPo)} />
       </Suspense>
       {/* Receiving starts once a PO is ordered; Close is there until every line is closed. All in one card. */}
@@ -139,6 +144,40 @@ async function ShipheroSend({ poNumber, lines }: { poNumber: string; lines: Shee
       sentId={sentId}
       configured={configured}
     />
+  );
+}
+
+/** PO updates Claude read from the vendor's emails, waiting for Apply or Dismiss. */
+async function VendorSuggestions({ poNumber, canEdit }: { poNumber: string; canEdit: boolean }) {
+  const list = (await readSuggestions(getDb()).catch(() => [])).filter((s) => s.poNumber === poNumber && s.status === "New");
+  if (!list.length) return null;
+  return (
+    <section className="card po-suggest" aria-label="Suggested from vendor email">
+      <h3>
+        Suggested from vendor email <span className="nav-badge inline-badge">{list.length}</span>
+      </h3>
+      <p className="muted small">Claude read these from the vendor&apos;s replies. Nothing is on the timeline until you apply it.</p>
+      <ul className="po-suggest-list">
+        {list.map((s) => (
+          <li key={s.id}>
+            <div>
+              <strong>{s.step}</strong> <span className="muted">{s.date}</span>
+              {s.amount !== null ? <> · {s.amount.toLocaleString("en-US")} {s.currency}</> : null}
+              {s.tracking ? <> · tracking {s.tracking}</> : null}
+              {s.note ? <p className="small">{s.note}</p> : null}
+              <p className="muted small">From {s.from} · &quot;{s.subject}&quot;</p>
+            </div>
+            {canEdit && (
+              <form action={decidePoSuggestion} className="po-suggest-actions">
+                <input type="hidden" name="id" value={s.id} />
+                <button type="submit" name="decision" value="apply">Apply</button>
+                <button type="submit" name="decision" value="dismiss" className="secondary">Dismiss</button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

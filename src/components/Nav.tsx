@@ -7,6 +7,7 @@ import { loadInventory } from "@/lib/inventory-data";
 import { computeKpis } from "@/lib/kpis";
 import { todayIso } from "@/lib/forms";
 import { feedback, jobRuns, marketingWeekly, monthlyReports, notes, productIssues, shops } from "@/schema/db";
+import { readSuggestions, posWithNew } from "@/lib/po-suggest";
 import { brokenConnections, dueChecklists, failedJobs, paymentsDue, poActions, reportToFinalize, ticketsNeedingYou } from "@/lib/menu-badges";
 import { readPoEvents } from "@/lib/po-timeline";
 import { canSeeNote } from "@/lib/note-access";
@@ -73,7 +74,7 @@ const ITEMS: { href: string; label: string; perm: Permission; badge?: Badge; orP
 const BADGE_TITLE: Record<Badge, string> = {
   tickets: "customer service ticket(s) waiting on you",
   toOrder: "SKUs to order now",
-  poActions: "PO(s) with a step to take (confirm, ship, receive or close)",
+  poActions: "PO(s) with a step to take (confirm, ship, receive, close, or vendor email updates to apply)",
   marketingDue: "marketing week(s) to submit",
   followUps: "shop follow-ups due",
   checklists: "checklist(s) due this month",
@@ -99,10 +100,10 @@ async function counts(user: AppUser): Promise<Partial<Record<Badge, number>>> {
   const [tickets, po, marketingDue, followUps, asap, gaps, checklists, finance, admin] = await Promise.all([
     safe(can("cs.view"), async () => ticketsNeedingYou(await readTickets(db))),
     safe(can("po.view"), async () => {
-      const [d, events] = await Promise.all([loadInventory(db), readPoEvents(db)]);
+      const [d, events, suggested] = await Promise.all([loadInventory(db), readPoEvents(db), readSuggestions(db).then(posWithNew).catch(() => [] as string[])]);
       const lines = d.poLines.map((r) => r.values);
       const k = computeKpis(lines, d.rows, d.products.map((r) => r.values), todayIso(), d.settings);
-      return { toOrder: can("inventory.view") ? k.skusToOrder : undefined, poActions: poActions(lines, events, today).length, payments: paymentsDue(lines, events).length };
+      return { toOrder: can("inventory.view") ? k.skusToOrder : undefined, poActions: poActions(lines, events, today, suggested).length, payments: paymentsDue(lines, events).length };
     }),
     safe(can("marketing.edit"), async () => pendingWeeks((await db.readTableIfExists(marketingWeekly)).map((r) => r.values), today).length),
     safe(can("outreach.edit"), async () => (await db.readTableIfExists(shops)).filter((r) => isFollowUpDue(r.values, today)).length),

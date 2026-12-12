@@ -761,6 +761,38 @@ export const poEvents: TableSchema = {
 };
 
 /**
+ * PO updates Claude read from vendor emails (Brent, 2026-12-11: vendor replies are a lane of the one
+ * inbox pass). Each is a proposed timeline step; someone applies (adds it to PO Events) or dismisses it.
+ */
+export const PO_SUGGESTION_STATUSES = ["New", "Applied", "Dismissed"] as const;
+export const poSuggestions: TableSchema = {
+  name: "PO Suggestions",
+  spreadsheet: "db",
+  tab: "PO Suggestions",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Suggestion ID", type: "string", required: true },
+    { key: "poNumber", header: "PO #", type: "string", required: true },
+    { key: "step", header: "Step", type: "enum", options: PO_EVENT_STEPS, required: true },
+    { key: "date", header: "Date", type: "date" },
+    { key: "amount", header: "Amount", type: "number" },
+    { key: "currency", header: "Currency", type: "string" },
+    { key: "tracking", header: "Tracking", type: "string" },
+    { key: "note", header: "Note", type: "string" },
+    { key: "vendor", header: "Vendor", type: "string" },
+    { key: "from", header: "From", type: "string" },
+    { key: "subject", header: "Subject", type: "string" },
+    { key: "threadId", header: "Thread ID", type: "string" },
+    { key: "messageId", header: "Message ID", type: "string" },
+    { key: "status", header: "Status", type: "enum", options: PO_SUGGESTION_STATUSES, required: true },
+    { key: "createdAt", header: "Created At", type: "string" },
+    { key: "decidedBy", header: "Decided By", type: "string" },
+    { key: "decidedAt", header: "Decided At", type: "string" },
+  ],
+};
+
+/**
  * Cost buckets. Per order: pick & pack, postage, packaging, DDP duties and DDP broker fees, returns.
  * Overhead (spread over the month's orders): storage, inbound receiving, account fees, other.
  * Stock import duties (import duty and the 3PL's advance commission on inventory coming INTO the EU)
@@ -851,6 +883,7 @@ export const DB_TABLES = [
   vendors,
   poLines,
   poEvents,
+  poSuggestions,
   fulfillmentInvoiceLines,
   fulfillmentCharges,
   inventoryInputs,
