@@ -103,7 +103,7 @@ export function RecordForm({
                 {f.suggestions.map((o) => <option key={o} value={o}>{f.suggestionLabels?.[o] ?? o}</option>)}
               </select>
             ) : f.multiline ? (
-              <textarea name={`f_${f.key}`} rows={f.key === "body" ? 16 : 3} defaultValue={str(values[f.key])} placeholder=" " />
+              <textarea data-draft name={`f_${f.key}`} rows={f.key === "body" ? 16 : 3} defaultValue={str(values[f.key])} placeholder=" " />
             ) : (
               <input
                 name={`f_${f.key}`}
@@ -117,7 +117,7 @@ export function RecordForm({
           </label>
         )).flatMap((el, i) =>
           cogsHelper && fields[i].key === "cogs"
-            ? [el, <div key="cogs-fill" className="cogs-fill"><button type="button" className="secondary" onClick={fillCogs}>Update to Unit Cost + Shipping</button></div>]
+            ? [el, <div key="cogs-fill" className="cogs-fill"><button type="button" className="cogs-btn" onClick={fillCogs}>↻ Update to Unit Cost + Shipping</button></div>]
             : [el],
         )}
       </fieldset>

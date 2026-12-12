@@ -35,8 +35,15 @@ export function MultiPick({ name, value, choices, disabled }: { name: string; va
         </button>
       ))}
       {all.length > picked.length && !disabled && (
-        <button type="button" className="chip more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? "▴ Show picked only" : `▾ Pick from ${all.length - picked.length} more`}
+        <button
+          type="button"
+          className={open ? "chip more open" : "chip more"}
+          aria-expanded={open}
+          aria-label={open ? "Done picking: show picked only" : `Pick from ${all.length - picked.length} more`}
+          title={open ? "Show picked only" : `Pick from ${all.length - picked.length} more`}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? "Done ▴" : "+"}
         </button>
       )}
     </span>

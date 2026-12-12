@@ -62,7 +62,7 @@ export function ProductNotes({
       {user.canEdit && (
         <form action={addProductNoteAction} className="comment-form dev-note-form">
           <input type="hidden" name="family" value={family} />
-          <textarea name="text" required placeholder="Add a note: a quote, a test result, a timeline change, a decision…" aria-label="New note" />
+          <textarea data-draft name="text" required placeholder="Add a note: a quote, a test result, a timeline change, a decision…" aria-label="New note" />
           <div className="row">
             <label>
               Topic{" "}
@@ -101,7 +101,7 @@ export function ProductNotes({
                       <summary className="plain-link small">Edit</summary>
                       <form action={editProductNoteAction} className="comment-form">
                         <input type="hidden" name="id" value={String(v.id)} />
-                        <textarea name="text" required defaultValue={String(v.text)} aria-label="Note text" />
+                        <textarea data-draft name="text" required defaultValue={String(v.text)} aria-label="Note text" />
                         <div className="row">
                           <select name="topic" defaultValue={String(v.topic || "Note")} aria-label="Topic">
                             {PRODUCT_NOTE_TOPICS.map((t) => <option key={t}>{t}</option>)}

@@ -11,12 +11,14 @@ const list: ListChildren = async (id) =>
     a: [
       { id: "s", name: "Spec", mimeType: "application/vnd.google-apps.presentation", modifiedTime: "2026-02-01T00:00:00Z", webViewLink: "u/s" },
       { id: "l", name: "Labels", mimeType: F, modifiedTime: "2026-01-01T00:00:00Z", webViewLink: "u/l" },
+      { id: "z", name: "00 Archive", mimeType: F, modifiedTime: "2026-01-01T00:00:00Z", webViewLink: "u/z" },
     ],
+    z: [{ id: "old", name: "Old Spec V1", mimeType: "application/pdf", modifiedTime: "2025-03-01T00:00:00Z", webViewLink: "u/old" }],
     l: [{ id: "p", name: "Case.pdf", mimeType: "application/pdf", modifiedTime: "2026-03-01T00:00:00Z", webViewLink: "u/p" }],
   })[id] ?? [];
 
 describe("production documents", () => {
-  it("finds the family folder by its leading number and lists files in subfolders", async () => {
+  it("finds the family folder by its leading number and lists files in subfolders, never archive files", async () => {
     const d = await familyDocs("root", "1016", list);
     expect(d.folder?.name).toBe("1016 Rip Strip Rope Protector");
     expect(d.files.map((f) => [f.name, f.path])).toEqual([["Spec", ""], ["Case.pdf", "Labels"]]);

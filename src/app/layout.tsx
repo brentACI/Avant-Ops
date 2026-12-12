@@ -1,4 +1,5 @@
 import { UndoListener } from "@/components/UndoListener";
+import { DraftKeeper } from "@/components/DraftKeeper";
 import { BusyGuard } from "@/components/BusyGuard";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </header>
         <UpdateBar />
         <UndoListener />
+        <DraftKeeper />
         <BusyGuard />
         <main className="content">{children}</main>
         <Suspense fallback={null}>
