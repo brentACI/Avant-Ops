@@ -54,11 +54,11 @@ export function paymentsDue(poLines: Values[], events: PoEvent[]): string[] {
   });
 }
 
-/** Monthly checklists in Team Notes with steps left this month. One per checklist, however many steps it has. */
+/** Repeating checklists in Team Notes with steps left this cycle. One per checklist, however many steps it has. */
 export function dueChecklists(notes: Values[], today: string): Values[] {
   return notes.filter((v) => {
-    if (v.archivedAt || v.repeats !== "Monthly") return false;
-    const p = progress(String(v.body ?? ""), periodOf(v.repeats, today));
+    if (v.archivedAt || (v.repeats !== "Monthly" && v.repeats !== "Weekly")) return false;
+    const p = progress(String(v.body ?? ""), periodOf(v.repeats, today, v.repeatOn));
     return p.total > 0 && p.done < p.total;
   });
 }

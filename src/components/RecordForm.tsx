@@ -32,7 +32,7 @@ function str(v: CellValue | undefined): string {
  */
 
 /** What a blank optional list choice means, where "None" would mislead. */
-const BLANK_LABEL: Record<string, string> = { assignedRole: "All", repeats: "Never" };
+const BLANK_LABEL: Record<string, string> = { assignedRole: "All", repeats: "Never", repeatOn: "Default (Monday, or the 1st)" };
 
 export function RecordForm({
   mode,
