@@ -54,3 +54,41 @@ export function planUndo(rows: Row[], read: (t: TableSchema) => SheetRecord[]): 
   }
   return { edits: [...edits.values()], skipped };
 }
+
+/**
+ * Which pages may undo a table's saves (Brent, 2026-12-11: Ctrl+Z on Vendors undid 55 fields on the
+ * Wholesale list). Ctrl+Z only undoes a save made on the kind of page you're on.
+ */
+const UNDO_PAGES: Record<string, string[]> = {
+  Products: ["/products", "/vendors", "/inventory", "/po", "/labels"],
+  Vendors: ["/vendors", "/products"],
+  "PO Lines": ["/po", "/inventory", "/products", "/finance"],
+  "PO Events": ["/po", "/finance"],
+  "PO Suggestions": ["/po"],
+  "Inventory Inputs": ["/inventory"],
+  Notes: ["/notes", "/finance", "/"],
+  "Product Issues": ["/products"],
+  "Issue Comments": ["/products"],
+  "Product Notes": ["/products"],
+  Shops: ["/wholesale"],
+  "Marketing Weekly": ["/marketing"],
+  Settings: ["/settings", "/customerservice", "/marketing"],
+  Users: ["/admin/users", "/settings"],
+  "Role Access": ["/admin/users", "/settings"],
+  "Monthly Reports": ["/finance"],
+  Bills: ["/finance"],
+  Feedback: ["/feedback"],
+};
+
+const PAGE_NAMES: Record<string, string> = {
+  Shops: "the Wholesale list", Products: "Products", Vendors: "Vendors", "PO Lines": "a PO", "PO Events": "a PO timeline",
+  Notes: "Team Notes", "Marketing Weekly": "Marketing", Settings: "Settings", Bills: "Finance", "Inventory Inputs": "Inventory",
+};
+
+/** True when a save to these tables may be undone from this page. */
+export function undoAllowedOn(path: string, tables: string[]): boolean {
+  return tables.every((t) => (UNDO_PAGES[t] ?? []).some((p) => (p === "/" ? path === "/" : path === p || path.startsWith(p + "/"))));
+}
+
+/** Where a save was made, in words ("the Wholesale list"). */
+export const whereSaved = (tables: string[]) => [...new Set(tables.map((t) => PAGE_NAMES[t] ?? t))].join(" and ");

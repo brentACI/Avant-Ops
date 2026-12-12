@@ -920,3 +920,6 @@ html[data-busy] .busy-bar { opacity: 1; }
 .qb-scroll .qb-report th[scope="row"] { position: sticky; left: 0; z-index: 1; background: #fff; }
 .qb-scroll .qb-report .qb-key th[scope="row"] { background: #f6f6f7; }
 .qb-scroll .qb-report thead th:first-child { left: 0; z-index: 3; }
+
+.search-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+.search-row input[type="search"] { flex: 1 1 320px; max-width: 520px; }
