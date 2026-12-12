@@ -614,4 +614,23 @@ create index if not exists "bills_identity" on "bills" ("id");
 alter table "product_notes" add column if not exists "photos" text;
 `,
   },
+  {
+    id: "0019_license_deals",
+    sql: `
+create table if not exists "license_deals" (
+  "_sheet_row" integer,
+  "id" text,
+  "licensor" text,
+  "sku" text,
+  "rate_pct" double precision,
+  "start_date" text,
+  "end_date" text,
+  "note" text,
+  "created_at" text,
+  "created_by" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "license_deals_identity" on "license_deals" ("id");
+`,
+  },
 ];

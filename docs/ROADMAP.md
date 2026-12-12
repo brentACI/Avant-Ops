@@ -481,13 +481,17 @@ Saved in the "PO Suggestions" table (migration 0016); POs with updates waiting c
 - Marketing reel idea bank fed by CS questions, and the winners pipeline.
 - Pulling Meta and Google Ads spend and ROAS automatically.
 
-### 27. Licensing (added 2026-12-11)
+### 27. Licensing (added 2026-12-11; first pass shipped 2026-12-12)
 
 Brent has a license deal with an inventor for one product. A **Licensing** tab in Finance: link an
 inventor (a vendor row, so Wise pays them like any payee) and set a **deal per SKU** at a percentage of
 **net sales**, where net sales = collected amount − COGS − discounts. Computing it from each order's
 collected amount means retail and wholesale sales work out on their own. Shows royalties owed per
 period, statements to send the inventor, and a "Draft Wise payment" like other bills.
+**Shipped:** Finance → Licensing: deals (licensor from Vendors, SKU or family, %, dates), royalties by
+month, quarter or year (gross, discounts, refunds, collected, COGS, net per SKU), CSV statement, and
+"Add royalty to Invoices to pay" (a Royalty bill that becomes a Wise draft). Refunds count on the
+order's period; COGS = product COGS, else unit cost.
 
 ### Product notes photos (shipped 2026-12-12)
 
@@ -498,9 +502,10 @@ each family's card gives notes.md (oldest first) plus every photo, ready to hand
 
 ### 28. iPhone app (added 2026-12-11)
 
-Brent definitely wants an iPhone app, first for **product notes on the go** while prototyping: quick
-notes and photos from the phone camera into a product's notes log. Start as an installable web app
-(HQ is already phone-friendly, phase 16) with a camera upload button; a native app later if needed.
+Brent definitely wants an iPhone app: **all of HQ** on the phone, not just notes. What makes it worth
+doing is product notes on the go while prototyping (quick notes and camera photos straight into a
+product's log). Start as an installable web app (HQ is already phone-friendly, phase 16) and grow it
+into a native app (camera, push notifications for red badges, share sheet into notes) if it earns it.
 
 ### 29. SaaS and Shopify app audit (added 2026-12-11)
 
