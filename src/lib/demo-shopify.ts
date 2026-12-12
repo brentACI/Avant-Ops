@@ -95,7 +95,7 @@ export function demoStore(now = new Date()): DemoStore {
   };
 }
 
-/** Demo prices, barcodes, tariff codes and weights by SKU (Gaps vs Shopify). */
+/** Demo prices, barcodes, tariff codes and weights by SKU (Gaps page). */
 const demoInfo: Record<string, { price: string; barcode: string; hs: string; origin: string; lbs: number }> = {};
 
 /** A ShopifyClient backed by a DemoStore. Records unit-cost updates in `store.items`. */

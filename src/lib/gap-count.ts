@@ -1,6 +1,6 @@
 /**
- * Total gaps between the app and Shopify (COGS mismatches + every Gaps section), for the badge on the
- * Products → Gaps vs Shopify tab. Reading Shopify takes a few seconds, so the count is kept for
+ * Total gaps (product data gaps + COGS mismatches + every Shopify section), for the badge on the
+ * Products → Gaps tab. Reading Shopify takes a few seconds, so the count is kept for
  * 5 minutes per server and dropped after a push or app edit on the Gaps page.
  */
 import { io } from "next/cache";
@@ -10,6 +10,7 @@ import { getShopify } from "./services";
 import { fetchVariantCosts } from "./shopify";
 import { compareCosts } from "./cogs-sync";
 import { fetchVariantInfo, findGaps, GAP_SECTIONS } from "./shopify-gaps";
+import { findProductDataGaps } from "./product-data-gaps";
 
 const TTL = 5 * 60_000;
 let cached: { at: number; value: Promise<number> } | null = null;
@@ -39,7 +40,7 @@ export async function countShopifyGaps(): Promise<number> {
     const values = prods.map((r) => r.values);
     const { mismatches } = compareCosts(values, costs);
     const { sections } = findGaps(values, info);
-    return mismatches.length + GAP_SECTIONS.reduce((n, s) => n + sections[s].length, 0);
+    return findProductDataGaps(values).length + mismatches.length + GAP_SECTIONS.reduce((n, s) => n + sections[s].length, 0);
   })();
   cached = { at: Date.now(), value };
   value.then((n) => (lastKnown = n)).catch(() => {

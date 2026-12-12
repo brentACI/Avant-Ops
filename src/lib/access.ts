@@ -19,7 +19,7 @@ export const AREAS = [
   { id: "po", title: "POs", levels: ["None", "View", "Edit"], help: "PO lines, PO and RFQ documents; Edit creates and changes POs" },
   { id: "inventory", title: "Inventory", levels: ["None", "View", "Edit"], help: "Dashboard; Edit changes pre-books and order multiples" },
   { id: "products", title: "Products", levels: ["None", "View", "Edit"], help: "Product list and pages; Edit includes new products and bulk edit" },
-  { id: "costs", title: "Push COGS to Shopify", levels: ["None", "Edit"], help: "Gaps vs Shopify page and pushing unit costs" },
+  { id: "costs", title: "Push COGS to Shopify", levels: ["None", "Edit"], help: "Gaps page and pushing unit costs" },
   { id: "labels", title: "Labels & OTW file", levels: ["None", "Edit"], help: "Case labels, unit barcodes, PDFs and the ShipHero upload" },
   { id: "vendors", title: "Vendors", levels: ["None", "View", "Edit"], help: "Vendor list and pages" },
   { id: "notes", title: "Team Notes", levels: ["None", "View", "Edit"], help: "Brand standards, how-tos" },
