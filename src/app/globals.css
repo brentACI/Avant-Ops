@@ -866,7 +866,8 @@ td.overridden-cell { background: #fff4c2; }
 
 /* Finance → P&L and Balance sheet (QuickBooks reports) */
 .table-scroll { overflow-x: auto; }
-.qb-report th[scope="row"] { text-align: left; white-space: nowrap; font-weight: 400; }
+/* Account names wrap so the number columns get the room (Brent, 2026-12-12). */
+.qb-report th[scope="row"] { text-align: left; white-space: normal; font-weight: 400; min-width: 120px; width: 180px; max-width: 200px; }
 .qb-report td.num { white-space: nowrap; }
 .qb-report .qb-section th { font-weight: 700; }
 .qb-report .qb-total th, .qb-report .qb-total td { font-weight: 600; border-top: 1px solid var(--line); }
@@ -907,7 +908,7 @@ html[data-busy] .busy-bar { opacity: 1; }
 .grid td.mk-mid, .grid td.mk-roas.mk-mid { color: #a07800; }
 .mk-mid-text { color: #a07800; }
 .queue .tabs button { white-space: nowrap; }
-.queue .tabs .nav-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
+.queue .tabs .nav-badge { display: inline-block; margin-left: 0; }
 .edit-note { scroll-margin-top: 70px; }
 .po-suggest { border-left: 4px solid var(--red); }
 .po-suggest h3 .nav-badge { vertical-align: 2px; }
@@ -933,7 +934,9 @@ html[data-busy] .busy-bar { opacity: 1; }
    scrolls inside its own window both ways, with the month row and the account column pinned. */
 .qb-scroll { overflow: auto; max-height: calc(100vh - 210px); border: 1px solid var(--line); background: #fff; }
 .qb-scroll .qb-report { border: 0; font-size: 11.5px; line-height: 1.25; }
-.qb-scroll .qb-report th, .qb-scroll .qb-report td { padding: 2px 6px; max-width: none; }
+.qb-scroll .qb-report th, .qb-scroll .qb-report td { padding: 2px 6px; }
+.qb-scroll .qb-report th[scope="row"] { max-width: 200px; }
+@media (max-width: 760px) { .qb-report th[scope="row"], .qb-scroll .qb-report th[scope="row"] { min-width: 96px; width: 110px; max-width: 130px; } }
 .qb-scroll .qb-report thead th { position: sticky; top: 0; z-index: 2; background: #efefeb; }
 .qb-scroll .qb-report th[scope="row"] { position: sticky; left: 0; z-index: 1; background: #fff; }
 .qb-scroll .qb-report .qb-key th[scope="row"] { background: #f6f6f7; }

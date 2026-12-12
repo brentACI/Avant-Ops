@@ -283,18 +283,6 @@ function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; on
             )}
             <div className="act">
               <div>
-                <div className="t">Archive in Gmail</div>
-                <div className="d">{needs ? "Done with it without replying." : m.bucket === "FYI" ? "Read it, nothing to do." : "A confirmation or notice: nothing to do."}</div>
-                {result("archive")}
-              </div>
-              <div className="btns">
-                <button className={`btn${needs ? "" : " go"}`} disabled={!!busy} onClick={() => run("archive", (fd) => archiveMyGmailAction(null, fd))}>
-                  {busy === "archive" ? "Working…" : "Archive"}
-                </button>
-              </div>
-            </div>
-            <div className="act">
-              <div>
                 <div className="t">Remind me later</div>
                 <div className="d">Archives it now and puts it back in your inbox at 7 AM on that day.</div>
                 {result("snooze")}
@@ -331,6 +319,20 @@ function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; on
           </div>
         )}
       </div>
+      {/* Archive floats at the bottom of the panel so it's in reach wherever you've scrolled (Brent, 2026-12-12). */}
+      {!closed && !snoozed && (
+        <div className="float-archive">
+          {result("archive")}
+          <button
+            className="btn go"
+            disabled={!!busy}
+            title={needs ? "Done with it without replying." : "Read it, nothing to do."}
+            onClick={() => run("archive", (fd) => archiveMyGmailAction(null, fd))}
+          >
+            {busy === "archive" ? "Archiving…" : "Archive"}
+          </button>
+        </div>
+      )}
     </>
   );
 }
