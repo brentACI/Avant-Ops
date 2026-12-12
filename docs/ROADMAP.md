@@ -489,6 +489,13 @@ inventor (a vendor row, so Wise pays them like any payee) and set a **deal per S
 collected amount means retail and wholesale sales work out on their own. Shows royalties owed per
 period, statements to send the inventor, and a "Draft Wise payment" like other bills.
 
+### Product notes photos (shipped 2026-12-12)
+
+Notes take photos (several per note, the phone camera works; big photos are shrunk to 2048 px before
+upload, stored in FILES_BUCKET under notes/). A note can be just photos. Long notes show a preview with
+"Show more"; only the newest 8 notes show, the rest fold under "Show N older notes". **Export (zip)** on
+each family's card gives notes.md (oldest first) plus every photo, ready to hand to Claude; Markdown alone too.
+
 ### 28. iPhone app (added 2026-12-11)
 
 Brent definitely wants an iPhone app, first for **product notes on the go** while prototyping: quick
