@@ -154,7 +154,7 @@ export function NavMenu({ total: total0, items: items0 }: { total: number; items
       </button>
       <button
         type="button"
-        className={bell ? "bell on" : "bell"}
+        className={["bell", bell ? "on" : "", total > 0 ? "hot" : ""].filter(Boolean).join(" ")}
         aria-expanded={bell}
         aria-controls="notif-drawer"
         aria-label={total ? `${total} notification${total === 1 ? "" : "s"} to act on` : "Notifications"}

@@ -11,6 +11,7 @@
 import { licenseDeals } from "@/schema/db";
 import type { CellValue, SheetRecord } from "@/schema/types";
 import type { SheetsDb } from "./sheets";
+import type { Bill } from "./bills";
 import { paginate, type ShopifyClient } from "./shopify";
 import { skuFamily } from "./product-notes";
 
@@ -289,3 +290,30 @@ export function statementCsv(d: DealRoyalty, period: { label: string; from: stri
 }
 
 export const newDealId = (now = new Date()) => `LIC-${now.toISOString().replace(/\D/g, "").slice(0, 12)}-${Math.random().toString(36).slice(2, 5)}`;
+
+/** A deal's royalty payments: its bills in Invoices to pay (ROY-<deal id>-<period>), newest period first. */
+export function dealPayments(dealId: string, all: Pick<Bill, "id" | "kind" | "amount" | "status" | "paidAt" | "invoiceNumber" | "invoiceDate" | "currency" | "detail">[]) {
+  const prefix = `ROY-${dealId}-`;
+  return all
+    .filter((b) => b.id.startsWith(prefix))
+    .map((b) => ({ ...b, period: b.id.slice(prefix.length) }))
+    .sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate) || b.period.localeCompare(a.period));
+}
+
+/** Paid over the deal's life, and paid in the last full calendar month (by the date Wise paid it). */
+export function dealPaidSummary(payments: { amount: number; status: string; paidAt: string }[], today: string): { total: number; lastMonth: number; owed: number } {
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7));
+  const last = new Date(Date.UTC(y, m - 2, 1));
+  const lastKey = `${last.getUTCFullYear()}-${String(last.getUTCMonth() + 1).padStart(2, "0")}`;
+  let total = 0;
+  let lastMonth = 0;
+  let owed = 0;
+  for (const p of payments) {
+    if (p.status === "Paid") {
+      total += p.amount;
+      if (p.paidAt.slice(0, 7) === lastKey) lastMonth += p.amount;
+    } else if (p.status === "To pay" || p.status === "Wise draft") owed += p.amount;
+  }
+  return { total: r2(total), lastMonth: r2(lastMonth), owed: r2(owed) };
+}
