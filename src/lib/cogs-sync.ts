@@ -40,6 +40,8 @@ export function compareCosts(products: Values[], shopify: Map<string, VariantCos
     if (!sku) continue;
     const name = String(p.name ?? "");
     const status = String(p.status ?? "");
+    // Internal SKUs (inserts) have no COGS to keep in step with Shopify.
+    if (status === "Internal") continue;
     const variants = shopify.get(sku) ?? [];
     if (!variants.length) {
       if (status === "Active") missingInShopify.push({ sku, name });
