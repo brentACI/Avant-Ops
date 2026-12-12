@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { canonicalRole, NOTE_CATEGORIES, notes } from "@/schema/db";
 import type { SheetRecord } from "@/schema/types";
-import { periodOf, progress } from "@/lib/checklist";
+import { periodOf, progress, repeatLabel } from "@/lib/checklist";
 import { todayIso } from "@/lib/forms";
 import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
@@ -53,19 +53,20 @@ async function NoteList({ searchParams }: { searchParams: PageProps<"/notes">["s
   const rest = shown.filter((r) => !mine.includes(r));
   const card = (r: SheetRecord) => {
     const body = String(r.values.body ?? "");
-    const p = progress(body, periodOf(r.values.repeats, today));
+    const period = periodOf(r.values.repeats, today, r.values.repeatOn);
+    const p = progress(body, period);
     return (
       <li key={r.rowNumber}>
         <Link href={`/notes/${encodeURIComponent(String(r.values.id))}`}>
           <strong>
             {r.values.title}
-            {/* A monthly checklist with steps left counts as one thing to do today, however many steps it has. */}
-            {r.values.repeats === "Monthly" && p.total > 0 && p.done < p.total && !r.values.archivedAt ? <span className="nav-badge inline-badge" title="Checklist due this month">1</span> : null}
+            {/* A repeating checklist with steps left counts as one thing to do today, however many steps it has. */}
+            {period && p.total > 0 && p.done < p.total && !r.values.archivedAt ? <span className="nav-badge inline-badge" title={`Due: ${repeatLabel(r.values.repeats, r.values.repeatOn)}`}>1</span> : null}
           </strong>
           {(r.values.assignedRole || p.total > 0) && (
             <em className="note-tags">
               {r.values.assignedRole ? <span className="pill">{canonicalRole(r.values.assignedRole) ?? String(r.values.assignedRole)}</span> : null}
-              {p.total > 0 ? <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{r.values.repeats === "Monthly" ? "This month " : ""}{p.done}/{p.total}</span> : null}
+              {p.total > 0 ? <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{period ? `${repeatLabel(r.values.repeats, r.values.repeatOn)} · ` : ""}{p.done}/{p.total}</span> : null}
             </em>
           )}
           <span>{body.replace(/^\s*[-*] \[[ xX]\] /gm, "☐ ").replace(/ — ✓ \S+ \d{4}-\d{2}-\d{2}/g, "").slice(0, 120)}{body.length > 120 ? "…" : ""}</span>

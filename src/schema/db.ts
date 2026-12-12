@@ -359,7 +359,9 @@ export const inventoryInputs: TableSchema = {
 
 export const NOTE_CATEGORIES = ["Checklist", "Brand", "How-to", "Products", "Vendors", "Shipping", "Accounting", "Other"] as const;
 /** How often a checklist note starts over: ticks from an earlier month no longer count. */
-export const NOTE_REPEATS = ["Monthly"] as const;
+export const NOTE_REPEATS = ["Weekly", "Monthly"] as const;
+/** Which day a repeating checklist starts over and comes due (Brent, 2026-12-11): a weekday for Weekly, a day of the month for Monthly. */
+export const NOTE_REPEAT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", ...Array.from({ length: 28 }, (_, i) => String(i + 1)), "Last"] as const;
 
 /**
  * Notes: brand standards, how-tos and reference info that used to live in
@@ -381,9 +383,10 @@ export const notes: TableSchema = {
     { key: "assignedRole", header: "Assigned Role", type: "enum", options: ROLES, addedLater: true },
     { key: "repeats", header: "Repeats", type: "enum", options: NOTE_REPEATS, addedLater: true },
     { key: "archivedAt", header: "Archived", type: "string", addedLater: true },
+    { key: "repeatOn", header: "Repeat On", type: "enum", options: NOTE_REPEAT_DAYS, addedLater: true },
   ],
 };
-export const NOTE_EDITABLE_FIELDS = ["title", "category", "assignedRole", "repeats", "body"] as const;
+export const NOTE_EDITABLE_FIELDS = ["title", "category", "assignedRole", "repeats", "repeatOn", "body"] as const;
 
 /** Product issues (was the Trello "Product Issue Tracker" board): one card per problem to fix on a product. */
 export const ISSUE_PRIORITIES = ["Fix ASAP", "Fix on Next PO", "Monitor"] as const;

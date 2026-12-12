@@ -542,4 +542,8 @@ alter table "po_lines" add column if not exists "first_received_date" text;
     id: "0014_fix_on_next_po",
     sql: `update "product_issues" set "priority" = 'Fix on Next PO' where "priority" = 'Fix Soon';`,
   },
+  {
+    id: "0015_note_repeat_on",
+    sql: `alter table "notes" add column if not exists "repeat_on" text;`,
+  },
 ];

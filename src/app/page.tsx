@@ -17,7 +17,7 @@ import { todayIso } from "@/lib/forms";
 import { SheetError } from "@/components/SheetError";
 import { readTickets } from "@/lib/cs/store";
 import { canonicalRole, notes } from "@/schema/db";
-import { periodOf, progress } from "@/lib/checklist";
+import { periodOf, progress, repeatLabel } from "@/lib/checklist";
 import { shops } from "@/schema/db";
 import { loadMarketing } from "@/lib/marketing-data";
 import { isOverdue, mdWeeklyCost } from "@/lib/marketing";
@@ -93,20 +93,20 @@ async function DueChecklists() {
     return null; // Home must not fail over a checklist
   }
   const due = rows
-    .filter((r) => r.values.repeats === "Monthly")
+    .filter((r) => (r.values.repeats === "Monthly" || r.values.repeats === "Weekly") && !r.values.archivedAt)
     .filter((r) => canSeeNote(user, r.values))
-    .map((r) => ({ r, p: progress(String(r.values.body ?? ""), periodOf("Monthly", today)) }))
+    .map((r) => ({ r, p: progress(String(r.values.body ?? ""), periodOf(r.values.repeats, today, r.values.repeatOn)) }))
     .filter(({ p }) => p.total > 0 && p.done < p.total);
   if (!due.length) return null;
   return (
     <>
-      <h2 className="home-h">Checklists due this month</h2>
+      <h2 className="home-h">Checklists due</h2>
       <div className="kpis">
         {due.map(({ r, p }) => (
           <Link key={r.rowNumber} href={`/notes/${encodeURIComponent(String(r.values.id))}`} className="kpi alert">
             <span className="kpi-label">{String(r.values.title)}</span>
             <strong className="kpi-value">{p.done}/{p.total}</strong>
-            <span className="kpi-note">{r.values.assignedRole ? `${canonicalRole(r.values.assignedRole) ?? r.values.assignedRole} · ` : ""}starts over on the 1st</span>
+            <span className="kpi-note">{r.values.assignedRole ? `${canonicalRole(r.values.assignedRole) ?? r.values.assignedRole} · ` : ""}{repeatLabel(r.values.repeats, r.values.repeatOn)}</span>
           </Link>
         ))}
       </div>

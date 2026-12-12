@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ScrollDetails } from "@/components/ScrollDetails";
 import Link from "next/link";
 import { ISSUE_EDITABLE_FIELDS, productIssues, products } from "@/schema/db";
 import { getDb } from "@/lib/sheets";
@@ -78,7 +79,7 @@ async function Issue({ params }: { params: PageProps<"/products/issues/[id]">["p
           </form>
         )}
       </article>
-      <details className="edit-note" open={!v.details}>
+      <ScrollDetails className="edit-note" open={!v.details}>
         <summary className="button secondary">Edit issue</summary>
         <RecordForm
           mode="edit"
@@ -89,7 +90,7 @@ async function Issue({ params }: { params: PageProps<"/products/issues/[id]">["p
           fields={fieldDefs(productIssues, ISSUE_EDITABLE_FIELDS, { sku: productRows.map((r) => String(r.values.sku)) }, {}, { sku: skuLabels(productRows) })}
           readOnly={!user.can("products.edit")}
         />
-      </details>
+      </ScrollDetails>
     </>
   );
 }

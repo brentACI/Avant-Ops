@@ -40,7 +40,7 @@ async function Overview() {
   }
   const lists = noteRows
     .filter((r) => isFinanceChecklist(r.values) && canSeeNote(user, r.values))
-    .map((r) => ({ r, p: progress(String(r.values.body ?? ""), periodOf("Monthly", today)) }));
+    .map((r) => ({ r, p: progress(String(r.values.body ?? ""), periodOf(r.values.repeats, today, r.values.repeatOn)) }));
   const toPay = posToPay(lines.map((r) => r.values));
   const owed = toPay.reduce((t, p) => t + p.landed, 0);
   return (

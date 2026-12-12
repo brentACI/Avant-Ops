@@ -884,3 +884,4 @@ html[data-busy] .busy-bar { opacity: 1; }
 .mk-mid-text { color: #a07800; }
 .queue .tabs button { white-space: nowrap; }
 .queue .tabs .nav-badge { display: inline-block; margin-left: 6px; vertical-align: 1px; }
+.edit-note { scroll-margin-top: 70px; }

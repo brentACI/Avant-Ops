@@ -41,6 +41,6 @@ export function posToPay(lines: Values[]): PoToPay[] {
 
 /** Monthly Team Notes checklists for Finance: assigned to Finance, or a finance title. */
 export function isFinanceChecklist(v: Values): boolean {
-  if (v.repeats !== "Monthly") return false;
+  if (v.repeats !== "Monthly" && v.repeats !== "Weekly") return false;
   return String(v.assignedRole ?? "").toLowerCase() === "finance" || /financ|bookkeep|accounting|vat/i.test(String(v.title ?? ""));
 }
