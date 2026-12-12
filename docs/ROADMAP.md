@@ -4,7 +4,9 @@ Avant HQ (formerly Avant Ops) replaces the Apps Script projects behind Product M
 Snapshot. Google Sheets stays the database (the "Avant Ops Database" sheet), and this app is the only way to edit it.
 Each phase replaces an Apps Script menu or trigger only after the app version has handled real work.
 
-## Where we are (2026-12-11)
+## Where we are (updated 2026-12-11 evening)
+
+The core plan is done and live. Data lives in Cloud SQL (Postgres); the Google Sheet is a mirror. Recent work is listed under "Shipped 2026-12-11 evening" below.
 
 | Phase | Delivers | Replaces | Status |
 | --- | --- | --- | --- |
@@ -19,25 +21,25 @@ Each phase replaces an Apps Script menu or trigger only after the app version ha
 | 10. Customer Service Desk | Desk at /cs (from the artifact), Claude triage job, guardrailed order changes, permissions change log | Customer Service Desk artifact | Live |
 | 11. Connections + alerts | Settings → Connections: live status dots, write-only API keys in Secret Manager, hourly check that emails admin@ on breakage; renamed Avant HQ | Manual gcloud secret steps | Live |
 | 12. Alert once + menu counts | One email per failure (not hourly); menu badges: open CS tickets, SKUs to order now; Home tiles by role (open tickets for CS; stock tiles need Inventory + POs); Inventory vendor column follows access; CS has no Products access by default | Hourly alerts | Live |
-| 10b. Desk attachments + brand assets | Attach files or logos to a desk reply; Settings → Brand assets (web, print, black and white logos, Cloud Storage); donation and logo requests get the logos on their own; sent replies keep their text | Hunting for logo files in Drive | In review (needs SETUP §11 bucket) |
-| 13a. Product issues | Board under Products (was Trello): cards by priority, SKU filter, Done/Reopen, issues on each product page and on Create POs; Trello import | Trello "Product Issue Tracker" | In review |
-| 17. Wholesale (shop outreach) | Wholesale tab (was "Sales") + Sales role: synced with Shopify customers every morning (wholesale-tagged customers added, totals, Active Account on first orders), shops list with pipeline counts, filters, follow-ups due badge, log a touch, "Send sample box" ($0 order of the Settings kit, NL tag for EU), sample delivery tracking (delivered → follow-up email due), Shopify order totals, outreach-sheet import. Purchasing and Product developer merged into one role ("Purchasing & product") | Winter 2026 Shop Outreach List sheet | Live; Wholesale rename + Shopify sync in review |
+| 10b. Desk attachments + brand assets | Attach files or logos to a desk reply; Settings → Brand assets (web, print, black and white logos, Cloud Storage); donation and logo requests get the logos on their own; sent replies keep their text | Hunting for logo files in Drive | Live |
+| 13a. Product issues | Board under Products (was Trello): cards by priority, SKU filter, Done/Reopen, issues on each product page and on Create POs; Trello import | Trello "Product Issue Tracker" | Live |
+| 17. Wholesale (shop outreach) | Wholesale tab (was "Sales") + Sales role: synced with Shopify customers every morning (wholesale-tagged customers added, totals, Active Account on first orders), shops list with pipeline counts, filters, follow-ups due badge, log a touch, "Send sample box" ($0 order of the Settings kit, NL tag for EU), sample delivery tracking (delivered → follow-up email due), Shopify order totals, outreach-sheet import. Purchasing and Product developer merged into one role ("Purchasing & product") | Winter 2026 Shop Outreach List sheet | Live |
 | 19. Monthly VAT export | NL-fulfilled orders with Shopify VAT invoice numbers, same columns as the old sheet, CSV emailed (Settings → Monthly VAT export, CC for the broker), download any month at /admin/vat. Matches November 2026's sheet (156 orders) plus one edge order | VAT Order Export script | Live |
-| Feedback button | Floating + on every page: "Add feature" or "Report bug", saved with the page and who sent it to the Feedback tab; admins triage at /feedback (New, Planned, Done, Won't do). Claude reads the tab when planning the next build | Ideas lost in texts and chat | In review |
-| Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live / in review |
+| Feedback button | Floating + on every page: "Add feature" or "Report bug", saved with the page and who sent it to the Feedback tab; admins triage at /feedback (New, Planned, Done, Won't do). Claude reads the tab when planning the next build | Ideas lost in texts and chat | Live |
+| Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live |
 
 ### Switch-over checklist (Brent)
 
 - [x] Shopify token in Secret Manager (SETUP §6)
 - [x] Gmail sending as brent@ (SETUP §7); daily email received
-- [ ] Cloud Run job + Cloud Scheduler (SETUP §8), then point the Cloud Build trigger at `cloudbuild.yaml`
-- [ ] After a few good nightly runs: delete the old Apps Script triggers (daily, weekly, nightly sync)
+- [x] Cloud Run job + Cloud Scheduler (SETUP §8), then point the Cloud Build trigger at `cloudbuild.yaml`
+- [x] Old Apps Script triggers turned off (2026-12-11), old sheets moved to an archive folder as "Old-…"
 - [ ] Press "Protect tabs" on /admin/import so new tabs get the edit warning
 - [ ] Set 1004-SP1's order multiple to 1
 
 ## Next
 
-### 8. People and roles (in review)
+### 8. People and roles (live)
 
 So employees can use the app with only what their job needs.
 
@@ -82,7 +84,7 @@ and works like the artifact: queue and ticket, draft reply, proposed actions wit
 Undo, $0 replacement orders, order edits and cancels with guardrails, "Update the plan" with Claude.
 
 - Tickets in the "CS Tickets" tab; every approved step is in the Change Log.
-- Triage job `cs-triage` (every 15 minutes) reads Brent's mailbox (the hub: support@ is forwarded
+- Triage job `cs-triage` (every 5 minutes) reads Brent's mailbox (the hub: support@ is forwarded
   there) and turns new Support / Orders@ / Primary inbox / spam mail into tickets with Claude and the
   playbook. Replies go out From support@ (`CS_SEND_AS`). Nothing is sent without someone approving it.
 - Guardrail settings (admins): auto-approve (off), edit and cancel windows (3 hours), edit cap $75,
@@ -407,7 +409,7 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 - Runs with cs-triage (every 15 min) and Check inbox now. CS desk threads are skipped.
 - Auto-archive of Filtered mail (label "HQ filtered") is off by default: Settings → My Gmail.
 - Laid out like the Customer Service Desk: queue tabs (Needs you, FYI, Filtered, Done), the email with what's going on, an editable draft with the signature shown, and proposed actions as rows (Send reply / Save as draft, Archive, move to another list, clear from here). Replies are signed with the sender's signature from Users.
-- Remind me later (1 day, 1 week, 1 month): archives the thread in Gmail with the label "HQ snoozed" and puts it back in the inbox at 7 AM Pacific that day (the 15-minute check). A Later tab lists snoozed mail with Bring back now. New mail in the thread, or moving it back by hand in Gmail, ends the snooze early.
+- Remind me later (1 day, 1 week, 1 month): archives the thread in Gmail with the label "HQ snoozed" and puts it back in the inbox at 7 AM Pacific that day (the 5-minute check). A Later tab lists snoozed mail with Bring back now. New mail in the thread, or moving it back by hand in Gmail, ends the snooze early.
 - Sorting follows Brent's inbox playbook (src/lib/my-gmail-playbook.ts, 2026-12-11), built from a year of his non customer service mail: wholesale shop steps and terms, in-kind donations, athletes and pro deals, newsletter replies he answers himself, vendors and 3PL invoices, and which cold pitches he leaves unanswered.
 
 ### PO shipping per PO (shipped 2026-12-11)
@@ -439,7 +441,35 @@ Shared drive "Avant Products" → "Production Documents": one folder per SKU fam
 - Line cards show "Ordered …, expected then …" and "Arrived after N days (X late/early)".
 - Next: a lead time report (expected vs actual and average per product) and the weighted shipping split (approximate, from unit weight; no carton data yet).
 
+### Shipped 2026-12-11 evening (PRs 136–151)
+
+- Busy buttons app-wide (spinner, top bar, no double clicks); shift-click range select on Gaps.
+- Issues board: priority columns plus Done (closes cards), columns full height for drops; "Fix Soon" renamed "Fix on Next PO"; the PO issue check lists only Fix ASAP and Fix on Next PO.
+- Product statuses: Active, Draft, Concept, Internal (warehouse-only SKUs, never flagged), Discontinued.
+- Product Developer Notes: "In development" tiles per launch group with progress bar, stage and sort filters, target launch date (click to set), auto-ticks from POs, Shopify and docs. Case barcode is filled in as C-SKU-CaseQty; a PO needs Case Qty.
+- Gaps (was Gaps vs Shopify): Product data section (Active products missing vendor, cost, barcode or case qty), then COGS and Shopify sections. Shopify-only fields are never gaps.
+- ShipHero product data download (read only) on Import data.
+- Menu badges: red = do today, gray = FYI; main items sum red only. Desk tabs use the same badges.
+- Marketing: weekly results as the content cadence scorecard (content vs 3 reels / 1 photo / 1 email, reach in K with heat shading, ROAS red under 4, yellow 4–6, green 6+); reminder email to the Marketing role Monday and Wednesday mornings.
+- Team Notes checklists repeat Weekly or Monthly on a chosen day; Edit scrolls into view.
+- Users & access explains that roles also decide role-based emails and checklists.
+
+### Next: vendor replies in the inbox pass
+
+One inbox pass (job `cs-triage`) sorts Brent's mailbox: customer service → desk tickets, the rest → My Gmail.
+Vendor replies become a third lane in the same pass: mail from a vendor's address or domain that matches an
+open PO gets read by Claude, which proposes PO timeline updates (confirmed, ship date, ready, tracking,
+payment asks) shown on the PO with one-click Apply; the email still shows in My Gmail tagged with the PO.
+
+### Shelved (Brent, 2026-12-11)
+
+- Lead time report (expected vs actual per product) and the weighted shipping split.
+- Claude production spec check against product data.
+- Marketing reel idea bank fed by CS questions, and the winners pipeline.
+- Pulling Meta and Google Ads spend and ROAS automatically.
+
 ### Later
+- Concept products without a SKU: placeholder IDs, "No SKU yet", and an "Assign SKU" button that renames the product and carries its notes and issues (only while it has no POs).
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags
   customer service mail sent to brent@ or orders@ and forwards it to support@. Then the desk reads
@@ -448,7 +478,6 @@ Shared drive "Avant Products" → "Production Documents": one folder per SKU fam
 
 - Product fields that live only in the app (dimensions, customs data), with an optional push to Shopify per field.
 - Refine ABC tiers (a dominant lone seller can land in C).
-- Transfer ownership of the three old sheets from the personal Gmail account to Workspace, then archive them.
 
 ## Data cleanup (parallel, in the sheets)
 

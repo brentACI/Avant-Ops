@@ -90,7 +90,7 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
               <b>{count("Needs you")}</b> need you · <b>{count("FYI")}</b> FYI · <b>{count("Filtered")}</b> filtered{later.length ? ` · ${later.length} later` : ""}
             </div>
             <div className="sync-row">
-              <button type="button" className="sync-btn" onClick={sync} disabled={syncing} title="Read the inbox now (it also runs every 15 minutes)">
+              <button type="button" className="sync-btn" onClick={sync} disabled={syncing} title="Read the inbox now (it also runs every 5 minutes)">
                 {syncing ? "Reading your inbox…" : "Check inbox now"}
               </button>
               {syncMsg && <span className={`sync-msg ${syncMsg.ok ? "good" : "bad"}`}>{syncMsg.message}</span>}

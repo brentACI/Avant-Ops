@@ -214,7 +214,7 @@ const TOOLS: Tool[] = [
   {
     name: "check_inbox_now",
     title: "Check the inbox now",
-    description: "Runs triage now (the same as the 15-minute job): new customer emails become tickets.",
+    description: "Runs triage now (the same as the 5-minute job): new customer emails become tickets.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { openWorldHint: true },
     perm: "cs.edit",
