@@ -36,7 +36,7 @@ async function NewIssue({ searchParams }: { searchParams: PageProps<"/products/i
     <RecordForm
       mode="create"
       table="issues"
-      values={{ sku: typeof sku === "string" ? sku : null, status: "Open", priority: "Fix Soon" }}
+      values={{ sku: typeof sku === "string" ? sku : null, status: "Open", priority: "Fix on Next PO" }}
       fields={fieldDefs(productIssues, ISSUE_EDITABLE_FIELDS, { sku: productRows.map((r) => String(r.values.sku)) }, {}, { sku: skuLabels(productRows) })}
     />
   );
