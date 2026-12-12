@@ -22,7 +22,7 @@ import { shops } from "@/schema/db";
 import { loadMarketing } from "@/lib/marketing-data";
 import { isOverdue, mdWeeklyCost } from "@/lib/marketing";
 import { reportTimeZone as tzOf } from "@/lib/reports";
-import { cachedReport, dayIn, demoReport, financeKpis, monthStart } from "@/lib/qb-reports";
+import { cachedReport, change, dayIn, demoReport, financeKpis, monthStart, totalIncome } from "@/lib/qb-reports";
 import { qbStatus } from "@/lib/quickbooks";
 import { deskTiles, marketingTiles, wholesaleTiles, type Tile } from "@/lib/role-kpis";
 
@@ -123,6 +123,7 @@ async function DueChecklists() {
 }
 
 const dollars = (x: number) => x.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const signed = (f: number) => `${f >= 0 ? "+" : "−"}${Math.abs(f * 100).toFixed(1)}%`;
 const pct = (m: number | null) => (m === null ? "–" : `${(m * 100).toFixed(1)}%`);
 const monthRange = (today: string) => {
   const name = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -139,12 +140,18 @@ async function FinanceTiles() {
   await io(); // today's date
   const today = dayIn(new Date(), reportTimeZone());
   let report;
-  if (process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production") report = demoReport("pl", today);
+  let priorSales: number | null = null;
+  if (process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production") {
+    report = demoReport("pl", today);
+    priorSales = (financeKpis(report)?.last12.sales ?? 0) * 0.9;
+  }
   else {
     const status = await qbStatus().catch(() => "not-connected" as const);
     if (status !== "connected") return null; // Settings → Connections shows the broken connection
     try {
-      report = await cachedReport("pl", today);
+      const [pl, prior] = await Promise.all([cachedReport("pl", today), cachedReport("pl-prior", today).catch(() => null)]);
+      report = pl;
+      priorSales = prior ? totalIncome(prior) : null;
     } catch {
       return (
         <>
@@ -157,10 +164,12 @@ async function FinanceTiles() {
   const k = financeKpis(report);
   if (!k) return null;
   const range = monthRange(today);
+  const mom = change(k.lastMonth.sales, k.prevMonth?.sales);
+  const yoy = change(k.last12.sales, priorSales);
   const tiles: Tile[] = [
-    { label: "Product sales · last month", value: dollars(k.lastMonth.sales), note: `${k.lastMonth.label} · gross receipts, QuickBooks`, href: "/finance/pl" },
+    { label: "Product sales · last month", value: dollars(k.lastMonth.sales), note: mom === null ? `${k.lastMonth.label} · gross receipts` : `${signed(mom)} vs ${k.prevMonth?.label} · ${k.lastMonth.label}`, href: "/finance/pl" },
     { label: "Net margin · last month", value: pct(k.lastMonth.margin), note: `${k.lastMonth.label} · net income ${dollars(k.lastMonth.netIncome)}`, href: "/finance/pl", tone: k.lastMonth.netIncome < 0 ? "alert" : "good" },
-    { label: "Product sales · last 12 months", value: dollars(k.last12.sales), note: `${range} · gross receipts`, href: "/finance/pl" },
+    { label: "Product sales · last 12 months", value: dollars(k.last12.sales), note: yoy === null ? `${range} · gross receipts` : `${signed(yoy)} vs the 12 months before · ${range}`, href: "/finance/pl" },
     { label: "Net margin · last 12 months", value: pct(k.last12.margin), note: `${range} · net income ${dollars(k.last12.netIncome)}`, href: "/finance/pl", tone: k.last12.netIncome < 0 ? "alert" : "good" },
   ];
   return <TileGrid title="Finance" tiles={tiles} />;
