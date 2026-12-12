@@ -426,7 +426,8 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 
 Brent's Drive folder "Production Documents" (one subfolder per SKU family, named by its number).
 - Shipped: a "Production documents" card on each product page listing the family folder's files (two subfolder levels), with links. Folder set in Settings → Products; the app's service account needs Viewer on that folder only (never on the private folder above it). Read only.
-- Next: attach the spec PDF to PO and RFQ emails; Claude spec-vs-product check (UPC, vendor, materials); flags for missing or stale specs; save generated labels into the family folder.
+- Shipped: "Email PO to vendor" attaches each SKU family's production spec (newest file with "spec" in its name; Slides and Docs exported to PDF). Families without one are named in the result; the email still goes.
+- Next: Claude spec-vs-product check (UPC, vendor, materials); flags for missing or stale specs; save generated labels into the family folder.
 
 ### Later
 

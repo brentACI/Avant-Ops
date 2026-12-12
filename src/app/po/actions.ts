@@ -2,6 +2,8 @@
 
 import { refresh } from "next/cache";
 import { poLines, products, PO_STATUSES, PO_EDITABLE_FIELDS } from "@/schema/db";
+import { driveLister, drivePdfFetcher, folderIdOf, specAttachments } from "@/lib/production-docs";
+import { skuFamily } from "@/lib/product-notes";
 import { buildPoLines, nextPoNumber, outstanding, poShared, poShipping, receiveAllChanges, splitShipping, type NewLineInput } from "@/lib/po";
 import { syncLeadTimes } from "@/lib/po-sync";
 import { createRecords, saveRecordEdits } from "@/lib/records";
@@ -569,16 +571,22 @@ export async function emailPoAction(_prev: ActionResult | null, form: FormData):
     if (!to.length) return { ok: false, message: `${vendorName || "This vendor"} has no email address. Add one on the vendor's page first.` };
     const cc = settings["company.email"] && !to.includes(settings["company.email"]) ? [settings["company.email"]] : [];
     const senderName = signer.name ?? user.name ?? user.email;
+    // Each SKU family's production spec PDF goes with the PO (Settings → Products folder). Best effort.
+    const root = folderIdOf(settings["products.docsFolder"] ?? "");
+    const specs = root ? await specAttachments(root, lines.map((l) => skuFamily(String(l.sku ?? ""))), driveLister(), drivePdfFetcher()) : { attachments: [], missing: [] };
     await getMailer().send({
       to,
       cc,
       subject: poEmailSubject(poNumber, settings["company.name"]),
       html: poEmailHtml({ poNumber, lines, vendor, settings, senderName, senderTitle: signer.title ?? undefined }),
       fromName: senderName,
+      attachments: specs.attachments,
     });
-    await addPoEvent(db, { poNumber, step: "Sent", date: todayIso(), amount: null, currency: "", fees: null, tracking: "", note: `Emailed to ${to.join(", ")}.`, by: user.name ?? user.email });
+    const specNote = specs.attachments.length ? ` Specs attached: ${specs.attachments.map((a) => a.filename).join(", ")}.` : "";
+    const missNote = specs.missing.length ? ` No spec found for ${specs.missing.join(", ")}.` : "";
+    await addPoEvent(db, { poNumber, step: "Sent", date: todayIso(), amount: null, currency: "", fees: null, tracking: "", note: `Emailed to ${to.join(", ")}.${specNote}`, by: user.name ?? user.email });
     refresh();
-    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}. Replies come to the app's mailbox.` };
+    return { ok: true, message: `PO ${poNumber} emailed to ${to.join(", ")}${cc.length ? ` (cc ${cc.join(", ")})` : ""}.${specNote}${missNote} Replies come to the app's mailbox.` };
   } catch (e) {
     return { ok: false, message: `Couldn't email PO ${poNumber}: ${errorMessage(e)}` };
   }

@@ -29,3 +29,17 @@ describe("production documents", () => {
     expect(familyOfFolder("1002 Soft Cinch")).toBe("1002");
   });
 });
+
+describe("spec attachments", () => {
+  it("attaches the newest spec per family and lists families without one", async () => {
+    const { specAttachments, pickSpec } = await import("@/lib/production-docs");
+    expect(pickSpec([
+      { id: "1", name: "Old Spec", mimeType: "application/pdf", modified: "2025-01-01", url: "", path: "Archive" },
+      { id: "2", name: "1016 Production Specifications", mimeType: "application/vnd.google-apps.presentation", modified: "2026-01-01", url: "", path: "" },
+      { id: "3", name: "Photo", mimeType: "image/png", modified: "2026-05-01", url: "", path: "" },
+    ])?.id).toBe("2");
+    const r = await specAttachments("root", ["1016", "1016", "1001"], list, async () => Buffer.from("%PDF"));
+    expect(r.attachments.map((a) => a.filename)).toEqual(["Spec.pdf"]);
+    expect(r.missing).toEqual(["1001"]);
+  });
+});

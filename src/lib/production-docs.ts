@@ -6,6 +6,7 @@
 import { GoogleAuth } from "google-auth-library";
 
 export interface DocFile {
+  id: string;
   name: string;
   url: string;
   mimeType: string;
@@ -42,7 +43,7 @@ export async function familyDocs(rootId: string, family: string, list: ListChild
     for (const f of await list(id)) {
       if (f.mimeType === FOLDER) {
         if (depth < 2) await walk(f.id, path ? `${path} / ${f.name}` : f.name, depth + 1);
-      } else files.push({ name: f.name, url: f.webViewLink, mimeType: f.mimeType, modified: f.modifiedTime.slice(0, 10), path });
+      } else files.push({ id: f.id, name: f.name, url: f.webViewLink, mimeType: f.mimeType, modified: f.modifiedTime.slice(0, 10), path });
     }
   };
   await walk(folder.id, "", 0);
@@ -87,3 +88,63 @@ export const demoLister: ListChildren = async (id) => {
   if (id.endsWith("-l")) return [{ id: `${id}-1`, name: "Case label.pdf", mimeType: "application/pdf", modifiedTime: "2026-10-12T10:00:00Z", webViewLink: "#" }];
   return [];
 };
+
+/** Fetches a file's bytes as PDF (Google Slides/Docs are exported). */
+export type FetchPdf = (file: DocFile) => Promise<Buffer>;
+
+const EXPORTABLE = ["application/vnd.google-apps.presentation", "application/vnd.google-apps.document", "application/vnd.google-apps.spreadsheet"];
+
+/**
+ * The production specification for a family: the newest file with "spec" in its name that is a PDF or a
+ * Google Slides/Doc (exported to PDF). Top level of the family folder first, then subfolders.
+ */
+export function pickSpec(files: DocFile[]): DocFile | null {
+  const ok = files.filter((f) => /spec/i.test(f.name) && (f.mimeType === "application/pdf" || EXPORTABLE.includes(f.mimeType)));
+  ok.sort((a, b) => (a.path === "" ? 0 : 1) - (b.path === "" ? 0 : 1) || b.modified.localeCompare(a.modified));
+  return ok[0] ?? null;
+}
+
+export interface SpecAttachments {
+  attachments: { filename: string; mimeType: string; content: Buffer }[];
+  /** Families with no spec found (or that failed to download), for the result message. */
+  missing: string[];
+}
+
+/** Spec PDFs for the SKU families on a PO, for attaching to the PO email. Never throws: failures go to `missing`. */
+export async function specAttachments(rootId: string, families: string[], list: ListChildren, fetchPdf: FetchPdf, maxBytes = 20_000_000): Promise<SpecAttachments> {
+  const out: SpecAttachments = { attachments: [], missing: [] };
+  let total = 0;
+  for (const fam of [...new Set(families)]) {
+    try {
+      const spec = pickSpec((await familyDocs(rootId, fam, list)).files);
+      if (!spec) {
+        out.missing.push(fam);
+        continue;
+      }
+      const data = await fetchPdf(spec);
+      if (total + data.length > maxBytes) {
+        out.missing.push(`${fam} (too large to attach)`);
+        continue;
+      }
+      total += data.length;
+      const base = spec.name.replace(/\.pdf$/i, "").replace(/[\\/:*?"<>|]+/g, " ").trim();
+      out.attachments.push({ filename: `${base}.pdf`, mimeType: "application/pdf", content: data });
+    } catch {
+      out.missing.push(fam);
+    }
+  }
+  return out;
+}
+
+/** Downloads a file as PDF with the app's service account (read-only scope). */
+export function drivePdfFetcher(): FetchPdf {
+  const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/drive.readonly"] });
+  return async (f) => {
+    const client = await auth.getClient();
+    const url = EXPORTABLE.includes(f.mimeType)
+      ? `https://www.googleapis.com/drive/v3/files/${f.id}/export?mimeType=application/pdf`
+      : `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&supportsAllDrives=true`;
+    const r = await client.request<ArrayBuffer>({ url, responseType: "arraybuffer" });
+    return Buffer.from(r.data);
+  };
+}
