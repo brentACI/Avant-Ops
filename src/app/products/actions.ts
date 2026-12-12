@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/user";
 import { diffForm, INVALID, parseInput, todayIso } from "@/lib/forms";
 import { createRecords, readSettings, saveRecord, setSetting } from "@/lib/records";
 import { EDITABLE_TABLES, isEditableTable } from "@/lib/editable";
-import { EDIT_PERMISSION, lookupErrors, prepareNew, saveEditable, setUpDocsFolder, stamps } from "@/lib/record-ops";
+import { createSpecsFor, EDIT_PERMISSION, lookupErrors, prepareNew, saveEditable, setUpDocsFolder, stamps } from "@/lib/record-ops";
 import { getColumn } from "@/lib/schema";
 import { products, SETTING_DEFS } from "@/schema/db";
 import { clearDocsCache } from "@/lib/docs-cache";
@@ -20,6 +20,8 @@ import type { CellValue, SheetRecord } from "@/schema/types";
 export interface ActionResult {
   ok: boolean;
   message: string;
+  /** A link to show with the message (e.g. the file just made). */
+  url?: string;
 }
 
 const NO_USER = { ok: false, message: "Your role doesn't allow this change. Ask an Avant HQ admin." };
@@ -161,6 +163,22 @@ export async function setUpDocsFolderAction(_prev: ActionResult | null, form: Fo
     refresh();
     return { ok: true, message: r.created.length ? `Created: ${r.created.join(", ")}.` : "All folders were already there." };
   } catch (e) {
+    return { ok: false, message: msg(e) };
+  }
+}
+
+/** "Create production specifications": the master deck, copied and filled in, when the family has none yet. */
+export async function createSpecsAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const user = await getCurrentUser("products.edit");
+  if (!user) return NO_USER;
+  const sku = String(form.get("sku") ?? "");
+  try {
+    const r = await createSpecsFor(getDb(), sku, user.email);
+    clearDocsCache();
+    refresh();
+    return { ok: true, message: `Created ${r.name} in 01 Specs.`, url: r.url };
+  } catch (e) {
+    clearDocsCache();
     return { ok: false, message: msg(e) };
   }
 }

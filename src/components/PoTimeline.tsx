@@ -121,7 +121,7 @@ function EmailPo({ poNumber, vendorEmail, sent, poMail }: { poNumber: string; ve
     return (
       <p>
         <button type="button" className="secondary" onClick={() => setAsking(true)}>{sent ? "Email PO again" : "Email PO to vendor"}</button>
-        <span className="muted small"> From {poMail.from} to {vendorEmail}, with a reply checklist (confirm quantities and price, ready date, invoice, tracking) and each product&apos;s production spec PDF from Drive.</span>
+        <span className="muted small"> From {poMail.from} to {vendorEmail}, with a reply checklist (confirm quantities and price, ready date, invoice, tracking) and each product&apos;s production specifications PDF from Drive.</span>
       </p>
     );
   }
@@ -129,7 +129,7 @@ function EmailPo({ poNumber, vendorEmail, sent, poMail }: { poNumber: string; ve
     <form action={action} className="delete-note confirm" role="alertdialog" aria-label="Email this PO to the vendor?">
       <input type="hidden" name="poNumber" value={poNumber} />
       <input type="hidden" name="confirm" value="yes" />
-      <p><strong>Email PO {poNumber} to {vendorEmail}?</strong> It goes from {poMail.from}, signed with your name, with the production spec PDFs attached, and is logged as Sent.</p>
+      <p><strong>Email PO {poNumber} to {vendorEmail}?</strong> It goes from {poMail.from}, signed with your name, with the production specifications PDFs attached, and is logged as Sent.</p>
       <div className="row-actions">
         <button type="submit" disabled={pending}>{pending ? "Sending…" : "Yes, email it"}</button>
         <button type="button" className="secondary" onClick={() => setAsking(false)} disabled={pending}>Cancel</button>

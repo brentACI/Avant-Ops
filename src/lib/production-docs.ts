@@ -297,3 +297,114 @@ export function drivePdfFetcher(): FetchPdf {
     return Buffer.from(r.data);
   };
 }
+
+/**
+ * Master production specifications (Brent, 2026-12-12): a Google Slides deck named this, at the top of the
+ * Production Documents folder. "Create production specifications" on a product page copies it into the
+ * family's 01 Specs and fills its {{fields}} from HQ. Brent edits the master to change every new deck.
+ */
+export const SPECS_TEMPLATE_NAME = "Master Production Specifications";
+const SLIDES = "application/vnd.google-apps.presentation";
+
+type Row = Record<string, unknown>;
+const str = (v: unknown) => String(v ?? "").trim();
+
+/** "12/11/2026", the date style the existing decks use. */
+export function specDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return `${m}/${d}/${y}`;
+}
+
+/**
+ * The {{field}} values for a new production specifications deck. `family` is every product in the SKU
+ * family (variants share one deck); discontinued variants are left out. Blank HQ fields read "[not set in HQ]".
+ */
+export function specFields(product: Row, family: Row[], vendor: Row | null, author: string, today: string): Record<string, string> {
+  const unset = "[not set in HQ]";
+  const v = (x: unknown) => str(x) || unset;
+  const sku = str(product.sku);
+  const variants = family.filter((p) => str(p.sku) && str(p.status) !== "Discontinued");
+  if (!variants.some((p) => str(p.sku) === sku)) variants.unshift(product);
+  variants.sort((a, b) => str(a.sku).localeCompare(str(b.sku)));
+  return {
+    productName: v(product.name),
+    sku,
+    skuList: variants.map((p) => str(p.sku)).join(", "),
+    upc: v(product.unitBarcode),
+    upcList: variants.map((p) => `${str(p.sku)}: ${v(p.unitBarcode)}`).join("\n"),
+    caseQty: v(product.caseQty),
+    caseBarcode: v(product.caseIdBarcode),
+    countryOfOrigin: v(product.countryOfOrigin),
+    hsCode: v(product.hsCode),
+    vendor: v(product.primaryVendor),
+    vendorContact: v(vendor?.contactName),
+    vendorEmail: v(vendor?.email),
+    vendorPhone: v(vendor?.phone),
+    vendorAddress: v(vendor?.addressEnglish),
+    vendorAddressChinese: str(vendor?.addressChinese),
+    author,
+    date: specDate(today),
+  };
+}
+
+/** Copies a file and fills a Slides deck's {{fields}}, as the app's service account. */
+export interface SpecsWriter extends DriveWriter {
+  copy(fileId: string, parentId: string, name: string): Promise<{ id: string; url: string }>;
+  fillFields(presentationId: string, fields: Record<string, string>): Promise<void>;
+}
+
+/**
+ * Makes the family's production specifications from the master deck. Refuses when the family already has
+ * one (any file with "spec" in its name outside archive and Sent folders, the same file PO emails attach).
+ * Makes the family folder and template folders first when they're missing.
+ */
+export async function createProductionSpecs(
+  rootId: string,
+  family: string,
+  productName: string,
+  fields: Record<string, string>,
+  list: ListChildren,
+  writer: SpecsWriter,
+): Promise<{ name: string; url: string }> {
+  const before = await familyDocs(rootId, family, list);
+  const existing = pickSpec(before.files);
+  if (existing) throw new Error(`Family ${family} already has production specifications: ${existing.name}.`);
+  const template = (await list(rootId)).find((f) => f.mimeType === SLIDES && f.name.trim().toLowerCase() === SPECS_TEMPLATE_NAME.toLowerCase());
+  if (!template) throw new Error(`No "${SPECS_TEMPLATE_NAME}" deck at the top of the Production Documents folder.`);
+  await ensureFamilyFolder(rootId, family, productName, list, writer);
+  const fam = (await list(rootId)).find((f) => f.mimeType === FOLDER && familyOfFolder(f.name) === family);
+  if (!fam) throw new Error(`Couldn't find the folder for family ${family}.`);
+  const specs = await childFolder(fam.id, "01 Specs", list, writer);
+  const name = `${productName.replace(/[\\/]+/g, " ").trim()} Production Specifications`;
+  const made = await writer.copy(template.id, specs, name);
+  await writer.fillFields(made.id, fields);
+  return { name, url: made.url };
+}
+
+/** driveWriter plus copying files and filling Slides fields (Drive + Slides APIs). */
+export function specsWriter(): SpecsWriter {
+  const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/drive"] });
+  return {
+    ...driveWriter(),
+    async copy(fileId, parentId, name) {
+      const client = await auth.getClient();
+      const r = await client.request<{ id: string; webViewLink: string }>({
+        url: `https://www.googleapis.com/drive/v3/files/${fileId}/copy?supportsAllDrives=true&fields=id,webViewLink`,
+        method: "POST",
+        data: { name, parents: [parentId] },
+      });
+      return { id: r.data.id, url: r.data.webViewLink };
+    },
+    async fillFields(presentationId, fields) {
+      const client = await auth.getClient();
+      const requests = Object.entries(fields).map(([k, text]) => ({ replaceAllText: { containsText: { text: `{{${k}}}`, matchCase: true }, replaceText: text } }));
+      try {
+        await client.request({ url: `https://slides.googleapis.com/v1/presentations/${presentationId}:batchUpdate`, method: "POST", data: { requests } });
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
+        if (/has not been used|is disabled/i.test(m)) throw new Error("The deck was copied but its fields weren't filled: the Google Slides API is off. One time, in Cloud Shell: gcloud services enable slides.googleapis.com --project avant-ops");
+        throw e;
+      }
+    },
+  };
+}

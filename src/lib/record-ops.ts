@@ -14,11 +14,12 @@ import { nextIssueId } from "@/lib/issues";
 import { slugify } from "@/lib/migrate";
 import { syncLeadTimes } from "@/lib/po-sync";
 import { readSettings, saveRecord, validateNew } from "@/lib/records";
-import { driveLister, driveWriter, ensureFamilyFolder, folderIdOf } from "@/lib/production-docs";
+import { createProductionSpecs, driveLister, driveWriter, ensureFamilyFolder, folderIdOf, specFields, specsWriter } from "@/lib/production-docs";
 import { skuFamily } from "@/lib/product-notes";
 import { EDITABLE_TABLES, type EditableTableKey } from "@/lib/editable";
 import type { SheetsDb } from "@/lib/sheets";
 import type { Role } from "@/schema/db";
+import { products, vendors } from "@/schema/db";
 import type { CellValue, SheetRecord, TableSchema } from "@/schema/types";
 
 type Values = Record<string, CellValue>;
@@ -129,4 +130,22 @@ export async function setUpDocsFolder(db: SheetsDb, sku: string, name: string) {
   const root = folderIdOf(settings["products.docsFolder"] ?? "");
   if (!root) throw new Error("Set the Production Documents folder in Settings → Products first.");
   return ensureFamilyFolder(root, skuFamily(sku), name, driveLister(), driveWriter());
+}
+
+/**
+ * "Create production specifications" on a product page: copies the master deck into the family's 01 Specs
+ * and fills it from the product, its family's variants and its primary vendor. Only when the family has none yet.
+ */
+export async function createSpecsFor(db: SheetsDb, sku: string, author: string) {
+  const { values: settings } = await readSettings(db);
+  const root = folderIdOf(settings["products.docsFolder"] ?? "");
+  if (!root) throw new Error("Set the Production Documents folder in Settings → Products first.");
+  const all = (await db.readTable(products)).map((r) => r.values);
+  const product = all.find((p) => p.sku === sku);
+  if (!product) throw new Error(`No product ${sku}.`);
+  const family = skuFamily(sku);
+  const vendorName = String(product.primaryVendor ?? "").trim();
+  const vendor = vendorName ? ((await db.readTable(vendors)).find((r) => String(r.values.name ?? "").trim() === vendorName)?.values ?? null) : null;
+  const fields = specFields(product, all.filter((p) => skuFamily(String(p.sku ?? "")) === family), vendor, author, todayIso());
+  return createProductionSpecs(root, family, String(product.name ?? sku), fields, driveLister(), specsWriter());
 }
