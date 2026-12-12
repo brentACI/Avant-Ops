@@ -827,3 +827,12 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .po-details input.overridden { background: #fff4c2; border-color: #d9b100; }
 button.link { background: none; border: 0; padding: 0; color: var(--red-2, #930519); text-decoration: underline; cursor: pointer; font: inherit; }
 td.overridden-cell { background: #fff4c2; }
+
+/* Finance → P&L and Balance sheet (QuickBooks reports) */
+.table-scroll { overflow-x: auto; }
+.qb-report th[scope="row"] { text-align: left; white-space: nowrap; font-weight: 400; }
+.qb-report td.num { white-space: nowrap; }
+.qb-report .qb-section th { font-weight: 700; }
+.qb-report .qb-total th, .qb-report .qb-total td { font-weight: 600; border-top: 1px solid var(--line); }
+.qb-report .qb-key th, .qb-report .qb-key td { font-weight: 700; background: #f6f6f7; }
+.qb-report td.neg { color: var(--red); }

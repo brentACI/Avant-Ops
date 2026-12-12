@@ -12,6 +12,12 @@ export const QB_SCOPE = "com.intuit.quickbooks.accounting";
 const AUTH_URL = "https://appcenter.intuit.com/connect/oauth2";
 const TOKEN_URL = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer";
 const API = "https://quickbooks.api.intuit.com/v3/company";
+/** Intuit development keys only reach sandbox companies, which live on a separate host. */
+const SANDBOX_API = "https://sandbox-quickbooks.api.intuit.com/v3/company";
+/** Which host answered last (per server): production first, sandbox if production refuses. */
+let lastHost: "production" | "sandbox" | null = null;
+/** Whether the numbers come from an Intuit sandbox company (development keys), for a warning on screen. */
+export const qbIsSandbox = () => lastHost === "sandbox";
 
 type Fetcher = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 type QbKey = "quickbooksClientId" | "quickbooksClientSecret" | "quickbooksRefresh" | "quickbooksRealm";
@@ -87,10 +93,25 @@ export async function qbAccessToken(deps: QbDeps = defaults()): Promise<{ token:
 /** Reads one QuickBooks resource or report (path after /v3/company/{realm}/). Read only. */
 export async function qbGet<T>(path: string, deps: QbDeps = defaults()): Promise<T> {
   const { token, realm } = await qbAccessToken(deps);
-  const r = await deps.fetch(`${API}/${realm}/${path}`, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
-  const body = (await r.json().catch(() => ({}))) as T & { Fault?: { Error?: { Message?: string; Detail?: string }[] } };
-  if (!r.ok) throw new Error(`QuickBooks said ${body.Fault?.Error?.[0]?.Detail || body.Fault?.Error?.[0]?.Message || `HTTP ${r.status}`}.`);
-  return body;
+  type Body = T & { Fault?: { Error?: { Message?: string; Detail?: string }[] } };
+  const call = async (base: string) => {
+    const r = await deps.fetch(`${base}/${realm}/${path}`, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+    return { r, body: (await r.json().catch(() => ({}))) as Body };
+  };
+  const order: ("production" | "sandbox")[] = lastHost === "sandbox" ? ["sandbox", "production"] : ["production", "sandbox"];
+  let first: { r: { ok: boolean; status: number }; body: Body } | null = null;
+  for (const host of order) {
+    const res = await call(host === "sandbox" ? SANDBOX_API : API);
+    if (res.r.ok) {
+      lastHost = host;
+      return res.body;
+    }
+    first ??= res;
+    // Only a refused company (wrong host for these keys) is worth trying on the other host.
+    if (![401, 403].includes(res.r.status)) break;
+  }
+  const f = first!;
+  throw new Error(`QuickBooks said ${f.body.Fault?.Error?.[0]?.Detail || f.body.Fault?.Error?.[0]?.Message || `HTTP ${f.r.status}`}.`);
 }
 
 /** For the connection check: the company's name. */

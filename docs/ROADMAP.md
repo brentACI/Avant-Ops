@@ -415,6 +415,13 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 - Shipping is entered once per PO (PO page, next to shipping method) and split across its lines by goods subtotal, so each line's landed cost still works. Lines no longer have their own shipping field. Changing a line's quantity or unit cost, or adding lines, re-splits the same total.
 - Later: a weighted split (by weight or volume) instead of by subtotal.
 
+### Finance: P&L and Balance sheet (shipped 2026-12-11)
+
+- Finance → P&L: QuickBooks Online profit and loss, last 12 full months by month plus a Total, accrual basis.
+- Finance → Balance sheet: QuickBooks balance sheet at each month end for the last 12 months, last column today.
+- Read only, kept 10 minutes per server. While the Intuit app has development keys, the numbers come from a sandbox company and the page says so.
+- Later: label (categorize) bank and card transactions in HQ instead of in QuickBooks.
+
 ### Later
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags
