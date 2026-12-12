@@ -543,6 +543,88 @@ it does, whether HQ already does it or could (an automation here), whether it co
 app on top of Shopify, or whether it stays. Output: a ranked list by monthly savings and effort, then
 build the top picks.
 
+### 30. Production spec decks with Claude Cowork (added 2026-12-12, plan)
+
+Brent asked how to automate making the "… Production Specifications" Google Slides decks. Reviewed all 18
+current decks in Production Documents (archive folders skipped): 16 spec decks, the Snack Pack G2 "Production Updates"
+deck and the Gear Roll tech pack.
+
+**What the decks have in common**
+- Same plain look: white slides, black title, one idea per slide. Cover = product name, "Production
+  Specifications V#", SKU, "Avant Climbing Innovations LLC", contact email, date.
+- About 80% of the text is the same few blocks, copied deck to deck:
+  - **Molding**: mold file name, material and hardness (Huntsman 80A/85A/95A TPU, 90A rubber, ABS), color
+    (RAL 3003 dark red, pure white), "wash after molding". 6 decks.
+  - **Packaging contents**, mostly the standard polybag kit: N pieces, 2 mil resealable bag (8×12 or 12×16 cm,
+    hang hole), logo sticker, thank-you card facing out, barcode sticker on the opposite side. 8 decks
+    word for word. Others: hangcard + zip tie, retail box, per-variant lists (Flip-Stop 2/10/25 pack).
+  - **Component spec slides**: logo sticker (1.625×4 in, matte, UV stable), thank-you card (88.9×50.8 mm,
+    300gsm), barcode sticker (about 1×2.25 in), 6 cm gourd carabiner with engraved logo, copper crimp
+    (ARK-LES 3800S 175AB-6), logo heat shrink. Each repeats the same text in 4–7 decks.
+  - **"Approved CN Source" cards**: company, contact, address, phone, email. Yiwu Shuoke's card is pasted into 3 decks and named in 3 more.
+  - **Shared sub-assemblies**: "same cord, crimps and heat shrink as TRS Lanyard" (Tech-Tether, Pinch Cinch,
+    Friction Clip, Shoe Tethers) plus the same crimp and logo detail slides.
+  - **BOM table** (item letter, name, qty) beside a photo with red lettered callouts: TRS, Tech-Tether,
+    Clip Brush, spare brush head, Shoe Tethers.
+  - **Case pack and labeling**: 25 per case, paper between layers, no polybags, label per PO. 3 recent decks.
+  - **UPC per variant**: Flip-Stop variants, Clip Brush colors, Conditions Sensor C/F, carabiner colors.
+- Copy and paste is already causing drift, which a template would fix:
+  - The sticker and card vendor is Jiangsu Huijinxuan in 5 decks but Anhui Zehong in Flip-Stop V4.
+  - The Quick-Fire thank-you card says "split backing" (pasted from the sticker slide).
+  - The NF Carabiner deck has a slide titled "Conditions Sensor Assembly".
+  - Pinch Cinch shows its UPC where the SKU belongs.
+  - No deck has a revision log, so changes go out as a separate "Production Updates" deck (Snack Pack G2).
+
+**What HQ already knows** (Products and Vendors): SKU, name, unit UPC, case qty and case barcode, primary
+vendor, subvendors, origin, HS code, weight and dimensions. Vendors also have contact, email, phone, and
+addresses in English and Chinese, which is everything on an "Approved CN Source" card. HQ already draws
+barcodes (Labels), and the Production documents card already finds the spec and emails it with POs.
+**Not in HQ yet:** mold file, material, color, packaging method, the BOM, and the shared parts (sticker,
+card, carabiner, crimp…).
+
+**What stays custom** (people make these, Claude can only help): product photos and CAD renders, the
+sewing and fold detail photos (the LRS harness is 12 slides of them), pass/fail inspection photos, and
+hangcard or box artwork (made in a design tool and named in the deck).
+
+**Recommendation, in order**
+1. **One master template deck** in Production Documents (e.g. "00 Templates/Master Production
+   Specifications"). Its slides: cover, revision log (new), BOM with photo, molding, sub-assembly, packaging
+   per variant, component spec, approved source card, case pack and labeling, inspection pass/fail.
+   Fields are written as {{sku}}, {{upc}}, {{caseQty}} etc. Same look as today, so vendors see no change.
+2. **Spec fields in HQ** (small, Cloud SQL tables):
+   - On the product: mold file, material, color (RAL), packaging method (polybag kit, hangcard, retail box, bulk).
+   - **Parts library**: each shared part once, with its spec text, artwork file name and approved vendor
+     (a Vendors row). This is the "subvendor drop-in": change the sticker vendor once and every deck made
+     after that gets the new source card.
+   - **BOM per product**: letter, part or free text, qty or length.
+   The Gaps page can flag Active products with no BOM.
+3. **"Create spec deck" button** on the product page's Production documents card. HQ copies the master
+   with the Slides API (the service account is already Content manager), fills every field, adds one slide
+   per BOM part, source and variant, and drops in the barcode images HQ already draws. It saves as
+   "<Product> Production Specifications" in 01 Specs. "Update spec deck" refills the fields in the live
+   deck and adds a revision log row, so the G2-style separate update deck isn't needed. This part is plain
+   code, not Claude, so it gives the same result every time and costs nothing per run. The stale spec
+   warning already tells you when to press it.
+4. **A Claude Cowork skill ("Avant spec deck")** for the parts that need judgment, working through the
+   Avant HQ connector (product, BOM, vendors, notes) and Google Drive:
+   - Fill a new product's spec fields and BOM from its product notes export (notes.md plus photos) and
+     design files, for Brent to check before saving.
+   - **Callout graphics**: draw the red boxes and A–F letters on a product photo to match the BOM, and
+     line up the BOM table beside it.
+   - Write assembly step text from photos or a voice memo (sewing, crimp, hitch knot) in the house style:
+     short lines, bold musts ("MUST MATCH SKU").
+   - Write the change list for a new revision (what changed since the deck sent with the last PO) and add
+     Chinese next to the key musts when a factory needs it.
+   - Check the finished deck for leftover {{fields}}, empty photo boxes and UPCs that don't match the SKU.
+     This only checks the deck it just made; it isn't the shelved check of every spec against product data.
+5. **Move the existing decks over one family at a time** when each next needs a revision, not all at once.
+   Start with the simple molded polybag products (Soft-Cinch, Slide-Cinch, Quick-Fire, Flip-Stop), since
+   they're nearly all template. LRS harness and Gear Roll stay mostly hand-made, using the template for the
+   cover, source cards and packaging only.
+
+**Not worth automating:** CAD renders and hangcard or box art (keep the design tool, the deck just names
+the file and shows a picture), and sewing photos (people take them; Claude only adds the callouts).
+
 ### Later
 - Live PO tracking (Brent, 2026-12-11: consider later, not now): a tracking API such as 17TRACK auto-detects the carrier from the PO's tracking number, pushes status changes (In transit, Customs, Delivered) and the carrier ETA onto the PO, and moves the expected arrival with it. Ocean freight (container or bill of lading numbers) likely stays a manual ETA.
 - Concept products without a SKU: placeholder IDs, "No SKU yet", and an "Assign SKU" button that renames the product and carries its notes and issues (only while it has no POs).
