@@ -57,7 +57,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <TabScroller />
         </Suspense>
         <main className="content">{children}</main>
-        <SpeedrunReturn />
+        <Suspense fallback={null}>
+          <SpeedrunReturn />
+        </Suspense>
         <Suspense fallback={null}>
           <ViewAsFrame />
         </Suspense>
