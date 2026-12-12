@@ -61,3 +61,27 @@ describe("Home finance tiles", () => {
     expect(financeKpis(demoReport("pl", "2026-12-12"))!.lastMonth.label).toBe("Nov 2026");
   });
 });
+
+describe("Home finance change vs previous period", () => {
+  it("compares last month with the month before and the year with the prior year", async () => {
+    const { financeKpis, change, totalIncome, priorYearProfitAndLoss } = await import("@/lib/qb-reports");
+    const r = {
+      name: "", period: "", columns: ["Oct 2026", "Nov 2026", "Total"],
+      rows: [
+        { label: "Total Income", depth: 0, kind: "total" as const, amounts: [1000, 1200, 30000], key: true },
+        { label: "Net Income", depth: 0, kind: "total" as const, amounts: [0, 0, 0], key: true },
+      ],
+    };
+    const k = financeKpis(r)!;
+    expect(k.prevMonth?.label).toBe("Oct 2026");
+    expect(change(k.lastMonth.sales, k.prevMonth?.sales)).toBeCloseTo(0.2);
+    expect(change(100, 0)).toBeNull();
+    expect(change(100, null)).toBeNull();
+    expect(totalIncome(r)).toBe(30000);
+    let asked = "";
+    await priorYearProfitAndLoss("2026-12-11", async (p) => ((asked = p), {} as never));
+    expect(asked).toContain("start_date=2024-12-01");
+    expect(asked).toContain("end_date=2025-11-30");
+    expect(asked).toContain("summarize_column_by=Total");
+  });
+});

@@ -94,6 +94,12 @@ export async function profitAndLoss(today: string, get = qbGet<QbReport>): Promi
   return flattenReport(await get(`reports/ProfitAndLoss?${q}`));
 }
 
+/** One-column P&L for the 12 full months before the last 12 (for Home's year-over-year change). */
+export async function priorYearProfitAndLoss(today: string, get = qbGet<QbReport>): Promise<FlatReport> {
+  const q = new URLSearchParams({ start_date: monthStart(today, 24), end_date: lastMonthEnd(monthStart(today, 12)), summarize_column_by: "Total", accounting_method: "Accrual", minorversion: "75" });
+  return flattenReport(await get(`reports/ProfitAndLoss?${q}`));
+}
+
 /** Balance sheet at the end of each of the last 12 full months (so trends show), plus today. */
 export async function balanceSheet(today: string, get = qbGet<QbReport>): Promise<FlatReport> {
   const q = new URLSearchParams({ start_date: monthStart(today, 12), end_date: today, summarize_column_by: "Month", accounting_method: "Accrual", minorversion: "75" });
@@ -102,11 +108,11 @@ export async function balanceSheet(today: string, get = qbGet<QbReport>): Promis
 
 /** Reports kept 10 minutes per server: QuickBooks reports take a second or two. Shared by Finance and Home. */
 const cache = new Map<string, { at: number; value: Promise<FlatReport> }>();
-export function cachedReport(kind: "pl" | "bs", today: string): Promise<FlatReport> {
+export function cachedReport(kind: "pl" | "bs" | "pl-prior", today: string): Promise<FlatReport> {
   const key = `${kind}|${today}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
-  const value = (kind === "pl" ? profitAndLoss : balanceSheet)(today);
+  const value = (kind === "pl" ? profitAndLoss : kind === "bs" ? balanceSheet : priorYearProfitAndLoss)(today);
   cache.set(key, { at: Date.now(), value });
   value.catch(() => cache.delete(key));
   return value;
@@ -126,7 +132,7 @@ export interface FinancePeriod {
  * Home's finance tiles from the monthly P&L: last full month (the column before Total) and the
  * last 12 months (Total). Null when the report has no Total Income or Net Income line.
  */
-export function financeKpis(r: FlatReport): { lastMonth: FinancePeriod; last12: FinancePeriod } | null {
+export function financeKpis(r: FlatReport): { lastMonth: FinancePeriod; prevMonth: FinancePeriod | null; last12: FinancePeriod } | null {
   const find = (label: string) => r.rows.find((x) => x.kind === "total" && x.label.trim().toLowerCase() === label);
   const income = find("total income");
   const net = find("net income");
@@ -137,7 +143,19 @@ export function financeKpis(r: FlatReport): { lastMonth: FinancePeriod; last12: 
     const netIncome = net.amounts[i] ?? 0;
     return { label: r.columns[i], sales, netIncome, margin: sales ? netIncome / sales : null };
   };
-  return { lastMonth: at(total - 1), last12: at(total) };
+  return { lastMonth: at(total - 1), prevMonth: total >= 2 ? at(total - 2) : null, last12: at(total) };
+}
+
+/** A report's last Total Income amount (the Total column), or null. */
+export function totalIncome(r: FlatReport): number | null {
+  const row = r.rows.find((x) => x.kind === "total" && x.label.trim().toLowerCase() === "total income");
+  const a = row?.amounts ?? [];
+  return a.length ? (a[a.length - 1] ?? 0) : null;
+}
+
+/** Change from `prev` to `cur` as a fraction (0.12 = +12%), or null when there's nothing to compare with. */
+export function change(cur: number, prev: number | null | undefined): number | null {
+  return prev && prev > 0 ? (cur - prev) / prev : null;
 }
 
 /** A small made-up report for demo mode (DEMO_DATA=1), shaped like QuickBooks's. */
