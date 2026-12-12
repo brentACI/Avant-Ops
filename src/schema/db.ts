@@ -18,11 +18,12 @@ export type PoStatus = (typeof PO_STATUSES)[number];
 export const OPEN_PO_STATUSES: readonly string[] = ["Draft", "Quote Requested", "Ordered"];
 
 /**
- * "Idea": before Draft, a product still being thought about (Brent, 2026-12-11); no checks or launch checklist yet.
+ * "Concept": before Draft, a product still being worked out (Brent, 2026-12-11). Concepts and Drafts carry the
+ * development checklist; neither gets gap or missing-data checks.
  * "Internal": warehouse-only SKUs such as the wholesale invite insert (Brent, 2026-12-11). Kept for
  * POs, warehouse uploads and stock, but left out of every gap, missing-data and Shopify check.
  */
-export const PRODUCT_STATUSES = ["Idea", "Draft", "Active", "Internal", "Discontinued"] as const;
+export const PRODUCT_STATUSES = ["Concept", "Draft", "Active", "Internal", "Discontinued"] as const;
 
 export const products: TableSchema = {
   name: "Products",
@@ -57,6 +58,8 @@ export const products: TableSchema = {
     { key: "launchGroup", header: "Launch Group", type: "string", addedLater: true },
     // Ticks on the launch checklist ("- [x] Step — ✓ name date" lines), shown while the product is Draft.
     { key: "launchChecklist", header: "Launch Checklist", type: "string", addedLater: true },
+    // When a Concept/Draft product should launch (Brent, 2026-12-11), shown on the Product Developer Notes cards.
+    { key: "targetLaunch", header: "Target Launch", type: "date", addedLater: true },
   ],
 };
 
@@ -236,7 +239,7 @@ export const SETTING_DEFS = [
   { key: "cs.archivePitches", group: "cs", label: "Cold sales pitches (Amazon agencies, SEO, lead gen…): label \"Cold pitch\" and archive them, never Spam (Yes / No). Senders with Shopify orders, known vendors, and threads Avant has written in are never touched.", default: "Yes" },
   { key: "cs.signature", group: "cs", label: "Reply signature, added to every desk reply when it's sent. {name} and {title} become the sender's name and title from Users.", default: "----\n{name}\n{title}\nAvant Climbing Innovations\nwww.avantclimbing.com" },
   { key: "products.docsFolder", group: "products", label: "Production Documents folder in Drive (link or id). One subfolder per SKU family, named by its number, made from the template (01 Specs, 02 Design Files, 03 Vendor Communications & Samples) when a new family is created. The app needs Content manager on its shared drive.", default: "https://drive.google.com/drive/folders/1SMR_jktd1YCENHrWLhLblOWKv9qRqkzN" },
-  { key: "products.launchChecklist", group: "products", label: "Launch checklist steps, one per line (a product that already has ticks keeps its own copy)", default: "Turn the product from Draft to Active\nTurn the product instruction page from draft to active\nCheck the relevant collections\nCheck the product catalogs" },
+  { key: "products.launchChecklist", group: "products", label: "Development checklist steps for Concept and Draft products, one per line (a product that already has ticks keeps its own copy)", default: "Turn the product from Draft to Active\nTurn the product instruction page from draft to active\nCheck the relevant collections\nCheck the product catalogs" },
   { key: "marketing.summaryTo", group: "marketing", label: "Weekly marketing summary: send to (comma-separated emails), when Marketing submits a week", default: "" },
   { key: "marketing.links", group: "marketing", label: "Quick links on the Marketing tab, one per line: Label | URL", default: "Air (media library) | https://app.air.inc/all\nGoogle Ads overview | https://ads.google.com/aw/overview\nMeta Ads Manager | https://adsmanager.facebook.com/adsmanager/manage/campaigns\nContent creation flow (Trello) | https://trello.com/b/67c9ac35caee498f9cdcf2d2/content-creation-flow\nTeam meeting notes (Google Doc) | https://docs.google.com/document/d/1A5da94LMFGmb2QBv4NsWFn0mJ3UH4ISuTHVeGAWSgN8/edit" },
   { key: "marketing.mdMonthly", group: "marketing", label: "Marketing Director pay per month ($)", default: "3450" },

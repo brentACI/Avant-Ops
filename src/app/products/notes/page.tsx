@@ -13,6 +13,15 @@ import { checklistFromSteps, progress } from "@/lib/checklist";
 import { readSettings } from "@/lib/records";
 import { NoteChecklist } from "@/components/NoteChecklist";
 import { tickLaunchItem } from "../actions";
+import { connection } from "next/server";
+import { todayIso } from "@/lib/forms";
+import { daysBetween } from "@/lib/po";
+
+const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const untilText = (d: string, today: string) => {
+  const n = daysBetween(today, d) ?? 0;
+  return n === 0 ? "today" : n > 0 ? `in ${n} day${n === 1 ? "" : "s"}` : `${-n} day${n === -1 ? "" : "s"} past`;
+};
 
 export const metadata: Metadata = { title: "Product Developer Notes" };
 
@@ -33,7 +42,10 @@ export default function DevNotesPage({ searchParams }: PageProps<"/products/note
 async function List({ searchParams }: { searchParams: PageProps<"/products/notes">["searchParams"] }) {
   const user = await getCurrentUser("products.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
-  const all = (await searchParams).show === "all";
+  const sp = await searchParams;
+  const all = sp.show === "all";
+  const stage = sp.stage === "concept" ? "Concept" : sp.stage === "draft" ? "Draft" : "";
+  const order = sp.order === "least" ? "least" : sp.order === "name" ? "name" : sp.order === "launch" ? "launch" : "most";
   let productRows: SheetRecord[], noteRows: SheetRecord[], settings: Record<string, string>;
   try {
     const db = getDb();
@@ -48,7 +60,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
     const sku = String(r.values.sku);
     const f = skuFamily(sku);
     const had = families.get(f);
-    const draft = r.values.status === "Draft" || r.values.status === "Idea";
+    const draft = r.values.status === "Draft" || r.values.status === "Concept";
     if (!had) families.set(f, { sku, name: String(r.values.name ?? "").replace(/\s+-\s+[^-]+$/, "").replace(/\s*\((?:BLK|Red|Grey|Teal)\)$/i, ""), skus: [sku], draft });
     else {
       had.skus.push(sku);
@@ -59,12 +71,42 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
     .filter(([f, v]) => all || summary.has(f) || v.draft)
     .sort(([fa, a], [fb, b]) => (summary.get(fb)?.lastAt ?? "").localeCompare(summary.get(fa)?.lastAt ?? "") || Number(b.draft) - Number(a.draft) || fa.localeCompare(fb));
   const orphans = [...summary.keys()].filter((f) => !families.has(f));
-  const drafts = draftLaunchGroups(productRows.map((r) => r.values), checklistFromSteps(settings["products.launchChecklist"] ?? ""));
+  const pct = (body: string) => {
+    const p = progress(body, null);
+    return p.total ? p.done / p.total : 0;
+  };
+  const everyDraft = draftLaunchGroups(productRows.map((r) => r.values), checklistFromSteps(settings["products.launchChecklist"] ?? ""));
+  const label = (g: (typeof everyDraft)[number]) => g.group || `${g.products[0].sku} ${g.products[0].name}`;
+  const drafts = everyDraft
+    .filter((g) => !stage || g.stage === stage)
+    .sort((a, b) => (order === "name" ? 0 : order === "launch" ? (a.targetLaunch || "9999").localeCompare(b.targetLaunch || "9999") : order === "most" ? pct(b.body) - pct(a.body) : pct(a.body) - pct(b.body)) || label(a).localeCompare(label(b), "en", { numeric: true }));
+  const link = (o: Record<string, string>) => {
+    const u = new URLSearchParams({ ...(all ? { show: "all" } : {}), ...(stage ? { stage: stage.toLowerCase() } : {}), ...(order !== "most" ? { order } : {}), ...o });
+    for (const [k, v] of [...u]) if (!v) u.delete(k);
+    return `/products/notes${u.size ? `?${u}` : ""}`;
+  };
+  await connection(); // "in N days" depends on today
+  const today = todayIso();
+  const stageCount = (s: string) => everyDraft.filter((g) => g.stage === s).length;
   const canEdit = user.can("products.edit");
   const draftCount = drafts.reduce((n, g) => n + g.products.length, 0);
   return (
     <>
-      <h2 className="gap-head">In development <span className="pill">{draftCount} draft{draftCount === 1 ? "" : "s"}</span></h2>
+      <h2 className="gap-head">In development <span className="pill">{draftCount} product{draftCount === 1 ? "" : "s"}</span></h2>
+      <div className="dev-tools">
+        <nav className="filters" aria-label="Stage">
+          <Link href={link({ stage: "" })} className={stage ? "" : "active"}>All ({everyDraft.length})</Link>
+          <Link href={link({ stage: "concept" })} className={stage === "Concept" ? "active" : ""}>Concept ({stageCount("Concept")})</Link>
+          <Link href={link({ stage: "draft" })} className={stage === "Draft" ? "active" : ""}>Draft ({stageCount("Draft")})</Link>
+        </nav>
+        <nav className="filters" aria-label="Sort">
+          <span className="muted small">Sort:</span>
+          <Link href={link({ order: "" })} className={order === "most" ? "active" : ""}>Most done</Link>
+          <Link href={link({ order: "least" })} className={order === "least" ? "active" : ""}>Least done</Link>
+          <Link href={link({ order: "launch" })} className={order === "launch" ? "active" : ""}>Launch date</Link>
+          <Link href={link({ order: "name" })} className={order === "name" ? "active" : ""}>Name</Link>
+        </nav>
+      </div>
       {drafts.length ? (
         <div className="draft-groups">
           {drafts.map((g) => {
@@ -74,8 +116,19 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
               <div key={g.group || lead} className="card launch-checklist">
                 <h3>
                   {g.group || `${lead} · ${g.products[0].name}`}{" "}
-                  {p.total > 0 && <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{p.done}/{p.total}</span>}
+                  <span className={`pill ${g.stage === "Concept" ? "pill-concept" : ""}`}>{g.stage}</span>
                 </h3>
+                <p className={`small target-launch${g.targetLaunch && g.targetLaunch < today ? " late" : ""}`}>
+                  {g.targetLaunch ? <>Target launch <strong>{fmtDay(g.targetLaunch)}</strong> · {untilText(g.targetLaunch, today)}</> : <span className="muted">No target launch date yet (set it on the product page)</span>}
+                </p>
+                {p.total > 0 && (
+                  <div className="dev-progress" title={`${p.done} of ${p.total} steps done`}>
+                    <div className="dev-bar" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done} aria-label={`${p.done} of ${p.total} steps`}>
+                      <span style={{ width: `${Math.round((p.done / p.total) * 100)}%` }} className={p.done === p.total ? "full" : undefined} />
+                    </div>
+                    <span className="small">{p.done}/{p.total}</span>
+                  </div>
+                )}
                 <p className="small draft-skus">
                   {g.products.map((x, i) => (
                     <span key={x.sku}>{i ? " · " : ""}<Link className="plain-link" href={`/products/${encodeURIComponent(x.sku)}`} title={x.name}>{g.group ? `${x.sku} ${x.name}` : "Open product"}</Link></span>
@@ -93,7 +146,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
           })}
         </div>
       ) : (
-        <p className="muted">No draft products right now.</p>
+        <p className="muted">{stage ? `No ${stage.toLowerCase()} products right now.` : "No concept or draft products right now."}</p>
       )}
       <p className="muted small">Products with the same Launch Group share one checklist: a tick counts for all of them. Set the group on each product page.</p>
 

@@ -78,7 +78,7 @@ async function Product({ params, searchParams }: { params: PageProps<"/products/
       <VendorLinks primary={product.values.primaryVendor} subs={product.values.subvendors} known={vendorNames} canView={user.can("vendors.view")} />
       {cogsMismatch(product.values) && <p className="cell-warn warn-line">⚠ {cogsMismatch(product.values)}</p>}
       <OpenIssues sku={sku} rows={issueRows.filter((r) => r.values.sku === sku)} canEdit={user.can("products.edit")} />
-      {product.values.status === "Draft" && (
+      {(product.values.status === "Draft" || product.values.status === "Concept") && (
         <LaunchChecklist sku={sku} {...groupChecklist(all.map((r) => r.values), sku, checklistFromSteps(settings["products.launchChecklist"] ?? ""))} canEdit={user.can("products.edit")} />
       )}
       <p className="muted small">Changing COGS also adds a row to COGS History. Every change is listed under History below.</p>
@@ -209,7 +209,7 @@ function LaunchChecklist({ sku, body, siblings, canEdit }: { sku: string; body: 
   return (
     <div className="card launch-checklist">
       <h3>
-        Launch checklist <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{p.done}/{p.total}</span>
+        Development checklist <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{p.done}/{p.total}</span>
       </h3>
       {siblings.length > 0 && (
         <p className="muted small">
@@ -223,7 +223,7 @@ function LaunchChecklist({ sku, body, siblings, canEdit }: { sku: string; body: 
           {body.split("\n").map((l, i) => <li key={i}>{l.replace(/^- \[[ xX]\] /, "")}</li>)}
         </ul>
       )}
-      <p className="muted small">Shown while the product is Draft. Steps are set in Settings → Products.</p>
+      <p className="muted small">Shown while the product is a Concept or Draft. Steps are set in Settings → Products.</p>
     </div>
   );
 }

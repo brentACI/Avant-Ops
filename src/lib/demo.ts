@@ -25,7 +25,8 @@ export function demoSheet(): MemorySheet {
     { sku: "1016", name: "Rip Strip Rope Protector", status: "Active", caseQty: 50, primaryVendor: "Summit Sports Products", leadTimeDays: 120, unitCost: 3.1, shippingCostEstimate: 0.25, cogs: 3.35, retailPrice: 24.95 },
     { sku: "1025", name: "Rip-Strip HD Rope Protector", status: "Active", primaryVendor: "Summit Sports Products", leadTimeDays: 120, unitCost: 4.2, retailPrice: 29.95 },
     { sku: "1026-BLK", name: "Clip Brush - Black", status: "Draft", primaryVendor: "Harbor Buckle Ltd.", unitCost: 4.75, retailPrice: 24.95 },
-    { sku: "1026-RED", name: "Clip Brush - Red", status: "Draft", primaryVendor: "Harbor Buckle Ltd.", unitCost: 4.75, retailPrice: 24.95 },
+    { sku: "1026-RED", name: "Clip Brush - Red", status: "Draft", primaryVendor: "Harbor Buckle Ltd.", unitCost: 4.75, retailPrice: 24.95, launchChecklist: "- [x] Turn the product from Draft to Active — ✓ demo 2026-12-10" },
+    { sku: "1032", name: "Crag Bucket", status: "Concept", targetLaunch: "2027-04-01" },
   ];
   const v = [
     { name: "Northwind Webbing Co.", contactName: "Lily Chen", email: "sales@example.com", paymentTerms: "30% deposit, 70% before shipping", website: "northwind.en.alibaba.com", notes: "Long-time webbing supplier; good on short runs." },

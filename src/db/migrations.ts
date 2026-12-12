@@ -534,4 +534,8 @@ alter table "po_lines" add column if not exists "unit_cost_at_order" double prec
 alter table "po_lines" add column if not exists "first_received_date" text;
 `,
   },
+  {
+    id: "0013_target_launch",
+    sql: `alter table "products" add column if not exists "target_launch" text;`,
+  },
 ];
