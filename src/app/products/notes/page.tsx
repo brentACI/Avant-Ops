@@ -48,7 +48,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
     const sku = String(r.values.sku);
     const f = skuFamily(sku);
     const had = families.get(f);
-    const draft = r.values.status === "Draft";
+    const draft = r.values.status === "Draft" || r.values.status === "Idea";
     if (!had) families.set(f, { sku, name: String(r.values.name ?? "").replace(/\s+-\s+[^-]+$/, "").replace(/\s*\((?:BLK|Red|Grey|Teal)\)$/i, ""), skus: [sku], draft });
     else {
       had.skus.push(sku);
