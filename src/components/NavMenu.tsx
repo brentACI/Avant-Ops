@@ -74,6 +74,11 @@ export function NavMenu({ total: total0, items: items0 }: { total: number; items
       clearInterval(t);
     };
   }, [path]);
+  // In the iPhone app, the app icon's red badge follows the menu's red count (roadmap 28).
+  useEffect(() => {
+    const app = (window as unknown as { webkit?: { messageHandlers?: { hq?: { postMessage: (m: unknown) => void } } } }).webkit?.messageHandlers?.hq;
+    app?.postMessage({ type: "badge", count: total });
+  }, [total]);
   const [bell, setBell] = useState(false);
   const [lastPath, setLastPath] = useState(path);
   if (path !== lastPath) {

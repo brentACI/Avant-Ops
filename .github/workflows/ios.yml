@@ -21,7 +21,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Newest Xcode
         run: |
           X=$(ls -d /Applications/Xcode_*.app | grep -v -i -E "beta|rc" | sort -V | tail -1)
@@ -40,6 +40,9 @@ jobs:
             grep -E "error:" build.log | sort -u | head -40 | while IFS= read -r line; do echo "::error::${line}"; done
             exit 1
           fi
+          # A short report on the run's page: what compiled and any Swift warnings in our own code.
+          echo "::notice::Compiled $(grep -c -E 'SwiftCompile|CompileSwift' build.log || true) Swift steps; $(grep -E 'warning:' build.log | grep -c -E '/ios/(AvantHQ|Shared|Share)/' || true) warnings in the app's code."
+          grep -E "warning:" build.log | grep -E "/ios/(AvantHQ|Shared|Share)/" | sort -u | head -30 | while IFS= read -r line; do echo "::warning::${line}"; done
 
   testflight:
     name: TestFlight upload
@@ -62,7 +65,7 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::TestFlight upload skipped: add the APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8 and APPLE_TEAM_ID secrets (docs/SETUP.md §18)."
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.keys.outputs.ready == 'true'
       - name: Newest Xcode
         if: steps.keys.outputs.ready == 'true'
