@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { pushGapsAction, type PushResult } from "@/app/products/shopify-costs/actions";
 import { bulkEditProductsAction, type BulkResult } from "@/app/products/bulk-edit/actions";
@@ -29,6 +29,7 @@ export function GapSectionForm({ section, rows, canEdit }: { section: string; ro
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [edited, setEdited] = useState<Record<string, string>>({});
   const [asking, setAsking] = useState<Asking>(null);
+  const [asked, setAsked] = useState<Asking>(null);
   const pushable = rows.filter((r) => r.pushable).map((r) => r.key);
   const skus = [...new Set(rows.map((r) => r.sku))];
   const fields = [...new Set(rows.flatMap((r) => r.inputs.map((i) => i.key)))];
@@ -37,13 +38,21 @@ export function GapSectionForm({ section, rows, canEdit }: { section: string; ro
     return v !== undefined && v.trim() !== i.value;
   }).length;
   const pending = pushing || saving;
-  const toggle = (k: string) =>
-    setPicked((p) => {
-      const n = new Set(p);
-      if (n.has(k)) n.delete(k);
-      else n.add(k);
-      return n;
-    });
+  const last = useRef<string | null>(null);
+  // Click ticks one row; shift-click ticks (or clears) every pushable row between it and the last one clicked.
+  const toggle = (k: string, shift: boolean) => {
+    const n = new Set(picked);
+    const on = !n.has(k);
+    const a = pushable.indexOf(k);
+    const b = last.current ? pushable.indexOf(last.current) : -1;
+    const range = shift && a >= 0 && b >= 0 ? pushable.slice(Math.min(a, b), Math.max(a, b) + 1) : [k];
+    for (const x of range) {
+      if (on) n.add(x);
+      else n.delete(x);
+    }
+    last.current = k;
+    setPicked(n);
+  };
 
   const confirmText =
     asking === "save"
@@ -83,7 +92,7 @@ export function GapSectionForm({ section, rows, canEdit }: { section: string; ro
                 <tr key={g.key}>
                   {canEdit && (
                     <td>
-                      <input type="checkbox" name="gap" value={g.key} disabled={!g.pushable} title={g.pushable ? "Push the app's value to Shopify" : "Nothing in the app to push"} checked={picked.has(g.key)} onChange={() => toggle(g.key)} />
+                      <input type="checkbox" name="gap" value={g.key} disabled={!g.pushable} title={g.pushable ? "Push the app's value to Shopify (shift-click to tick a range)" : "Nothing in the app to push"} checked={picked.has(g.key)} onChange={() => {}} onClick={(e) => toggle(g.key, e.shiftKey)} />
                     </td>
                   )}
                   <td><Link className="po-link" href={`/products/${encodeURIComponent(g.sku)}`}>{g.sku}</Link></td>
@@ -124,12 +133,13 @@ export function GapSectionForm({ section, rows, canEdit }: { section: string; ro
             {saving ? "Saving…" : `Save ${dirty || ""} app edit${dirty === 1 ? "" : "s"}`}
           </button>
           <button type="button" disabled={pending || picked.size === 0 || dirty > 0} onClick={() => setAsking("push")}>
-            {pushing ? "Updating Shopify…" : `Push ${picked.size || ""} ticked to Shopify`}
+            {pushing && asked === "push" ? "Updating Shopify…" : `Push ${picked.size || ""} ticked to Shopify`}
           </button>
           <button type="button" className="secondary" disabled={pending || !pushable.length || dirty > 0} onClick={() => setAsking("pushAll")}>
-            Push all {pushable.length} in {section}
+            {pushing && asked === "pushAll" ? "Updating Shopify…" : `Push all ${pushable.length} in ${section}`}
           </button>
-          {dirty > 0 && <span className="muted small">Save your app edits before pushing.</span>}
+          {pending && <span className="busy-note" role="status">Working… this takes a few seconds.</span>}
+          {!pending && dirty > 0 && <span className="muted small">Save your app edits before pushing.</span>}
         </div>
       )}
       {asking && (
@@ -139,6 +149,7 @@ export function GapSectionForm({ section, rows, canEdit }: { section: string; ro
             <button
               type="submit"
               formAction={(fd) => {
+                setAsked(asking);
                 setAsking(null);
                 if (asking === "save") return saveAction(fd);
                 setPicked(new Set());

@@ -390,6 +390,7 @@ button.pill { border: none; }
 .issue-card[draggable="true"] { cursor: grab; }
 .board-col.drop-over { outline: 2px dashed var(--charcoal); outline-offset: -2px; background: #e6e3df; }
 .board-done { border-top-color: #2e7d4f; min-height: 90px; }
+.done-flash { color: #2e7d4f; margin: 4px; }
 /* Issue comments. */
 .comments { list-style: none; padding: 0; margin: 0 0 12px; }
 .comments li { border-left: 3px solid var(--line); padding: 4px 10px; margin-bottom: 10px; }
@@ -844,3 +845,19 @@ td.overridden-cell { background: #fff4c2; }
 .po-details .arrival-label { line-height: 1.4; }
 .po-details > button[type="submit"] { margin-top: 22px; min-height: 38px; }
 .po-details > .ok, .po-details > .fail { flex-basis: 100%; margin: 0; }
+
+/* Slow buttons (BusyGuard): spinner on the clicked button, progress cursor, bar along the top. */
+html[data-busy] body { cursor: progress; }
+button[data-busy], input[data-busy] { position: relative; opacity: 0.75; cursor: progress; padding-left: 30px; }
+button[data-busy]::before {
+  content: ""; position: absolute; left: 10px; top: 50%; width: 12px; height: 12px; margin-top: -7px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: busy-spin 0.7s linear infinite;
+}
+.busy-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 1000; pointer-events: none; opacity: 0; transition: opacity 0.2s; overflow: hidden; }
+html[data-busy] .busy-bar { opacity: 1; }
+.busy-bar::after { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--red); animation: busy-slide 1.1s ease-in-out infinite; }
+.busy-note { font-size: 13px; color: var(--charcoal); font-weight: 600; }
+.busy-note::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: busy-spin 0.7s linear infinite; }
+@keyframes busy-spin { to { transform: rotate(360deg); } }
+@keyframes busy-slide { from { left: -35%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { button[data-busy]::before, .busy-bar::after, .busy-note::before { animation-duration: 3s; } }

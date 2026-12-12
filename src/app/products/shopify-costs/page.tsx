@@ -102,7 +102,6 @@ async function Gaps() {
         return (
           <div key={s}>
             <h2 id={slug(s)} className="gap-head">{s} <span className={`pill ${rows.length ? "pill-overdue" : "pill-closed"}`}>{rows.length ? `${rows.length} gap${rows.length === 1 ? "" : "s"}` : "All match"}</span></h2>
-            {s === "Weight & dimensions" && <p className="muted small">Shopify has no length, width or height, so dimensions only show when they&apos;re missing in the app.</p>}
             {rows.length ? (
               <GapSectionForm section={s} rows={rows.map(toRow)} canEdit={canEdit} />
             ) : (
@@ -124,7 +123,6 @@ const FIELD_KEYS: Record<string, [string, string, boolean][]> = {
   "HS code": [["hsCode", "HS code", false]],
   "Country of origin": [["countryOfOrigin", "Country", false]],
   "Weight (lbs)": [["weightLbs", "lbs", true]],
-  "Dimensions (in)": [["lengthIn", "L", true], ["widthIn", "W", true], ["heightIn", "H", true]],
 };
 
 const cellText = (v: CellValue | undefined) => (v === null || v === undefined ? "" : String(v).trim());

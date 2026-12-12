@@ -30,7 +30,7 @@ export default function IssuesPage({ searchParams }: PageProps<"/products/issues
   );
 }
 
-const COLUMNS = [...ISSUE_PRIORITIES, "No priority"] as const;
+const COLUMNS = ISSUE_PRIORITIES;
 
 async function Board({ searchParams }: { searchParams: PageProps<"/products/issues">["searchParams"] }) {
   const user = await getCurrentUser("products.view");
@@ -76,10 +76,12 @@ async function Board({ searchParams }: { searchParams: PageProps<"/products/issu
       {view === "open" ? (
         <IssueBoard
           canEdit={canEdit}
+          doneCount={done.length}
+          doneHref={`/products/issues${q({ view: "done" })}`}
           columns={COLUMNS.map((col) => ({
             name: col,
             cards: open
-              .filter((r) => (r.values.priority ?? "No priority") === col)
+              .filter((r) => (r.values.priority ?? ISSUE_PRIORITIES[ISSUE_PRIORITIES.length - 1]) === col)
               .sort((a, b) => String(a.values.createdAt ?? "").localeCompare(String(b.values.createdAt ?? "")))
               .map((r) => {
                 const v = r.values;

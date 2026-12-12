@@ -2,8 +2,8 @@
  * Gaps vs Shopify (Brent, 2026-12-11): where a product's data in the app and the same SKU in Shopify
  * disagree, or one side is blank. The app is the source of truth: gaps can be pushed to Shopify one section
  * at a time (ticked rows, or all in a section, never every section at once).
- * Sections: retail price, barcode, tariff code & origin, weight & dimensions. COGS has its own push form.
- * Shopify keeps no length/width/height, so dimensions only flag blanks in the app.
+ * Sections: retail price, barcode, tariff code & origin, weight. COGS has its own push form.
+ * Fields Shopify doesn't keep (dimensions, carton data…) live only in the app and are never gaps (Brent, 2026-12-11).
  */
 import type { CellValue } from "@/schema/types";
 import { paginate, type ShopifyClient } from "./shopify";
@@ -128,7 +128,7 @@ export interface Gap {
   field: string;
   app: string;
   shopify: string;
-  /** What a push would write to Shopify; absent when the row can't be pushed (blank in the app, dimensions). */
+  /** What a push would write to Shopify; absent when the row can't be pushed (blank in the app). */
   push?: PushValue;
 }
 
@@ -141,8 +141,8 @@ export type PushValue =
 
 export const gapKey = (g: { sku: string; field: string }) => `${g.sku}|${g.field}`;
 
-export type GapSection = "Retail price" | "Barcode" | "Tariff code & origin" | "Weight & dimensions";
-export const GAP_SECTIONS: GapSection[] = ["Retail price", "Barcode", "Tariff code & origin", "Weight & dimensions"];
+export type GapSection = "Retail price" | "Barcode" | "Tariff code & origin" | "Weight";
+export const GAP_SECTIONS: GapSection[] = ["Retail price", "Barcode", "Tariff code & origin", "Weight"];
 
 /** Active products' gaps by section. Products not in Shopify are listed separately. */
 export function findGaps(products: Values[], shopify: Map<string, VariantInfo>): { sections: Record<GapSection, Gap[]>; notInShopify: string[] } {
@@ -177,9 +177,7 @@ export function findGaps(products: Values[], shopify: Map<string, VariantInfo>):
 
     const w = num(p.weightLbs);
     if (w === null || v.weightLbs === null || Math.abs(w - v.weightLbs) >= 0.01)
-      add("Weight & dimensions", "Weight (lbs)", w === null ? "" : String(w), v.weightLbs === null ? "" : String(v.weightLbs), w !== null && w > 0 ? { kind: "weight", value: w } : undefined);
-    const missingDims = (["lengthIn", "widthIn", "heightIn"] as const).filter((k) => num(p[k]) === null);
-    if (missingDims.length) add("Weight & dimensions", "Dimensions (in)", `missing ${missingDims.map((k) => k.replace("In", "")).join(", ")}`, "not kept in Shopify");
+      add("Weight", "Weight (lbs)", w === null ? "" : String(w), v.weightLbs === null ? "" : String(v.weightLbs), w !== null && w > 0 ? { kind: "weight", value: w } : undefined);
   }
   return { sections, notInShopify };
 }
