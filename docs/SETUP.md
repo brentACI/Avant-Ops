@@ -250,13 +250,15 @@ gcloud run jobs update avant-ops-jobs --region us-west1 --update-env-vars FILES_
 
 Until `FILES_BUCKET` is set, Brand assets and the desk's Attach buttons say storage isn't set up; nothing else changes.
 
-## 12. Claude connector (talk through desk tickets in Claude)
+## 12. Claude connector (work on the desk and every section from Claude)
 
-Claude reaches the desk through a remote MCP server at `/api/mcp`. Claude's servers can't get through IAP,
+Claude reaches Avant HQ through a remote MCP server at `/api/mcp`: the desk tools, plus section tools
+(list_sections, describe_section, find_records, get_record, update_record, add_records) for every table
+the person's role can open. Claude's servers can't get through IAP,
 so the connector runs as a **second Cloud Run service from the same image** (`avant-hq-connector`) with
 `MCP_ONLY=1`: there, every page of the app is a 404 and only the connector's sign-in and `/api/mcp` answer.
-People sign in to it with their Avant Google account; the Users tab decides what they can do (View reads
-tickets, Edit also changes and runs them), checked again on every call. Everything they do is signed with
+People sign in to it with their Avant Google account (any active Avant HQ account); the Users tab decides
+what they can do, area by area (View reads, Edit also changes), checked again on every call. Everything they do is signed with
 their email, the same as on the desk screen.
 
 One time (about 10 minutes, Avant account):

@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   try {
     const email = await googleEmail(String(q.get("code") ?? ""), base);
     const user = await userForEmail(email);
-    if (!user?.can("cs.view")) return errorPage("No desk access", `${email} doesn't have customer service access in Avant HQ. Ask an admin to add it under Users.`, 403);
+    if (!user?.can("home")) return errorPage("No Avant HQ access", `${email} doesn't have an active Avant HQ account. Ask an admin to add it under Users.`, 403);
     return Response.redirect(finishAuthorize(st, email, await signingKey(), base), 302);
   } catch (e) {
     if (e instanceof OAuthError || e instanceof NotSetUpError) return errorPage("Can't connect Claude", e.message);

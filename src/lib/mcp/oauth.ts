@@ -156,7 +156,7 @@ export async function exchange(form: URLSearchParams, key: string, stillAllowed:
   } else {
     throw new OAuthError("unsupported_grant_type", "Use authorization_code or refresh_token.");
   }
-  if (!(await stillAllowed(email))) throw new OAuthError("invalid_grant", "This account no longer has customer service access in Avant HQ.");
+  if (!(await stillAllowed(email))) throw new OAuthError("invalid_grant", "This account no longer has access to Avant HQ.");
   return {
     access_token: signToken("access", { e: email, c: clientId }, key, ACCESS_TTL),
     token_type: "Bearer",

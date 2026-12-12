@@ -1,5 +1,5 @@
 /**
- * The Claude connector (remote MCP server) for the customer service desk. Claude calls this with the
+ * The Claude connector (remote MCP server) for Avant HQ: the customer service desk and the other sections. Claude calls this with the
  * access token from the connector's Google sign-in. See src/lib/mcp/ and docs/SETUP.md §12.
  */
 import { baseUrl, NotSetUpError, signingKey } from "@/lib/mcp/config";
@@ -27,7 +27,8 @@ export async function POST(req: Request) {
   if (!email) return unauthorized(req);
   // Roles are read fresh on every call, so taking someone off the desk takes effect right away.
   const user = await userForEmail(email);
-  if (!user?.can("cs.view")) return unauthorized(req, "This account no longer has customer service access in Avant HQ.");
+  // Anyone with an active Avant HQ account may connect; each tool then checks the area's own access.
+  if (!user?.can("home")) return unauthorized(req, "This account no longer has access to Avant HQ.");
 
   let body: unknown;
   try {

@@ -188,7 +188,14 @@ artifact. Remote MCP server at `/api/mcp`, added in Claude as a custom connector
   redirect addresses are accepted.
 - Runs as a second Cloud Run service (`avant-hq-connector`, `MCP_ONLY=1`, no IAP) where only the connector
   paths answer; the IAP header is ignored there.
-- Later: the same connector for other areas (POs, inventory questions, marketing week entry).
+- Every section (added 2026-12-11, PR "mcp-all-sections"): list_sections, describe_section, find_records and
+  get_record read any table the person's role can open (the question bar's tables plus PO events and
+  suggestions and the Finance tables); update_record and add_records change products, vendors, Team Notes,
+  product issues and comments, wholesale shops and inventory pre-books/multiples through the same code as
+  the record screens (src/lib/record-ops.ts: lookups, note locks, issue close dates, case barcodes, lead
+  time sync, Change Log). Any active account can connect; each tool checks its own area.
+- Later: button workflows through the connector (PO status/receiving, send sample box, log a touch with
+  follow-up date, marketing week entry, COGS push).
 
 ### 16. Phone-friendly (added and shipped 2026-12-11)
 
