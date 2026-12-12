@@ -200,6 +200,7 @@ export const SETTING_GROUPS = [
   { id: "vat", title: "Monthly VAT export", text: "The CSV of last month's EU (NL-fulfilled) orders with their VAT invoice numbers, emailed on the 1st. Same columns as the old VAT Orders Monthly Report sheet." },
   { id: "fulfillment", title: "Fulfillment costs", text: "Finance → Fulfillment: how 3PL invoices are read and converted." },
   { id: "myGmail", title: "My Gmail", text: "The inbox-zero desk for the desk mailbox owner's own inbox (only they see it)." },
+  { id: "quickbooks", title: "QuickBooks transactions", text: "Finance → Transactions: which QuickBooks accounts mean \"not categorized yet\", and the rules Claude follows when it suggests a category." },
   { id: "wise", title: "Wise payments", text: "Finance → Invoices & payments: the app drafts Wise transfers for invoices and PO payments. You approve and pay each one in Wise; the app never funds a transfer." },
   { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, the Marketing Director cost per week, and the meeting notes doc the To-dos tab reads." },
 ] as const;
@@ -266,6 +267,11 @@ export const SETTING_DEFS = [
   { key: "wise.sourceCurrency", group: "wise", label: "Pay from this Wise balance currency", default: "USD" },
   { key: "wise.nlPayee", group: "wise", label: "Payee name for 3PL NL invoices", default: "3PL Service Netherlands B.V." },
   { key: "wise.nlRecipient", group: "wise", label: "Wise recipient id for 3PL NL (pick it on Finance → Invoices & payments)", default: "" },
+  { key: "qb.reviewAccounts", group: "quickbooks", label: "QuickBooks accounts that mean \"not categorized yet\" (comma-separated). Transactions in them show on Finance → Transactions.", default: "Uncategorized Expense, Uncategorized Income, Uncategorized Asset, Ask My Accountant" },
+  { key: "qb.historyFrom", group: "quickbooks", label: "Learn from QuickBooks history starting on this date (YYYY-MM-DD)", default: "2015-01-01" },
+  { key: "qb.playbook", group: "quickbooks", label: "Categorizing rules Claude follows (Finance → Transactions writes the first version from your history; edit freely)", default: "" },
+  // When HQ last read all of QuickBooks' history (the weekly relearn). Not on the Settings page.
+  { key: "qb.historySyncedAt", group: "system", label: "QuickBooks history last read", default: "" },
   { key: "vat.to", group: "vat", label: "Send the monthly VAT CSV to (comma-separated emails)", default: "" },
   { key: "vat.cc", group: "vat", label: "CC (e.g. the VAT broker, once you're happy with the file)", default: "" },
   { key: "vat.tag", group: "vat", label: "Order tag that marks EU (NL-fulfilled) orders", default: "NL Fulfillment" },
@@ -1128,6 +1134,72 @@ export const shipmentTracking: TableSchema = {
   ],
 };
 
+/**
+ * Finance → Transactions (Brent, 2026-12-12): bank and card transactions in QuickBooks that still sit in an
+ * "uncategorized" account. Claude (or a payee seen before) suggests the category; someone with Finance Edit
+ * approves or changes it, and only then HQ writes that one account change back to QuickBooks.
+ */
+export const QB_TXN_STATUSES = ["To review", "Approved", "Skipped", "Done in QuickBooks"] as const;
+export const QB_CONFIDENCE = ["High", "Medium", "Low"] as const;
+export const qbTransactions: TableSchema = {
+  name: "QB Transactions",
+  spreadsheet: "db",
+  tab: "QB Transactions",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Transaction ID", type: "string", required: true },
+    { key: "qbType", header: "QuickBooks Type", type: "string", required: true },
+    { key: "qbId", header: "QuickBooks ID", type: "string", required: true },
+    { key: "syncToken", header: "Sync Token", type: "string" },
+    { key: "date", header: "Date", type: "date" },
+    { key: "bankAccount", header: "Bank or Card", type: "string" },
+    { key: "payee", header: "Payee", type: "string" },
+    { key: "text", header: "Description", type: "string" },
+    { key: "amount", header: "Amount", type: "number" },
+    { key: "direction", header: "In or Out", type: "string" },
+    { key: "fromAccount", header: "Was In Account", type: "string" },
+    { key: "suggestedAccountId", header: "Suggested Account ID", type: "string" },
+    { key: "suggestedAccount", header: "Suggested Account", type: "string" },
+    { key: "confidence", header: "Confidence", type: "string" },
+    { key: "source", header: "Suggested By", type: "string" },
+    { key: "reason", header: "Why", type: "string" },
+    { key: "status", header: "Status", type: "enum", options: QB_TXN_STATUSES, required: true },
+    { key: "finalAccountId", header: "Final Account ID", type: "string" },
+    { key: "finalAccount", header: "Final Account", type: "string" },
+    { key: "error", header: "Error", type: "string" },
+    { key: "createdAt", header: "Found At", type: "string" },
+    { key: "suggestedAt", header: "Suggested At", type: "string" },
+    { key: "decidedBy", header: "Decided By", type: "string" },
+    { key: "decidedAt", header: "Decided At", type: "string" },
+  ],
+};
+
+/**
+ * Every categorized expense, deposit and bill line from all past years of QuickBooks, plus each category HQ
+ * wrote: the examples suggestions learn from. Rebuilt from QuickBooks weekly (the app owns it outright).
+ */
+export const qbHistory: TableSchema = {
+  name: "QB Category History",
+  spreadsheet: "db",
+  tab: "QB Category History",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Line ID", type: "string", required: true },
+    { key: "qbType", header: "QuickBooks Type", type: "string" },
+    { key: "date", header: "Date", type: "date" },
+    { key: "bankAccount", header: "Bank or Card", type: "string" },
+    { key: "payee", header: "Payee", type: "string" },
+    { key: "text", header: "Description", type: "string" },
+    { key: "amount", header: "Amount", type: "number" },
+    { key: "direction", header: "In or Out", type: "string" },
+    { key: "accountId", header: "Account ID", type: "string" },
+    { key: "account", header: "Account", type: "string" },
+    { key: "source", header: "Source", type: "string" },
+  ],
+};
+
 export const DB_TABLES = [
   users,
   userPrefs,
@@ -1142,6 +1214,8 @@ export const DB_TABLES = [
   fulfillmentCharges,
   bills,
   licenseDeals,
+  qbTransactions,
+  qbHistory,
   shipmentTracking,
   inventoryInputs,
   shopifyInventory,

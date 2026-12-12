@@ -1,5 +1,7 @@
 /**
- * QuickBooks Online (Finance → P&L, roadmap 24). The app only READS reports and company info.
+ * QuickBooks Online (Finance → P&L, roadmap 24). The app READS reports, company info, accounts and
+ * transactions. Its one write (Finance → Transactions, Brent 2026-12-12) is the category (account) on
+ * an expense or deposit someone approved in HQ: qbUpdateCategory, guarded so nothing else can be written.
  *
  * Setup: an Intuit app's Client ID and Secret (Settings → Connections), then "Connect QuickBooks",
  * where Brent signs in to Intuit and picks the company. The callback saves the refresh token and the
@@ -119,4 +121,45 @@ export async function qbPing(deps: QbDeps = defaults()): Promise<string> {
   const realm = await deps.get("quickbooksRealm");
   const r = await qbGet<{ CompanyInfo?: { CompanyName?: string } }>(`companyinfo/${realm}?minorversion=75`, deps);
   return r.CompanyInfo?.CompanyName || "your company";
+}
+
+/** The transaction kinds HQ may re-categorize. Nothing else is ever written to QuickBooks. */
+export const QB_WRITABLE = ["Purchase", "Deposit"] as const;
+export type QbWritable = (typeof QB_WRITABLE)[number];
+
+/**
+ * Every row of a QuickBooks query, a page (1000) at a time, e.g. qbQueryAll("Purchase", "TxnDate >= '2020-01-01'").
+ * Read only.
+ */
+export async function qbQueryAll<T>(entity: string, where = "", deps: QbDeps = defaults(), maxRows = 100_000): Promise<T[]> {
+  if (!/^[A-Za-z]+$/.test(entity)) throw new Error("Bad QuickBooks entity.");
+  const out: T[] = [];
+  for (let start = 1; start <= maxRows; start += 1000) {
+    const q = `select * from ${entity}${where ? ` where ${where}` : ""} ORDERBY Id STARTPOSITION ${start} MAXRESULTS 1000`;
+    const r = await qbGet<{ QueryResponse?: Record<string, T[] | number | undefined> }>(`query?query=${encodeURIComponent(q)}&minorversion=75`, deps);
+    const page = (r.QueryResponse?.[entity] as T[] | undefined) ?? [];
+    out.push(...page);
+    if (page.length < 1000) break;
+  }
+  return out;
+}
+
+/**
+ * Writes a changed Purchase or Deposit back (a full update of the object HQ just read, with only line
+ * accounts changed by the caller). Only to the host that answered the read, never anything else.
+ */
+export async function qbUpdateCategory<T extends { Id?: string; SyncToken?: string }>(entity: QbWritable, obj: T, deps: QbDeps = defaults()): Promise<T> {
+  if (!(QB_WRITABLE as readonly string[]).includes(entity)) throw new Error(`HQ never writes ${entity} to QuickBooks.`);
+  if (!obj.Id || obj.SyncToken == null) throw new Error("That transaction wasn't read from QuickBooks first.");
+  if (!lastHost) throw new Error("Read the transaction from QuickBooks before writing it.");
+  const { token, realm } = await qbAccessToken(deps);
+  const base = lastHost === "sandbox" ? SANDBOX_API : API;
+  const r = await deps.fetch(`${base}/${realm}/${entity.toLowerCase()}?operation=update&minorversion=75`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ ...obj, sparse: false }),
+  });
+  const body = (await r.json().catch(() => ({}))) as Record<string, unknown> & { Fault?: { Error?: { Message?: string; Detail?: string }[] } };
+  if (!r.ok || !body[entity]) throw new Error(`QuickBooks said ${body.Fault?.Error?.[0]?.Detail || body.Fault?.Error?.[0]?.Message || `HTTP ${r.status}`}.`);
+  return body[entity] as T;
 }

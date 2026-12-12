@@ -769,4 +769,56 @@ create table if not exists "to_dos" (
 create index if not exists "to_dos_identity" on "to_dos" ("id");
 `,
   },
+  {
+    id: "0024_qb_transactions",
+    // Finance → Transactions: the QuickBooks categorizing queue and the history it learns from (createTableSql).
+    sql: `
+create table if not exists "qb_transactions" (
+  "_sheet_row" integer,
+  "id" text,
+  "qb_type" text,
+  "qb_id" text,
+  "sync_token" text,
+  "date" text,
+  "bank_account" text,
+  "payee" text,
+  "text" text,
+  "amount" double precision,
+  "direction" text,
+  "from_account" text,
+  "suggested_account_id" text,
+  "suggested_account" text,
+  "confidence" text,
+  "source" text,
+  "reason" text,
+  "status" text,
+  "final_account_id" text,
+  "final_account" text,
+  "error" text,
+  "created_at" text,
+  "suggested_at" text,
+  "decided_by" text,
+  "decided_at" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "qb_transactions_identity" on "qb_transactions" ("id");
+
+create table if not exists "qb_category_history" (
+  "_sheet_row" integer,
+  "id" text,
+  "qb_type" text,
+  "date" text,
+  "bank_account" text,
+  "payee" text,
+  "text" text,
+  "amount" double precision,
+  "direction" text,
+  "account_id" text,
+  "account" text,
+  "source" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "qb_category_history_identity" on "qb_category_history" ("id");
+`,
+  },
 ];
