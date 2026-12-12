@@ -836,3 +836,11 @@ td.overridden-cell { background: #fff4c2; }
 .qb-report .qb-total th, .qb-report .qb-total td { font-weight: 600; border-top: 1px solid var(--line); }
 .qb-report .qb-key th, .qb-report .qb-key td { font-weight: 700; background: #f6f6f7; }
 .qb-report td.neg { color: var(--red); }
+
+/* PO details card: every field is label on top, input, then a hint; tops line up (Brent, 2026-12-11). */
+.po-details { align-items: flex-start; gap: 12px 20px; }
+.po-details > label, .po-details .arrival { width: 220px; max-width: none; }
+.po-details > label input, .po-details .arrival input, .po-details .arrival-calc { width: 100%; box-sizing: border-box; min-height: 38px; }
+.po-details .arrival-label { line-height: 1.4; }
+.po-details > button[type="submit"] { margin-top: 22px; min-height: 38px; }
+.po-details > .ok, .po-details > .fail { flex-basis: 100%; margin: 0; }
