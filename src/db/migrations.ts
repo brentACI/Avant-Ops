@@ -524,4 +524,14 @@ create table if not exists "fulfillment_charges" (
 create index if not exists "fulfillment_charges_identity" on "fulfillment_charges" ("id");
 `,
   },
+  {
+    id: "0012_po_freeze",
+    sql: `
+alter table "po_lines" add column if not exists "ordered_date" text;
+alter table "po_lines" add column if not exists "expected_at_order" text;
+alter table "po_lines" add column if not exists "lead_time_at_order" double precision;
+alter table "po_lines" add column if not exists "unit_cost_at_order" double precision;
+alter table "po_lines" add column if not exists "first_received_date" text;
+`,
+  },
 ];

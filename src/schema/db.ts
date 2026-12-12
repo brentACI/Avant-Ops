@@ -114,6 +114,13 @@ export const poLines: TableSchema = {
     { key: "receivedDate", header: "Last Received Date", type: "date", addedLater: true },
     // The ShipHero purchase order these US warehouse units were sent to (roadmap 20). Set once; blocks a second send.
     { key: "shipheroPo", header: "ShipHero PO", type: "string", addedLater: true },
+    // Frozen when the line turns Ordered (Brent, 2026-12-11: "everything should just freeze"), so later
+    // product changes (lead time, cost) never rewrite what was ordered. For expected-vs-actual lead time.
+    { key: "orderedDate", header: "Ordered Date", type: "date", addedLater: true },
+    { key: "expectedAtOrder", header: "Expected Arrival (at order)", type: "date", addedLater: true },
+    { key: "leadTimeAtOrder", header: "Lead Time at Order (days)", type: "number", addedLater: true },
+    { key: "unitCostAtOrder", header: "Unit Cost at Order (USD)", type: "number", addedLater: true },
+    { key: "firstReceivedDate", header: "First Received Date", type: "date", addedLater: true },
   ],
 };
 

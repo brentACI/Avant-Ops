@@ -75,8 +75,9 @@ describe("supplierLines", () => {
 });
 
 describe("PO-level fields", () => {
-  it("open lines follow their product's lead time; closed lines keep theirs", () => {
+  it("planned lines follow their product's lead time; ordered (frozen) and closed lines keep theirs", () => {
     const lines = [
+      { values: { sku: "1001", status: "Quote Requested", leadTimeDays: 45 } },
       { values: { sku: "1001", status: "Ordered", leadTimeDays: 45 } },
       { values: { sku: "1001", status: "Closed", leadTimeDays: 45 } },
       { values: { sku: "1004", status: "Draft", leadTimeDays: 120 } },
@@ -108,5 +109,20 @@ describe("splitShipping", () => {
     expect(shares).toEqual([33.33, 66.67]);
     expect(splitShipping(10, [{ usQty: 0 }, { usQty: 0 }])).toEqual([5, 5]);
     expect(splitShipping(0, [{ usQty: 1, unitCost: 1 }])).toEqual([0]);
+  });
+});
+
+describe("freeze on order", () => {
+  it("freezes order date, expected arrival, lead time and cost once, and measures actual lead", async () => {
+    const { freezeOnOrder, actualLead, lineTotals, leadTimeFixes } = await import("@/lib/po");
+    const v = { status: "Draft", dateCreated: "2026-11-01", leadTimeDays: 45, unitCost: 2.5, usQty: 10 };
+    const f = freezeOnOrder(v, "2026-11-10");
+    expect(f).toEqual({ orderedDate: "2026-11-10", expectedAtOrder: "2026-12-25", leadTimeAtOrder: 45, unitCostAtOrder: 2.5 });
+    const ordered = { ...v, ...f, status: "Ordered" };
+    expect(freezeOnOrder(ordered, "2026-12-01")).toEqual({});
+    // A later product lead time change no longer reaches the ordered line...
+    expect(leadTimeFixes([{ values: { ...ordered, sku: "1001" } }], [{ sku: "1001", leadTimeDays: 90 }])).toEqual([]);
+    expect(lineTotals({ ...ordered, leadTimeDays: 90 }).expectedArrival).toBe("2026-12-25");
+    expect(actualLead({ ...ordered, firstReceivedDate: "2026-12-30" })).toEqual({ days: 50, lateBy: 5 });
   });
 });
