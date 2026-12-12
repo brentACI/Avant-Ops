@@ -125,23 +125,7 @@ export function readDetailFile(name: string, data: Buffer): DetailFile | null {
       billNumber ||= str(r["Bill # (bill)"]);
       const cat = str(r["Category (charge)"]).toLowerCase();
       const fee = str(r["Fee (charge)"]);
-      const f = fee.toLowerCase();
-      const category: ChargeCategory =
-        cat === "order"
-          ? /postage|label|shipping/.test(f)
-            ? "Postage"
-            : /pick|pack(?!aging)/.test(f)
-              ? "Pick & pack"
-              : "Packaging" // boxes, inserts, order value charges
-          : cat === "return" || /return/.test(f)
-            ? "Returns"
-            : cat === "storage"
-              ? "Storage"
-              : /receiv|po |inbound|pallet/.test(f)
-                ? "Inbound"
-                : cat === "recurring"
-                  ? "Account fees"
-                  : "Other";
+      const category = usBillCategory(cat, fee);
       add({
         date: excelDate(r["Date (charge)"]),
         category,
@@ -156,6 +140,26 @@ export function readDetailFile(name: string, data: Buffer): DetailFile | null {
     return { kind: "us-bill", charges, billNumber, total: r2(charges.reduce((s, c) => s + c.amount, 0)) };
   }
   return null;
+}
+
+/** OTW (ShipHero) charge category ("order", "return", "storage", "recurring", …) and fee name → bucket. */
+export function usBillCategory(cat: string, fee: string): ChargeCategory {
+  const f = fee.toLowerCase();
+  return cat === "order"
+    ? /postage|label|shipping/.test(f)
+      ? "Postage"
+      : /pick|pack(?!aging)/.test(f)
+        ? "Pick & pack"
+        : "Packaging" // boxes, inserts, order value charges
+    : cat === "return" || /return/.test(f)
+      ? "Returns"
+      : cat === "storage"
+        ? "Storage"
+        : /receiv|po |inbound|pallet/.test(f)
+          ? "Inbound"
+          : cat === "recurring"
+            ? "Account fees"
+            : "Other";
 }
 
 /** Puts an invoice line (the invoice itself, not a detail file) in a bucket. */

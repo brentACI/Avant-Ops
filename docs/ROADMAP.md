@@ -239,6 +239,13 @@ Replaces the "Winter 2026 Shop Outreach List" sheet (`1ELpDz2-…`, owned by the
   FedEx DDP cost) into **"Fulfillment Charges"**, one row per charge with the Shopify order number.
 - **US:** OTW's weekly Bill.com bill emails; the CSV has every charge of the week by order (setting
   fulfillment.usQuery).
+- **US, emailed CSVs (shipped 2026-12-12):** OTW bills on its own platform but will email fulfillment data
+  CSVs (no sample yet). The same job reads any CSV/XLSX from otwshipping.com (setting fulfillment.usCsvQuery),
+  maps columns by header name (amount or price × qty, order #, date, fee, category, country, invoice #),
+  imports each file once and skips charges already in from a Bill.com bill (same order, date, amount). A file
+  it can't map fails the job (Settings badge, one alert email) with its sender and headers, and stays in
+  Gmail to retry; non-billing files go on fulfillment.usCsvIgnore. When the first real file arrives, check
+  the job log's column mapping.
 
 **Finance → Fulfillment costs** (both warehouses, by year): headline **shipping cost deficit** = (shipping +
 duties collected − fulfillment cost) ÷ gross sales, cost per order, collected ÷ cost, and **% of shipped orders

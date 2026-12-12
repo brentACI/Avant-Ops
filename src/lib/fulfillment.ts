@@ -104,7 +104,7 @@ export interface MailFile {
 export interface InvoiceMail {
   search(query: string, max: number): Promise<string[]>;
   /** Message ids in a thread. */
-  thread(threadId: string): Promise<{ id: string }[]>;
+  thread(threadId: string): Promise<{ id: string; from?: string; subject?: string }[]>;
   files(messageId: string): Promise<MailFile[]>;
 }
 
