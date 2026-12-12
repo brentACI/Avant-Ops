@@ -37,6 +37,15 @@ export function SessionTimer() {
     const tick = setInterval(() => {
       if (document.visibilityState !== "visible") return;
       const n = Date.now();
+      // A tab left in the background (or a laptop asleep) for 30+ minutes starts a new session when it's
+      // looked at again, instead of counting the whole night. SEEN is shared by every HQ tab.
+      if (n - (Number(localStorage.getItem(SEEN)) || n) > IDLE_MS) {
+        localStorage.setItem(START, String(n));
+        setStart(n);
+      } else {
+        const shared = Number(localStorage.getItem(START)) || 0;
+        if (shared) setStart(shared); // another tab started a new session
+      }
       setNow(n);
       localStorage.setItem(SEEN, String(n));
     }, 1000);
