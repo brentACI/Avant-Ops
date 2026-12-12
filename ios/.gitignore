@@ -1,0 +1,9 @@
+# Made by XcodeGen from project.yml (cd ios && xcodegen generate)
+*.xcodeproj/
+AvantHQ/Info.plist
+AvantHQ/AvantHQ.entitlements
+Share/Info.plist
+Share/AvantHQShare.entitlements
+build/
+DerivedData/
+*.p8
