@@ -11,6 +11,7 @@ import type { ShopifyClient } from "../shopify";
 import { syncInventory } from "./sync-inventory";
 import { dailyReportJob, monthlyReportDone, monthlyReportJob, weeklyReportJob } from "./report";
 import { trackSamples } from "./sales-samples";
+import { marketingReminder } from "./marketing-reminder";
 import { syncWholesale } from "./wholesale-sync";
 import { vatDone, vatExportJob } from "./vat-export";
 import type { CsMail } from "../cs/gmail";
@@ -93,6 +94,11 @@ export const JOBS = {
     schedule: "Every morning (in the morning run)",
     text: "Checks each wholesale sample order in Shopify; when one is delivered, the shop's follow-up email comes due on the Wholesale tab.",
   },
+  "marketing-reminder": {
+    title: "Marketing week reminder",
+    schedule: "Monday and Wednesday mornings (in the morning run)",
+    text: "Emails everyone with the Marketing role when last week's numbers are waiting: Monday when the week opens, Wednesday (due 4 pm) if still not submitted. Run now sends it any day weeks are waiting.",
+  },
   "vat-export": {
     title: "Monthly VAT export",
     schedule: "Mornings, until last month's CSV has been emailed",
@@ -156,7 +162,7 @@ export async function lastBackupAt(db: SheetsDb): Promise<string | null> {
   return runs.map((v) => String(v.startedAt)).sort().pop() ?? null;
 }
 
-async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promise<string> {
+async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorning = false): Promise<string> {
   switch (name) {
     case "sync-inventory":
       return syncInventory(deps.db, deps.shopify());
@@ -172,6 +178,11 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps): Promis
       return syncWholesale(deps.db, deps.shopify());
     case "sales-samples":
       return trackSamples(deps.db, deps.shopify());
+    case "marketing-reminder": {
+      const [{ todayIso }, { reportTimeZone }] = await Promise.all([import("../forms"), import("../reports")]);
+      if (!deps.mailer) return "Email isn't set up (MAIL_FROM), so no reminder was sent.";
+      return marketingReminder(deps.db, deps.mailer, todayIso(reportTimeZone()), { force: !inMorning, appUrl: process.env.APP_URL });
+    }
     case "vat-export":
       return vatExportJob(deps.db, deps.shopify(), deps.mailer);
     case "db-mirror": {
@@ -233,7 +244,7 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
   try {
     if (name === "morning") {
       const parts: string[] = [];
-      const steps: Exclude<JobName, "morning">[] = ["sync-inventory", "daily-report", "sync-wholesale", "sales-samples"];
+      const steps: Exclude<JobName, "morning">[] = ["sync-inventory", "daily-report", "sync-wholesale", "sales-samples", "marketing-reminder"];
       // Only when ShipHero tokens are pasted (a POs-only, read-only check there).
       const { shipheroConfigured } = await import("../shiphero");
       if (deps.shiphero || (await shipheroConfigured().catch(() => false))) steps.push("shiphero-po-sync");
@@ -248,7 +259,7 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
       if (deps.backupStore && backupDue(await lastBackupAt(deps.db).catch(() => null), new Date())) steps.push("backup");
       for (const step of steps) {
         try {
-          parts.push(await runOnce(step, deps));
+          parts.push(await runOnce(step, deps, true));
         } catch (e) {
           ok = false;
           parts.push(`${JOBS[step].title} failed: ${e instanceof Error ? e.message : String(e)}`);
