@@ -41,7 +41,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </header>
         <UpdateBar />
         <UndoListener />
-        <DraftKeeper />
+        <Suspense fallback={null}>
+          <DraftKeeper />
+        </Suspense>
         <BusyGuard />
         <main className="content">{children}</main>
         <Suspense fallback={null}>
