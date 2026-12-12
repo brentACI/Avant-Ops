@@ -34,6 +34,9 @@ export interface Bill {
   draftedAt: string;
   draftedBy: string;
   paidAt: string;
+  /** Royalty bills: the reconciliation text (page 2 of the statement). */
+  detail: string;
+  notifiedAt: string;
   record?: SheetRecord;
 }
 
@@ -66,6 +69,8 @@ export function toBill(r: SheetRecord): Bill {
     draftedAt: s(v.draftedAt),
     draftedBy: s(v.draftedBy),
     paidAt: s(v.paidAt),
+    detail: s(v.detail),
+    notifiedAt: s(v.notifiedAt),
     record: r,
   };
 }

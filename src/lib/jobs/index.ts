@@ -129,8 +129,13 @@ export const JOBS = {
     schedule: "Daily, 4:00 AM",
     text: "Adds a bill for any 3PL NL invoice that doesn't have one yet, then reads each Wise draft's status: paid ones are marked Paid (a PO deposit or balance also goes on the PO timeline), cancelled ones go back to To pay. Read only in Wise; it never pays anything.",
   },
+  royalties: {
+    title: "Monthly royalties",
+    schedule: "Daily, 4:00 AM (works once per month)",
+    text: "After a month ends, works out each license deal's royalty for that month (Finance → Licensing) and adds it to Invoices to pay with the reconciliation. Read only in Shopify.",
+  },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, Wise check, VAT, monthly report draft, database copy, backup when due)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, royalties, Wise check, VAT, monthly report draft, database copy, backup when due)",
     schedule: "Daily, 4:00 AM",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -161,6 +166,8 @@ export interface JobDeps {
   readPdf?: (system: string, prompt: string, pdf: Buffer) => Promise<unknown>;
   /** Wise (Finance → Invoices & payments): null when no token is pasted. Reads and drafts only. */
   wise?: () => Promise<{ client: import("../wise").WiseClient } | null>;
+  /** The po@ mailbox (never support@), for royalty statements. Null until PO_MAIL_FROM is set. */
+  poMailer?: Mailer | null;
 }
 
 /** When the last backup was saved, from the Job Runs log (it can run alone or inside the morning run). */
@@ -239,7 +246,14 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
       const head = added ? `Added ${added} 3PL NL invoice${added === 1 ? "" : "s"} to Invoices to pay.` : "";
       const wise = deps.wise ? await deps.wise() : null;
       if (!wise) return `${head} Wise isn't connected (no API token), so drafts weren't checked.`.trim();
-      return `${head} ${await refreshFromWise(deps.db, wise.client, "wise@hq")}`.trim();
+      const checked = await refreshFromWise(deps.db, wise.client, "wise@hq");
+      const { sendRoyaltyStatements } = await import("../royalties");
+      const sent = await sendRoyaltyStatements(deps.db, deps.poMailer ?? null, (await rs(deps.db)).values);
+      return `${head} ${checked} ${sent}`.trim();
+    }
+    case "royalties": {
+      const [{ monthlyRoyalties }, { todayIso }, { reportTimeZone }] = await Promise.all([import("../royalties"), import("../forms"), import("../reports")]);
+      return monthlyRoyalties(deps.db, deps.shopify(), todayIso(reportTimeZone()));
     }
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
@@ -267,7 +281,7 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
       if (deps.shiphero || (await shipheroConfigured().catch(() => false))) steps.push("shiphero-po-sync");
       if (deps.deskMail) steps.push("import-3pl-invoices");
       // After the invoice import, so new invoices are bills before the Wise check.
-      steps.push("wise-sync");
+      steps.push("royalties", "wise-sync");
       if (!(await vatDone(deps.db).catch(() => true))) steps.push("vat-export");
       if (!(await monthlyReportDone(deps.db).catch(() => true))) steps.push("monthly-report");
       // Last, so the copy has this morning's sync and sample updates.

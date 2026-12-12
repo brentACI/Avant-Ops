@@ -633,4 +633,11 @@ create table if not exists "license_deals" (
 create index if not exists "license_deals_identity" on "license_deals" ("id");
 `,
   },
+  {
+    id: "0020_bill_statements",
+    sql: `
+alter table "bills" add column if not exists "detail" text;
+alter table "bills" add column if not exists "notified_at" text;
+`,
+  },
 ];

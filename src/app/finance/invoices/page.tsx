@@ -100,7 +100,8 @@ async function Invoices() {
                     <tr key={b.id}>
                       <td className="wrap">{b.payee}</td>
                       <td className="wrap">
-                        {b.invoiceNumber ? `Invoice ${b.invoiceNumber}` : b.poNumber ? <>{canPo ? <Link className="po-link" href={`/po/${encodeURIComponent(b.poNumber)}`}>PO {b.poNumber}</Link> : `PO ${b.poNumber}`} {b.kind === "PO deposit" ? "deposit" : "balance"}</> : b.kind}
+                        {b.invoiceNumber ? (b.kind === "Royalty" ? b.invoiceNumber : `Invoice ${b.invoiceNumber}`) : b.poNumber ? <>{canPo ? <Link className="po-link" href={`/po/${encodeURIComponent(b.poNumber)}`}>PO {b.poNumber}</Link> : `PO ${b.poNumber}`} {b.kind === "PO deposit" ? "deposit" : "balance"}</> : b.kind}
+                        {b.kind === "Royalty" && b.detail ? <> · <a className="plain-link small" href={`/finance/invoices/statement/${encodeURIComponent(b.id)}`} target="_blank" rel="noreferrer">Statement PDF</a></> : null}
                         {b.note && <div className="small cell-warn">{b.note}</div>}
                       </td>
                       <td>{b.invoiceDate}</td>
@@ -214,7 +215,11 @@ async function Invoices() {
               {closed.map((b) => (
                 <tr key={b.id}>
                   <td className="wrap">{b.payee}</td>
-                  <td>{b.invoiceNumber ? `Invoice ${b.invoiceNumber}` : b.poNumber ? `PO ${b.poNumber} ${b.kind === "PO deposit" ? "deposit" : "balance"}` : b.kind}</td>
+                  <td>
+                    {b.invoiceNumber ? (b.kind === "Royalty" ? b.invoiceNumber : `Invoice ${b.invoiceNumber}`) : b.poNumber ? `PO ${b.poNumber} ${b.kind === "PO deposit" ? "deposit" : "balance"}` : b.kind}
+                    {b.kind === "Royalty" && b.detail ? <> · <a className="plain-link small" href={`/finance/invoices/statement/${encodeURIComponent(b.id)}`} target="_blank" rel="noreferrer">Statement PDF</a></> : null}
+                    {b.kind === "Royalty" && b.notifiedAt ? <span className="muted small"> · statement emailed {b.notifiedAt.slice(0, 10)}</span> : null}
+                  </td>
                   <td>{b.invoiceDate}</td>
                   <td className="num">{money(b.amount, b.currency)}</td>
                   <td>{b.status}{b.paidAt ? ` ${b.paidAt.slice(0, 10)}` : ""}{b.wiseTransfer && wise ? <> · <a className="plain-link" href={wiseTransferUrl(wise.env, b.wiseTransfer)} target="_blank" rel="noreferrer">Wise ↗</a></> : null}</td>

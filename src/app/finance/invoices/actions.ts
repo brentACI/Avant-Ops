@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { getCurrentUser } from "@/lib/user";
 import { getDb } from "@/lib/sheets";
-import { getWise } from "@/lib/services";
+import { getPoMailer, getWise } from "@/lib/services";
+import { sendRoyaltyStatements } from "@/lib/royalties";
 import { readSettings, saveRecord, setSetting } from "@/lib/records";
 import { bills, poLines, vendors } from "@/schema/db";
 import { cancelBillDraft, draftBill, label, poBill, readBills, refreshFromWise, backfillNlBills, type Bill } from "@/lib/bills";
@@ -138,8 +139,9 @@ export async function checkWiseAction(): Promise<PayResult> {
     const added = await backfillNlBills(db, (await readSettings(db)).values["wise.nlPayee"] || "3PL Service Netherlands B.V.");
     const w = await getWise();
     const wise = w ? await refreshFromWise(db, w.client, user.email) : NO_WISE;
+    const sent = w ? await sendRoyaltyStatements(db, getPoMailer().mailer, (await readSettings(db)).values) : "";
     refresh();
-    return { ok: true, message: `${added ? `Added ${added} 3PL NL invoice${added === 1 ? "" : "s"}. ` : ""}${wise}` };
+    return { ok: true, message: `${added ? `Added ${added} 3PL NL invoice${added === 1 ? "" : "s"}. ` : ""}${wise}${sent ? ` ${sent}` : ""}` };
   } catch (e) {
     return { ok: false, message: msg(e) };
   }
