@@ -292,7 +292,18 @@ PO number and date, the vendor if a ShipHero vendor has the same name, and the w
 ShipHero warehouse, or the account's only one). The ShipHero PO id is saved on each line and blocks a
 second send. **Light touch (Brent, important):** the only write is `purchase_order_create`; no product,
 vendor or inventory data is ever written, and a test fails if any other ShipHero mutation appears.
-Not yet: syncing edits/cancels and reading received quantities back.
+Not yet: syncing edits/cancels.
+
+**Shipped (2026-12-12): instant receipts.** ShipHero's "PO Update" webhook calls
+`/api/shiphero/webhook` on the connector service (public, outside IAP) whenever a PO changes. Every call
+must carry ShipHero's HMAC-SHA256 signature (secret saved by Settings → Connections → *Turn on instant
+receipts*, which registers the webhook). HQ never trusts the payload's numbers: it re-reads that PO from the
+ShipHero API and applies it with the morning sync's code (US units received, Received lines, tracking on the
+timeline). Duplicate deliveries are skipped, updates for one PO run one at a time, and a failure answers 503
+so ShipHero retries; the morning sync stays as the catch-up. Changes and failures are logged in Job Runs
+(ShipHero PO sync, trigger "ShipHero webhook"); the ShipHero status card shows whether instant receipts are on
+and healthy. The only ShipHero writes remain `purchase_order_create` plus `webhook_create`/`webhook_delete`
+for this one webhook, and the mutation test enforces that list.
 
 
 When a PO is Ordered (or on a "Send to ShipHero" button), the app creates the matching purchase order
@@ -367,7 +378,8 @@ Ready, Balance paid, Shipped (tracking), Received, plus dated **notes** with who
 vendor** sends the PO as an HTML email from the app's mailbox, signed by the sender, with the reply
 checklist (confirm qty and price, ready date, proforma invoice, tracking), and logs Sent. Late steps show
 on the PO (no confirmation after 3 days, ready date passed with no shipment). **ShipHero PO sync** (morning
-run + "Check ShipHero now", read only) records US units received, Received lines, and tracking.
+run + "Check ShipHero now", read only, plus instant updates from ShipHero's webhook since 2026-12-12) records
+US units received, Received lines, and tracking.
 Next: Claude reads vendor replies and proposes timeline and line updates; nudge emails.
 
 

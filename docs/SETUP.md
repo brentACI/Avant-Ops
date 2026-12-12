@@ -344,3 +344,16 @@ Edit the master deck to change every new set of production specifications. Keep 
 fields in double braces: `{{productName}}`, `{{sku}}`, `{{skuList}}`, `{{upc}}`, `{{upcList}}`,
 `{{caseQty}}`, `{{caseBarcode}}`, `{{countryOfOrigin}}`, `{{hsCode}}`, `{{vendor}}`, `{{vendorContact}}`,
 `{{vendorEmail}}`, `{{vendorPhone}}`, `{{vendorAddress}}`, `{{vendorAddressChinese}}`, `{{author}}`, `{{date}}`.
+
+## 16. ShipHero instant receipts (PO Update webhook)
+
+ShipHero can't get through IAP, so it calls the connector service from §12:
+`https://avant-hq-connector-1099317411441.us-west1.run.app/api/shiphero/webhook` (override with
+`SHIPHERO_WEBHOOK_URL` on the avant-ops service). Only that path, plus the connector's own, answers there, and
+every call must carry ShipHero's signature.
+
+One time, after the ShipHero tokens are saved: Settings → Connections → **Turn on instant receipts**. It
+registers the "PO Update" webhook in ShipHero and saves the signing secret ShipHero shows once (Secret Manager,
+`shiphero-webhook-secret`). Clicking it again replaces the webhook and the secret; **Turn off** removes it.
+The ShipHero card on the same page turns yellow if the webhook is missing, points elsewhere, or ShipHero marks
+it unhealthy. Needs the connector service from §12 to exist.
