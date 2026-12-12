@@ -880,3 +880,5 @@ html[data-busy] .busy-bar { opacity: 1; }
 .link-button:hover { text-decoration: underline dotted; }
 .launch-pick-edit { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; flex-wrap: wrap; }
 .launch-pick-edit input[type="date"] { width: auto; padding: 2px 6px; }
+.grid td.mk-mid, .grid td.mk-roas.mk-mid { color: #a07800; }
+.mk-mid-text { color: #a07800; }
