@@ -50,7 +50,7 @@ export async function QbReport({ kind }: { kind: "pl" | "bs" }) {
       {report.rows.length === 0 ? (
         <p className="card muted">QuickBooks returned an empty report.</p>
       ) : (
-        <div className="table-scroll">
+        <div className="qb-scroll">
           <table className="grid qb-report">
             <thead>
               <tr>
@@ -63,7 +63,7 @@ export async function QbReport({ kind }: { kind: "pl" | "bs" }) {
             <tbody>
               {report.rows.map((r, i) => (
                 <tr key={i} className={`qb-${r.kind}${r.key ? " qb-key" : ""}`}>
-                  <th scope="row" style={{ paddingLeft: `${8 + r.depth * 16}px` }}>{r.label}</th>
+                  <th scope="row" style={{ paddingLeft: `${6 + r.depth * 10}px` }}>{r.label}</th>
                   {report.columns.map((_, j) => (
                     <td key={j} className={`num${(r.amounts[j] ?? 0) < 0 ? " neg" : ""}`}>{fmt(r.amounts[j] ?? null)}</td>
                   ))}
