@@ -1,8 +1,8 @@
 import { io } from "next/cache";
-import { folderIdOf, pickSpec, staleSpec, type FamilyDocs } from "@/lib/production-docs";
+import { folderIdOf, latestPublished, pickSpec, staleSpec, type FamilyDocs } from "@/lib/production-docs";
 import { cachedFamilyDocs } from "@/lib/docs-cache";
 import { SetUpDocsButton } from "./SetUpDocsButton";
-import { CreateSpecsButton } from "./CreateSpecsButton";
+import { SpecsVersions } from "./SpecsVersions";
 
 const demo = () => process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production";
 
@@ -23,19 +23,15 @@ export async function ProductFiles({ sku, family, folderSetting, log, canEdit }:
     return <section className="card"><h2>Production documents</h2><p className="error">{e instanceof Error ? e.message : String(e)}</p></section>;
   }
   const spec = pickSpec(docs.files);
-  const stale = staleSpec(spec, family, log);
+  const sent = latestPublished(docs.files) ?? spec;
+  const stale = staleSpec(sent, family, log);
   return (
     <section className="card product-files">
       <h2>Production documents {docs.folder && <a className="small" href={docs.folder.url} target="_blank" rel="noreferrer">Open folder ↗</a>}</h2>
-      {!spec && (
-        <p className="cell-warn warn-line">
-          ⚠ No production specifications yet. PO emails attach them automatically once they&apos;re in 01 Specs.
-          {canEdit && " "}{canEdit && <CreateSpecsButton sku={sku} />}
-        </p>
-      )}
+      <SpecsVersions sku={sku} docs={docs} canEdit={canEdit} />
       {stale && (
         <p className="cell-warn warn-line">
-          ⚠ The production specifications ({spec?.name}, last edited {spec?.modified}) may be out of date: {stale.field} on {stale.sku} changed {stale.date}.
+          ⚠ The production specifications ({sent?.name}, {sent?.modified}) may be out of date: {stale.field} on {stale.sku} changed {stale.date}.
         </p>
       )}
       {!docs.folder ? (
@@ -53,7 +49,7 @@ export async function ProductFiles({ sku, family, folderSetting, log, canEdit }:
               <tbody>
                 {docs.files.map((f) => (
                   <tr key={f.id}>
-                    <td><a href={f.url} target="_blank" rel="noreferrer">{f.name}</a>{spec?.id === f.id && <span className="muted small"> · production specifications sent with POs</span>}</td>
+                    <td><a href={f.url} target="_blank" rel="noreferrer">{f.name}</a>{spec?.id === f.id && <span className="muted small"> · live production specifications deck</span>}</td>
                     <td>{kind(f.mimeType)}</td>
                     <td className="small muted">{f.path}</td>
                     <td>{f.modified}</td>

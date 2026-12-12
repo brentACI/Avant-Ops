@@ -139,3 +139,78 @@ describe("create production specifications", () => {
     await expect(createProductionSpecs("root", "1032", "Nano Knife", {}, lister, writer)).rejects.toThrow(/Master Production Specifications/);
   });
 });
+
+describe("published production specifications", () => {
+  const S = "application/vnd.google-apps.presentation";
+  const file = (id: string, name: string, path: string, mimeType = "application/pdf", modified = "2026-12-01") => ({ id, name, mimeType, modified, url: `u/${id}`, path });
+
+  it("reads versions from file names, newest first, and names the next PDF", async () => {
+    const { publishedVersions, publishedName, pickSpec, versionOf } = await import("@/lib/production-docs");
+    const files = [
+      file("live", "Clip Brush Production Specifications", "01 Specs", S),
+      file("p1", "Clip Brush Production Specifications V1.pdf", "01 Specs / Published"),
+      file("p10", "Clip Brush Production Specifications V10.pdf", "01 Specs / Published"),
+      file("p2", "Clip Brush Production Specifications V2.pdf", "01 Specs / Published"),
+    ];
+    expect(publishedVersions(files).map((f) => f.id)).toEqual(["p10", "p2", "p1"]);
+    expect(pickSpec(files)?.id).toBe("live");
+    expect(versionOf("Flip-Stop Production Specifications V4")).toBe(4);
+    expect(publishedName("Flip-Stop Production Specifications V4", 5)).toBe("Flip-Stop Production Specifications V5.pdf");
+    expect(publishedName("Slide-Cinch Production Specifications V2 - D67K9TP8ZDP", 3)).toBe("Slide-Cinch Production Specifications - D67K9TP8ZDP V3.pdf");
+  });
+
+  const deck = (cover: string, logRows: string[][] | null) => ({
+    slides: [
+      { objectId: "cover", pageElements: [{ objectId: "t", shape: { text: { textElements: [{ textRun: { content: cover } }] } } }] },
+      ...(logRows
+        ? [{ objectId: "s2", pageElements: [{ objectId: "log", table: { columns: 4, tableRows: logRows.map((r) => ({ tableCells: r.map((c) => ({ text: { textElements: [{ textRun: { content: c } }] } })) })) } }] }]
+        : []),
+    ],
+  });
+
+  it("stamps the next version and date on the cover and adds a revision log row", async () => {
+    const { readDeck, publishRequests } = await import("@/lib/production-docs");
+    const info = readDeck(deck("Clip Brush\nProduction Specifications V2\nSKU: 1026\nbrent@x.com\n10/12/2026\n", [["Version", "Date", "Changes", "By"], ["V2", "10/12/2026", "Wire gate", "b"]]));
+    expect(info.version).toBe(2);
+    expect(info.coverDate).toBe("10/12/2026");
+    const reqs = publishRequests(info, 3, "New screw", "brent@x.com", "2026-12-11") as Record<string, unknown>[];
+    expect(reqs[0]).toEqual({ replaceAllText: { containsText: { text: "Production Specifications V2", matchCase: true }, replaceText: "Production Specifications V3", pageObjectIds: ["cover"] } });
+    expect(reqs[1]).toMatchObject({ replaceAllText: { replaceText: "12/11/2026" } });
+    expect(reqs[2]).toMatchObject({ insertTableRows: { tableObjectId: "log", cellLocation: { rowIndex: 1 }, insertBelow: false } });
+    expect(reqs.slice(3).map((r) => (r.insertText as { text: string }).text)).toEqual(["V3", "12/11/2026", "New screw", "brent@x.com"]);
+  });
+
+  it("publishes the first version as the cover's number, then counts up; PO emails attach the newest", async () => {
+    const { publishSpecs, specAttachments } = await import("@/lib/production-docs");
+    const tree = new Map<string, { id: string; name: string; mimeType: string; modifiedTime: string; webViewLink: string }[]>([
+      ["root", [{ id: "fam", name: "1026 Clip Brush", mimeType: F, modifiedTime: "2026-12-01T00:00:00Z", webViewLink: "u" }]],
+      ["fam", [{ id: "specs", name: "01 Specs", mimeType: F, modifiedTime: "2026-12-01T00:00:00Z", webViewLink: "u" }]],
+      ["specs", [{ id: "live", name: "Clip Brush Production Specifications", mimeType: S, modifiedTime: "2026-12-01T00:00:00Z", webViewLink: "u/live" }]],
+    ]);
+    let n = 0;
+    const writer = {
+      async createFolder(parent: string, name: string) {
+        const id = `d${++n}`;
+        tree.set(parent, [...(tree.get(parent) ?? []), { id, name, mimeType: F, modifiedTime: "2026-12-02T00:00:00Z", webViewLink: "u" }]);
+        tree.set(id, []);
+        return { id, url: "u" };
+      },
+      async upload(parent: string, name: string) {
+        tree.set(parent, [...(tree.get(parent) ?? []), { id: `f${++n}`, name, mimeType: "application/pdf", modifiedTime: "2026-12-02T00:00:00Z", webViewLink: "u" }]);
+      },
+    };
+    const updates: object[][] = [];
+    let cover = "Clip Brush\nProduction Specifications V1\n12/1/2026";
+    const slides = { get: async () => deck(cover, null), batchUpdate: async (_id: string, r: object[]) => { updates.push(r); cover = "Clip Brush\nProduction Specifications V2\n12/2/2026"; } };
+    const lister: ListChildren = async (id) => tree.get(id) ?? [];
+    const deps = { slides, fetchPdf: async () => Buffer.from("%PDF"), writer };
+    const first = await publishSpecs("root", "1026", "", "b", "2026-12-01", lister, deps);
+    expect(first).toEqual({ version: 1, name: "Clip Brush Production Specifications V1.pdf" });
+    await expect(publishSpecs("root", "1026", "", "b", "2026-12-02", lister, deps)).rejects.toThrow(/what changed/);
+    const second = await publishSpecs("root", "1026", "Longer bristles", "b", "2026-12-02", lister, deps);
+    expect(second.version).toBe(2);
+    const att = await specAttachments("root", ["1026"], lister, async () => Buffer.from("%PDF"));
+    expect(att.attachments.map((a) => a.filename)).toEqual(["Clip Brush Production Specifications V2.pdf"]);
+    expect(att.unpublished).toEqual([]);
+  });
+});

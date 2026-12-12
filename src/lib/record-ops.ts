@@ -14,7 +14,7 @@ import { nextIssueId } from "@/lib/issues";
 import { slugify } from "@/lib/migrate";
 import { syncLeadTimes } from "@/lib/po-sync";
 import { readSettings, saveRecord, validateNew } from "@/lib/records";
-import { createProductionSpecs, driveLister, driveWriter, ensureFamilyFolder, folderIdOf, specFields, specsWriter } from "@/lib/production-docs";
+import { createProductionSpecs, driveLister, drivePdfFetcher, driveWriter, ensureFamilyFolder, folderIdOf, publishSpecs, slidesApi, specFields, specsWriter } from "@/lib/production-docs";
 import { skuFamily } from "@/lib/product-notes";
 import { EDITABLE_TABLES, type EditableTableKey } from "@/lib/editable";
 import type { SheetsDb } from "@/lib/sheets";
@@ -148,4 +148,12 @@ export async function createSpecsFor(db: SheetsDb, sku: string, author: string) 
   const vendor = vendorName ? ((await db.readTable(vendors)).find((r) => String(r.values.name ?? "").trim() === vendorName)?.values ?? null) : null;
   const fields = specFields(product, all.filter((p) => skuFamily(String(p.sku ?? "")) === family), vendor, author, todayIso());
   return createProductionSpecs(root, family, String(product.name ?? sku), fields, driveLister(), specsWriter());
+}
+
+/** "Publish new version": stamps the next V on the family's live deck and saves the PDF to 01 Specs/Published. */
+export async function publishSpecsFor(db: SheetsDb, sku: string, note: string, author: string) {
+  const { values: settings } = await readSettings(db);
+  const root = folderIdOf(settings["products.docsFolder"] ?? "");
+  if (!root) throw new Error("Set the Production Documents folder in Settings → Products first.");
+  return publishSpecs(root, skuFamily(sku), note, author, todayIso(), driveLister(), { slides: slidesApi(), fetchPdf: drivePdfFetcher(), writer: driveWriter() });
 }

@@ -337,6 +337,9 @@ The product page's "Create production specifications" copies the **Master Produc
 gcloud services enable slides.googleapis.com --project avant-ops
 ```
 
+"Publish V#" uses the same API to stamp the version on the cover, and saves the PDF in the family's
+01 Specs/Published.
+
 Edit the master deck to change every new set of production specifications. Keep its name, and keep the
 fields in double braces: `{{productName}}`, `{{sku}}`, `{{skuList}}`, `{{upc}}`, `{{upcList}}`,
 `{{caseQty}}`, `{{caseBarcode}}`, `{{countryOfOrigin}}`, `{{hsCode}}`, `{{vendor}}`, `{{vendorContact}}`,
