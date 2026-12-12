@@ -45,6 +45,7 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
   const [phoneView, setPhoneView] = useState<"list" | "mail">("list");
   const [syncing, startSync] = useTransition();
   const [syncMsg, setSyncMsg] = useState<ActionResult | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
 
   const open = items.filter((i) => i.status === "open");
   const later = items.filter((i) => i.status === "snoozed").sort((a, b) => a.remindAt.localeCompare(b.remindAt));
@@ -54,7 +55,21 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
   );
   const count = (b: string) => (b === "Later" ? later.length : open.filter((i) => i.bucket === b).length);
   // The picked email, or the first of the tab when nothing (or something gone) is picked.
-  const m = items.find((i) => i.threadId === sel && (rows.some((r) => r.threadId === sel) || i.status !== "open")) ?? rows[0] ?? null;
+  // Only an email in this tab stays picked, so a finished one never sticks (feedback FEAT-202612120034).
+  const m = rows.find((r) => r.threadId === sel) ?? rows[0] ?? null;
+  const left = (["Needs you", "FYI", "Filtered"] as const).filter((b) => b !== tab && count(b) > 0).map((b) => `${count(b)} in ${b}`);
+  const emptyText =
+    tab === "Done" ? "Nothing done yet." : tab === "Later" ? "Nothing snoozed." : open.length === 0 ? "Inbox zero. Nothing waiting." : `Nothing left in ${tab}. Still ${left.join(", ")}.`;
+  // After an email leaves this tab (archived, sent, snoozed, moved), jump to the next one and say what happened.
+  const finished = (subject: string, message: string, leaves: boolean) => {
+    if (leaves && m) {
+      const i = rows.findIndex((r) => r.threadId === m.threadId);
+      const next = rows[i + 1] ?? rows[i - 1] ?? null;
+      setSel(next?.threadId ?? null);
+      setFlash(`✓ Done: ${subject || "(no subject)"}. ${message}`);
+    }
+    router.refresh();
+  };
 
   const sync = () =>
     startSync(async () => {
@@ -91,7 +106,7 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
         <nav className="queue" aria-label="Emails">
           <div className="tabs" role="tablist">
             {TABS.map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setFlash(null); }}>
                 {t}
                 {t !== "Done" && count(t) > 0 ? ` ${count(t)}` : ""}
               </button>
@@ -106,6 +121,7 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
                     aria-current={x.threadId === m?.threadId}
                     onClick={() => {
                       setSel(x.threadId);
+                      setFlash(null);
                       setPhoneView("mail");
                     }}
                   >
@@ -121,7 +137,7 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
                 </li>
               ))
             ) : (
-              <li className="empty">{tab === "Done" ? "Nothing done yet." : tab === "Later" ? "Nothing snoozed." : tab === "Needs you" ? "Nothing needs you. Inbox zero." : "Nothing here."}</li>
+              <li className="empty">{emptyText}</li>
             )}
           </ul>
         </nav>
@@ -130,14 +146,15 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
           <button className="phone-back" onClick={() => setPhoneView("list")}>
             ← All emails ({open.length} open)
           </button>
-          {!m ? <p className="empty">{open.length ? "Pick an email from the queue." : "Inbox zero. Nothing waiting."}</p> : <MailView key={m.threadId} m={m} signedAs={signedAs} onDone={() => router.refresh()} />}
+          {flash && <div className="res ok done-flash" role="status">{flash}</div>}
+          {!m ? <p className="empty">{emptyText}</p> : <MailView key={m.threadId} m={m} signedAs={signedAs} onDone={(msg, leaves) => finished(m.subject, msg, leaves)} />}
         </section>
       </div>
     </div>
   );
 }
 
-function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; onDone: () => void }) {
+function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; onDone: (message: string, leaves: boolean) => void }) {
   const [body, setBody] = useState(m.draft);
   const [busy, setBusy] = useState<string | null>(null);
   const [res, setRes] = useState<Record<string, ActionResult>>({});
@@ -154,7 +171,7 @@ function MailView({ m, signedAs, onDone }: { m: MyGmailRow; signedAs: string; on
     try {
       const r = await fn(fd);
       setRes((x) => ({ ...x, [key]: r }));
-      if (r.ok) onDone();
+      if (r.ok) onDone(r.message, key !== "draft");
     } finally {
       setBusy(null);
       setConfirmSend(false);

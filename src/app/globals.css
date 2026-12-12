@@ -439,6 +439,9 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .dev-note .topic-decision { background: #f8d7da; }
 .dev-edit summary { cursor: pointer; margin-top: 4px; list-style: none; }
 .dev-list td .small { display: block; }
+.draft-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.draft-groups .card { margin: 0; }
+.draft-skus { margin: 0 0 8px; }
 /* "New version is live" bar after a deploy. */
 .update-bar { position: sticky; top: 0; z-index: 50; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 12px; background: var(--charcoal); color: #fff; font-weight: 600; }
 .update-bar button { padding: 4px 14px; }

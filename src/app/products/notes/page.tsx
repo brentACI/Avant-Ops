@@ -8,7 +8,11 @@ import { getDb } from "@/lib/sheets";
 import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import { fmtWhen } from "@/components/ProductNotes";
-import { skuFamily, summarize } from "@/lib/product-notes";
+import { draftLaunchGroups, skuFamily, summarize } from "@/lib/product-notes";
+import { checklistFromSteps, progress } from "@/lib/checklist";
+import { readSettings } from "@/lib/records";
+import { NoteChecklist } from "@/components/NoteChecklist";
+import { tickLaunchItem } from "../actions";
 
 export const metadata: Metadata = { title: "Product Developer Notes" };
 
@@ -30,10 +34,10 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
   const user = await getCurrentUser("products.view");
   if (!user) return <p className="error">You don&apos;t have access to this page. Ask an Avant HQ admin to give you a role that includes it.</p>;
   const all = (await searchParams).show === "all";
-  let productRows: SheetRecord[], noteRows: SheetRecord[];
+  let productRows: SheetRecord[], noteRows: SheetRecord[], settings: Record<string, string>;
   try {
     const db = getDb();
-    [productRows, noteRows] = await Promise.all([db.readTable(products), db.readTableIfExists(productNotes)]);
+    [productRows, noteRows, { values: settings }] = await Promise.all([db.readTable(products), db.readTableIfExists(productNotes), readSettings(db)]);
   } catch (e) {
     return <SheetError error={e} />;
   }
@@ -55,8 +59,45 @@ async function List({ searchParams }: { searchParams: PageProps<"/products/notes
     .filter(([f, v]) => all || summary.has(f) || v.draft)
     .sort(([fa, a], [fb, b]) => (summary.get(fb)?.lastAt ?? "").localeCompare(summary.get(fa)?.lastAt ?? "") || Number(b.draft) - Number(a.draft) || fa.localeCompare(fb));
   const orphans = [...summary.keys()].filter((f) => !families.has(f));
+  const drafts = draftLaunchGroups(productRows.map((r) => r.values), checklistFromSteps(settings["products.launchChecklist"] ?? ""));
+  const canEdit = user.can("products.edit");
+  const draftCount = drafts.reduce((n, g) => n + g.products.length, 0);
   return (
     <>
+      <h2 className="gap-head">In development <span className="pill">{draftCount} draft{draftCount === 1 ? "" : "s"}</span></h2>
+      {drafts.length ? (
+        <div className="draft-groups">
+          {drafts.map((g) => {
+            const p = progress(g.body, null);
+            const lead = g.products[0].sku;
+            return (
+              <div key={g.group || lead} className="card launch-checklist">
+                <h3>
+                  {g.group || `${lead} · ${g.products[0].name}`}{" "}
+                  {p.total > 0 && <span className={`pill ${p.done === p.total ? "pill-closed" : ""}`}>{p.done}/{p.total}</span>}
+                </h3>
+                <p className="small draft-skus">
+                  {g.products.map((x, i) => (
+                    <span key={x.sku}>{i ? " · " : ""}<Link className="plain-link" href={`/products/${encodeURIComponent(x.sku)}`} title={x.name}>{g.group ? `${x.sku} ${x.name}` : "Open product"}</Link></span>
+                  ))}
+                </p>
+                {p.total === 0 ? (
+                  <p className="muted small">No launch steps yet. Add them in Settings → Products.</p>
+                ) : canEdit ? (
+                  <NoteChecklist id={lead} body={g.body} period={null} action={tickLaunchItem} />
+                ) : (
+                  <ul className="checklist">{g.body.split("\n").map((l, i) => <li key={i}>{l.replace(/^- \[[ xX]\] /, "")}</li>)}</ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="muted">No draft products right now.</p>
+      )}
+      <p className="muted small">Products with the same Launch Group share one checklist: a tick counts for all of them. Set the group on each product page.</p>
+
+      <h2 className="gap-head">Notes history</h2>
       <p className="muted">
         Every product&apos;s running notes: quotes, tests, timelines and decisions, signed by whoever wrote them. Colors and spare
         parts of a product share one feed. {all ? <Link className="plain-link" href="/products/notes">Show only products in development or with notes</Link> : <Link className="plain-link" href="/products/notes?show=all">Show every product</Link>}
