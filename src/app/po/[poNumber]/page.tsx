@@ -6,6 +6,8 @@ import { PoTimeline } from "@/components/PoTimeline";
 import { readSuggestions } from "@/lib/po-suggest";
 import { decidePoSuggestion } from "../actions";
 import { eventsFor, lateSteps, milestoneDates, paidOn, readPoEvents } from "@/lib/po-timeline";
+import { poTrackingNumbers, trackingViews } from "@/lib/tracking";
+import { getTrack17 } from "@/lib/services";
 import { vendorEmails } from "@/lib/po-email";
 import { todayIso } from "@/lib/forms";
 import { io } from "next/cache";
@@ -194,6 +196,8 @@ async function Timeline({ poNumber, vendor, total, canEdit, inShiphero }: { poNu
   const [all, vendorRows] = await Promise.all([readPoEvents(db).catch(() => []), db.readTable(vendors).catch(() => [])]);
   const events = eventsFor(all, poNumber);
   const today = todayIso();
+  const numbers = poTrackingNumbers(events);
+  const [tracking, track17] = numbers.length ? await Promise.all([trackingViews(db, numbers).catch(() => ({})), getTrack17().then(Boolean).catch(() => false)]) : [{}, false];
   const v = vendorRows.find((r) => r.values.name === vendor)?.values ?? {};
   return (
     <PoTimeline
@@ -208,6 +212,9 @@ async function Timeline({ poNumber, vendor, total, canEdit, inShiphero }: { poNu
       poMail={poMailFrom()}
       inShiphero={inShiphero}
       today={today}
+      trackingNumbers={numbers}
+      tracking={tracking}
+      canTrack={canEdit && track17}
     />
   );
 }

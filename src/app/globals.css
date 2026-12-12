@@ -823,6 +823,8 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .tl-name { font-size: 13px; font-weight: 600; margin-top: 4px; }
 .tl-events { margin: 8px 0; padding-left: 18px; }
 .tl-events li { margin: 2px 0; }
+.po-shipments { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--border, #ddd); border-radius: 6px; }
+.po-shipments ul { margin: 4px 0; padding-left: 18px; }
 .tl-actions { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .tl-add { flex-wrap: wrap; gap: 6px; }
 

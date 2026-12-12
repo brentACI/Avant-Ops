@@ -62,6 +62,8 @@ export interface CheckDeps {
   quickbooks?: { status: () => Promise<"no-keys" | "not-connected" | "connected">; ping: () => Promise<string> };
   /** Wise: whether a token is saved, and a read-only ping returning the profile it pays from. */
   wise?: { configured: () => Promise<boolean>; ping: () => Promise<string> };
+  /** 17TRACK (live package tracking): whether the key is saved, and the plan's quota (read only). */
+  track17?: { configured: () => Promise<boolean>; quota: () => Promise<{ total: number | null; used: number | null; remain: number | null }> };
   now?: Date;
 }
 
@@ -194,6 +196,20 @@ export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
       await check("wise", "Wise (payments)", async () => {
         if (!(await w.configured())) return { state: "off", detail: "No Wise API token yet.", fix: "Paste a Wise API token below (Wise → Settings → Integrations and tools → API tokens)." };
         return { state: "ok", detail: `${await w.ping()} HQ only drafts transfers; you approve and pay each one in Wise.` };
+      }),
+    );
+  }
+
+  if (d.track17) {
+    const t = d.track17;
+    out.push(
+      await check("track17", "17TRACK (live package tracking)", async () => {
+        if (!(await t.configured())) return { state: "off", detail: "No 17TRACK API key yet, so tickets and POs show only what Shopify and the vendor say.", fix: "Paste the 17TRACK access key below, then put the webhook address (17TRACK section) into 17TRACK." };
+        const q = await t.quota();
+        const left = q.remain == null ? "" : ` ${q.remain.toLocaleString("en-US")} of ${q.total?.toLocaleString("en-US") ?? "?"} tracking numbers left on the plan.`;
+        if (q.remain != null && q.remain <= 20)
+          return { state: "warn", detail: `Connected, but almost out of quota.${left} New numbers can't be followed once it runs out.`, fix: "Buy more quota in the 17TRACK API dashboard (Billing)." };
+        return { state: "ok", detail: `Connected.${left} Each new number HQ follows uses one; reading updates is free.` };
       }),
     );
   }

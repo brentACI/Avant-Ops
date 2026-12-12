@@ -61,6 +61,14 @@ export const KEYS = {
     hint: "Wise → Settings → Integrations and tools → API tokens → Add new token. Pick Full access so HQ can make draft transfers (it never funds them: you pay each one in Wise). For a trial, use a sandbox token and set Settings → Wise payments → environment to Sandbox.",
     pattern: /^[A-Za-z0-9-]{30,}$/,
   },
+  // Live package tracking (customer orders on the desk, inbound PO shipments). 17TRACK Tracking API v2.4.
+  track17: {
+    secret: "17track-api-key",
+    env: "TRACK17_API_KEY",
+    label: "17TRACK API key",
+    hint: "17TRACK API dashboard (api.17track.net) → Settings → Security → Access key. Then paste the webhook address shown on the 17TRACK card above into 17TRACK's Webhook URL box.",
+    pattern: /^[A-Za-z0-9]{16,64}$/,
+  },
   // Stored now, used by roadmap 24 (Finance → P&L). After both are saved, a "Connect QuickBooks" button will do the Intuit sign-in.
   quickbooksClientId: {
     secret: "quickbooks-client-id",

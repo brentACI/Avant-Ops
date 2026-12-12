@@ -119,6 +119,11 @@ export const JOBS = {
     schedule: "Daily, 4:00 AM",
     text: "Reads each open PO sent to ShipHero and records US units received, Received lines, and the tracking number on the PO timeline. Read only in ShipHero.",
   },
+  "tracking-sync": {
+    title: "Package tracking (17TRACK)",
+    schedule: "Daily, 4:00 AM (updates also arrive live)",
+    text: "Starts following tracking numbers on open POs, then re-reads any number 17TRACK hasn't pushed an update for in 6 hours. Read only in 17TRACK, except registering new numbers.",
+  },
   backup: {
     title: "Off-site backup",
     schedule: "4:00 AM, every 14 days",
@@ -135,7 +140,7 @@ export const JOBS = {
     text: "After a month ends, works out each license deal's royalty for that month (Finance → Licensing) and adds it to Invoices to pay with the reconciliation. Read only in Shopify.",
   },
   morning: {
-    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, 3PL invoices, royalties, Wise check, VAT, monthly report draft, database copy, backup when due)",
+    title: "Morning run (sync, daily report, wholesale, sample tracking, ShipHero POs, package tracking, 3PL invoices, royalties, Wise check, VAT, monthly report draft, database copy, backup when due)",
     schedule: "Daily, 4:00 AM",
     text: "Runs the sync first so the report's stock numbers are fresh, then syncs the Wholesale tab with Shopify customers, checks sample deliveries and sends last month's VAT export if it hasn't gone yet.",
   },
@@ -168,6 +173,8 @@ export interface JobDeps {
   wise?: () => Promise<{ client: import("../wise").WiseClient } | null>;
   /** The po@ mailbox (never support@), for royalty statements. Null until PO_MAIL_FROM is set. */
   poMailer?: Mailer | null;
+  /** 17TRACK (live package tracking): null until the API key is pasted. */
+  track17?: () => Promise<import("../track17").Track17Client | null>;
 }
 
 /** When the last backup was saved, from the Job Runs log (it can run alone or inside the morning run). */
@@ -239,6 +246,10 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
       const gql = deps.shiphero ?? (await import("../shiphero")).shipheroGraphql;
       return syncShipheroPos(deps.db, gql, { by: "Scheduled job", today: todayIso(reportTimeZone()) });
     }
+    case "tracking-sync": {
+      const [{ trackingSync }, { todayIso }, { reportTimeZone }] = await Promise.all([import("../tracking"), import("../forms"), import("../reports")]);
+      return trackingSync(deps.db, deps.track17 ? await deps.track17() : null, todayIso(reportTimeZone()));
+    }
     case "wise-sync": {
       const [{ backfillNlBills, refreshFromWise }, { readSettings: rs }] = await Promise.all([import("../bills"), import("../records")]);
       const payee = (await rs(deps.db)).values["wise.nlPayee"] || "3PL Service Netherlands B.V.";
@@ -258,7 +269,7 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
     case "cs-triage": {
       if (!deps.deskMail || !deps.ask) throw new Error("Customer service triage needs the desk mailbox and Claude.");
       const { triage } = await import("../cs/triage");
-      const summary = await triage({ db: deps.db, shopify: deps.shopify, mail: deps.deskMail, ask: deps.ask, files: deps.files });
+      const summary = await triage({ db: deps.db, shopify: deps.shopify, mail: deps.deskMail, ask: deps.ask, files: deps.files, track17: deps.track17 });
       // Then My Gmail sorts the rest of the same inbox (CS threads stay on the desk).
       const { runMyGmail } = await import("../my-gmail-run");
       const mine = await runMyGmail(deps.db, deps.deskMail(), deps.ask).catch((e) => `My Gmail failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -279,6 +290,8 @@ export async function runJob(name: JobName, deps: JobDeps, trigger: string): Pro
       // Only when ShipHero tokens are pasted (a POs-only, read-only check there).
       const { shipheroConfigured } = await import("../shiphero");
       if (deps.shiphero || (await shipheroConfigured().catch(() => false))) steps.push("shiphero-po-sync");
+      // After the ShipHero sync, so tracking numbers it just recorded are followed too.
+      if (deps.track17 && (await deps.track17().catch(() => null))) steps.push("tracking-sync");
       if (deps.deskMail) steps.push("import-3pl-invoices");
       // After the invoice import, so new invoices are bills before the Wise check.
       steps.push("royalties", "wise-sync");

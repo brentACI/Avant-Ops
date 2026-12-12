@@ -7,7 +7,8 @@ import { KeyForm } from "@/components/KeyForm";
 import { RunJobButton } from "@/components/RunJobButton";
 import { runChecks, type CheckResult } from "@/lib/connections";
 import { checkDeps } from "@/lib/services";
-import { KEYS, PASTED_KEYS, secretInfo } from "@/lib/secrets";
+import { getSecret, KEYS, PASTED_KEYS, secretInfo } from "@/lib/secrets";
+import { webhookUrl } from "@/lib/tracking";
 import { headers } from "next/headers";
 import { qbRedirectUri, qbStatus } from "@/lib/quickbooks";
 import { readSettings } from "@/lib/records";
@@ -41,6 +42,7 @@ async function Connections({ searchParams }: { searchParams: PageProps<"/setting
     readSettings(getDb()).catch(() => null),
   ]);
   const qb = await qbStatus().catch(() => "no-keys" as const);
+  const track17Key = await getSecret("track17").catch(() => null);
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host") ?? "hq.avantclimbing.com"}`;
   const qbOk = one(sp.qbOk);
@@ -93,6 +95,29 @@ async function Connections({ searchParams }: { searchParams: PageProps<"/setting
         <p className="muted small">
           In the Intuit app (developer.intuit.com → your app → Settings → Redirect URIs, Production), add exactly:{" "}
           <code>{qbRedirectUri(origin)}</code>
+        </p>
+      </div>
+
+      <h2 id="track17">17TRACK (live package tracking)</h2>
+      <div className="key-card">
+        {track17Key ? (
+          <>
+            <p>
+              In the 17TRACK API dashboard → Settings → <strong>Webhook</strong>, pick version <strong>V2.4</strong> and paste this
+              address, then Save. 17TRACK then sends each new scan to HQ as it happens:
+            </p>
+            <p><code style={{ wordBreak: "break-all" }}>{webhookUrl(track17Key)}</code></p>
+            <p className="muted small">
+              It contains a secret made from the API key, so treat it like a password. Pasting a new key below changes it; paste the new
+              address in 17TRACK too. Without the webhook, tracking still updates every morning and when you press Refresh.
+            </p>
+          </>
+        ) : (
+          <p className="muted">Paste the 17TRACK access key below first; the webhook address to put in 17TRACK then shows here.</p>
+        )}
+        <p className="muted small">
+          HQ follows the tracking numbers on desk tickets about shipped orders (last 60 days) and on open POs. Each new number uses one
+          unit of the 17TRACK plan; status updates are free.
         </p>
       </div>
 
