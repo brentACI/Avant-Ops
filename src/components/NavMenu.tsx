@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-export type NavEntry = { href: string; label: string; count?: number; countTitle?: string; subs: { href: string; label: string; count?: number; countTitle?: string }[] };
+export type NavEntry = { href: string; label: string; count?: number; countTitle?: string; subs: { href: string; label: string; count?: number; countTitle?: string; gray?: boolean }[] };
 
 const under = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
@@ -76,7 +76,7 @@ export function NavMenu({ total, items }: { total: number; items: NavEntry[] }) 
                     <Link key={s.href} href={s.href} aria-current={s.href === sub ? "page" : undefined}>
                       {s.label}
                       {s.count ? (
-                        <span className="nav-badge" title={s.countTitle} aria-label={s.countTitle}>
+                        <span className={s.gray ? "nav-badge gray" : "nav-badge"} title={s.countTitle} aria-label={s.countTitle}>
                           {s.count > 99 ? "99+" : s.count}
                         </span>
                       ) : null}
