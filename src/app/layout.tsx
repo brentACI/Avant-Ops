@@ -1,4 +1,5 @@
 import { UndoListener } from "@/components/UndoListener";
+import { BusyGuard } from "@/components/BusyGuard";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </header>
         <UpdateBar />
         <UndoListener />
+        <BusyGuard />
         <main className="content">{children}</main>
         <Suspense fallback={null}>
           <ViewAsFrame />

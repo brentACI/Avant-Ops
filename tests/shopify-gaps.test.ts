@@ -38,7 +38,7 @@ describe("gaps vs Shopify", () => {
     expect(sections["Retail price"].map((g) => g.sku)).toEqual(["1004"]);
     expect(sections["Barcode"].map((g) => g.shopify)).toEqual([""]);
     expect(sections["Tariff code & origin"].map((g) => `${g.sku} ${g.field}`)).toEqual(["1004 HS code"]);
-    expect(sections["Weight & dimensions"].map((g) => `${g.sku} ${g.field}`)).toEqual(["1004 Weight (lbs)", "1004 Dimensions (in)"]);
+    expect(sections["Weight"].map((g) => `${g.sku} ${g.field}`)).toEqual(["1004 Weight (lbs)"]);
   });
 
   it("pushes only rows the app has a value for, one call per Shopify product", () => {
@@ -46,8 +46,7 @@ describe("gaps vs Shopify", () => {
       [{ sku: "1004", name: "Harness", status: "Active", retailPrice: 64.95, unitBarcode: "198168000042", hsCode: "9506.99.0000", countryOfOrigin: "Vietnam", weightLbs: 1.2 }],
       shop,
     );
-    expect(sections["Weight & dimensions"].find((g) => g.field === "Dimensions (in)")?.push).toBeUndefined();
-    const plan = pushPlan([...sections["Retail price"], ...sections["Tariff code & origin"], ...sections["Weight & dimensions"]], shop);
+    const plan = pushPlan([...sections["Retail price"], ...sections["Tariff code & origin"], ...sections["Weight"]], shop);
     expect([...plan.keys()]).toEqual(["gid://p/4"]);
     expect(plan.get("gid://p/4")).toEqual([
       { id: "gid://v/4", price: "64.95", inventoryItem: { harmonizedSystemCode: "9506990000", measurement: { weight: { unit: "POUNDS", value: 1.2 } } } },

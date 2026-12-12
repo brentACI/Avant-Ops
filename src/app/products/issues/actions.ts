@@ -27,7 +27,7 @@ export async function quickIssueAction(form: FormData): Promise<void> {
   refresh();
 }
 
-/** Drag and drop on the board: a priority column, "No priority", or "Done". */
+/** Drag and drop on the board: a priority column, or "Done" (closes it). */
 export async function moveIssue(id: string, to: string): Promise<{ ok: boolean; message?: string }> {
   const user = await getCurrentUser("products.edit");
   if (!user) return { ok: false, message: "Your role can't change issues." };
