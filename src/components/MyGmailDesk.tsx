@@ -26,6 +26,7 @@ export interface MyGmailRow {
 
 type Tab = "Needs you" | "FYI" | "Filtered" | "Later" | "Done";
 const TABS: Tab[] = ["Needs you", "FYI", "Filtered", "Later", "Done"];
+const TAB_BADGE: Partial<Record<Tab, "red" | "gray">> = { "Needs you": "red", FYI: "gray", Later: "gray" };
 const SNOOZES = [
   { days: "1", label: "1 day" },
   { days: "7", label: "1 week" },
@@ -108,7 +109,8 @@ export function MyGmailDesk({ items, signedAs, autoArchive }: { items: MyGmailRo
             {TABS.map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setFlash(null); }}>
                 {t}
-                {t !== "Done" && count(t) > 0 ? ` ${count(t)}` : ""}
+                {/* Red = needs you today, gray = FYI; Filtered and Done carry no count (Brent, 2026-12-11). */}
+                {TAB_BADGE[t] && count(t) > 0 ? <span className={`nav-badge${TAB_BADGE[t] === "gray" ? " gray" : ""}`}>{count(t)}</span> : null}
               </button>
             ))}
           </div>

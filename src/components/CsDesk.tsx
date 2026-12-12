@@ -421,6 +421,7 @@ export function CsDesk({ initial }: { initial: DeskData }) {
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={tab === "open"} onClick={() => pickTab("open")}>
               Open
+              {open.length ? <span className="nav-badge">{open.length}</span> : null}
             </button>
             <button role="tab" aria-selected={tab === "done"} onClick={() => pickTab("done")}>
               Done
