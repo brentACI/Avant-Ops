@@ -1,6 +1,6 @@
 import { canSeeNote } from "@/lib/note-access";
 import { io } from "next/cache";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { getDb } from "@/lib/sheets";
 import { getAppUser, getCurrentUser } from "@/lib/user";
@@ -62,13 +62,14 @@ async function HomeFor() {
       {["finance.view" as Permission, ...KPI_PERMS, ...ROLE_PERMS].some((perm) => user.can(perm)) && (
         <>
           <h2 className="home-h">At a glance</h2>
-          {user.can("finance.view") && (
-            <Suspense fallback={<><h3 className="home-sub">Finance</h3><div className="kpis"><div className="kpi"><span className="kpi-label">Reading QuickBooks…</span></div></div></>}>
-              <FinanceTiles />
-            </Suspense>
-          )}
           <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
-            <RoleTiles />
+            <RoleTiles
+              finance={user.can("finance.view") && (
+                <Suspense fallback={<><h3 className="home-sub">Finance</h3><div className="kpis"><div className="kpi"><span className="kpi-label">Reading QuickBooks…</span></div></div></>}>
+                  <FinanceTiles />
+                </Suspense>
+              )}
+            />
             <HomeKpis />
           </Suspense>
         </>
@@ -185,7 +186,8 @@ function TileGrid({ title, tiles }: { title: string; tiles: Tile[] }) {
   );
 }
 
-async function RoleTiles() {
+/** Order: Customer service, Marketing, then Finance (passed in, it loads on its own), then Wholesale. */
+async function RoleTiles({ finance }: { finance: ReactNode }) {
   const user = await getAppUser();
   if (!user) return null;
   await io(); // today's date and the time
@@ -204,9 +206,11 @@ async function RoleTiles() {
     if (mk) groups.push({ title: "Marketing", tiles: marketingTiles(mk.rows.map((r) => r.values), mdWeeklyCost(mk.settings), today, (w) => isOverdue(w, now, tz)) });
     if (shopRows) groups.push({ title: "Wholesale", tiles: wholesaleTiles(shopRows.map((r) => r.values), today) });
   } catch (e) {
-    return <SheetError error={e} />;
+    return <>{finance}<SheetError error={e} /></>;
   }
-  return <>{groups.map((g) => <TileGrid key={g.title} title={g.title} tiles={g.tiles} />)}</>;
+  const grid = (g: { title: string; tiles: Tile[] }) => <TileGrid key={g.title} title={g.title} tiles={g.tiles} />;
+  const before = groups.filter((g) => g.title !== "Wholesale");
+  return <>{before.map(grid)}{finance}{groups.filter((g) => g.title === "Wholesale").map(grid)}</>;
 }
 
 /** Each tile needs the access that would show the same numbers elsewhere in the app. */
