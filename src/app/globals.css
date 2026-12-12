@@ -941,3 +941,20 @@ html[data-busy] .busy-bar { opacity: 1; }
 
 .search-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
 .search-row input[type="search"] { flex: 1 1 320px; max-width: 520px; }
+
+/* Product notes: photos, long notes, older notes, export. */
+.note-export { float: right; font-weight: 400; }
+.photo-pick { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.photo-pick input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.photo-pick .secondary-btn { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 13px; color: var(--charcoal); }
+.photo-pick:hover .secondary-btn { border-color: var(--charcoal); }
+.note-photos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.note-photos img { width: 120px; height: 120px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
+.note-more > summary { list-style: none; cursor: pointer; }
+.note-more > summary::-webkit-details-marker { display: none; }
+.note-more[open] > summary .preview { display: none; }
+.note-more[open] > summary .more-label::after { content: " (show less)"; }
+.note-more[open] > summary .more-label { font-size: 0; }
+.note-more[open] > summary .more-label::after { font-size: 12px; content: "Show less"; }
+.dev-older > summary { cursor: pointer; padding: 8px 0; color: var(--red-2); font-size: 13px; border-top: 1px solid var(--line); }
+.photo-remove label { margin-right: 10px; }

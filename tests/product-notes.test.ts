@@ -73,3 +73,34 @@ describe("launch groups", () => {
     expect(groupChecklist(rows, "1012-G2-TEAL", "- [ ] Photos")).toEqual({ body: "- [ ] Photos", siblings: [] });
   });
 });
+
+describe("product note photos, long notes and export", async () => {
+  const { notePreview, notesMarkdown, notePhotos, photoFileName, addProductNote, editProductNote } = await import("@/lib/product-notes");
+  const { validPath } = await import("@/lib/files");
+  const { SheetsDb } = await import("@/lib/sheets");
+  const { MemorySheet } = await import("@/lib/memory-sheet");
+
+  it("folds long notes and keeps short ones whole", () => {
+    expect(notePreview("short")).toBeNull();
+    const long = Array.from({ length: 12 }, (_, i) => `line ${i}`).join("\n");
+    expect(notePreview(long)).toBe(Array.from({ length: 8 }, (_, i) => `line ${i}`).join("\n") + "…");
+    expect(notePreview("word ".repeat(200))!.length).toBeLessThanOrEqual(601);
+  });
+
+  it("stores photo paths on the note, removes them on edit, and exports Markdown with photo links", async () => {
+    process.env.AVANT_OPS_DB_SHEET_ID = "db";
+    const db = new SheetsDb(new MemorySheet({}));
+    const id = await addProductNote(db, { id: "PN-1", family: "1026", topic: "Prototyping", by: "Brent", byEmail: "b@x.com", text: "Proto v2", photos: ["notes/PN-1/a-1-IMG.jpg", "notes/PN-1/a-2-IMG.jpg"] });
+    expect(validPath("notes/PN-1/a-1-IMG.jpg")).toBe(true);
+    const { productNotes } = await import("@/schema/db");
+    let [row] = await db.readTable(productNotes);
+    expect(notePhotos(row.values)).toHaveLength(2);
+    expect(await editProductNote(db, { email: "b@x.com", isAdmin: false }, id, { text: "Proto v2", topic: "Prototyping", removePhotos: ["notes/PN-1/a-1-IMG.jpg"] })).toBeNull();
+    [row] = await db.readTable(productNotes);
+    expect(notePhotos(row.values)).toEqual(["notes/PN-1/a-2-IMG.jpg"]);
+    const md = notesMarkdown("1026", ["LRS"], [row.values], new Date("2026-12-12T00:00:00Z"));
+    expect(md).toContain("# Product notes: 1026 (LRS)");
+    expect(md).toContain("Prototyping · Brent");
+    expect(md).toContain(`](photos/${photoFileName("notes/PN-1/a-2-IMG.jpg")})`);
+  });
+});

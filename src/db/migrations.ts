@@ -608,4 +608,10 @@ create table if not exists "bills" (
 create index if not exists "bills_identity" on "bills" ("id");
 `,
   },
+  {
+    id: "0018_product_note_photos",
+    sql: `
+alter table "product_notes" add column if not exists "photos" text;
+`,
+  },
 ];

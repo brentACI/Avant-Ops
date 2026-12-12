@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { PRODUCT_NOTE_TOPICS } from "@/schema/db";
 import type { SheetRecord } from "@/schema/types";
-import { canChangeNote } from "@/lib/product-notes";
+import { NOTES_VISIBLE, canChangeNote, notePhotos, notePreview } from "@/lib/product-notes";
 import { NoteBody } from "@/components/NoteBody";
-import { addProductNoteAction, editProductNoteAction } from "@/app/products/notes/actions";
+import { AddNoteForm, EditNoteForm } from "@/components/NoteForms";
 
 /** "2026-12-11 07:40" in Pacific time; plain dates stay as they are. */
 export function fmtWhen(iso: string): string {
@@ -58,22 +58,15 @@ export function ProductNotes({
     <article className="card dev-notes" id="dev-notes">
       <h3>
         Product Developer Notes <span className="muted small">· {family} family (all colors and spare parts)</span>
+        {rows.length > 0 && (
+          <span className="note-export small">
+            <a href={`/products/notes/export/${encodeURIComponent(family)}`} className="plain-link" title="notes.md plus every photo, ready to hand to Claude">Export (zip)</a>
+            {" · "}
+            <a href={`/products/notes/export/${encodeURIComponent(family)}?format=md`} className="plain-link">Markdown</a>
+          </span>
+        )}
       </h3>
-      {user.canEdit && (
-        <form action={addProductNoteAction} className="comment-form dev-note-form">
-          <input type="hidden" name="family" value={family} />
-          <textarea data-draft name="text" required placeholder="Add a note: a quote, a test result, a timeline change, a decision…" aria-label="New note" />
-          <div className="row">
-            <label>
-              Topic{" "}
-              <select name="topic" defaultValue={topic || "Note"}>
-                {PRODUCT_NOTE_TOPICS.map((t) => <option key={t}>{t}</option>)}
-              </select>
-            </label>
-            <button type="submit">Add note</button>
-          </div>
-        </form>
-      )}
+      {user.canEdit && <AddNoteForm family={family} topic={topic || "Note"} />}
       {rows.length > 0 && (
         <p className="chips">
           {chip(null, "All", rows.length)}
@@ -81,44 +74,66 @@ export function ProductNotes({
         </p>
       )}
       {shown.length ? (
-        <ul className="dev-feed">
-          {shown.map((r) => {
-            const v = r.values;
-            const who = String(v.by || v.byEmail || "Someone");
-            const mine = user.canEdit && canChangeNote(v, user.email, user.isAdmin);
-            return (
-              <li key={String(v.id)}>
-                <span className="avatar" style={{ background: hue(who) }} aria-hidden>{initials(who)}</span>
-                <div className="dev-note">
-                  <div className="who">
-                    <strong>{who}</strong> · {fmtWhen(String(v.at))}
-                    {v.editedAt ? <span title={`Edited ${fmtWhen(String(v.editedAt))}`}> · edited</span> : null}
-                    <span className={`topic topic-${String(v.topic || "Note").toLowerCase()}`}>{String(v.topic || "Note")}</span>
-                  </div>
-                  <NoteBody text={String(v.text)} />
-                  {mine && (
-                    <details className="dev-edit">
-                      <summary className="plain-link small">Edit</summary>
-                      <form action={editProductNoteAction} className="comment-form">
-                        <input type="hidden" name="id" value={String(v.id)} />
-                        <textarea data-draft name="text" required defaultValue={String(v.text)} aria-label="Note text" />
-                        <div className="row">
-                          <select name="topic" defaultValue={String(v.topic || "Note")} aria-label="Topic">
-                            {PRODUCT_NOTE_TOPICS.map((t) => <option key={t}>{t}</option>)}
-                          </select>
-                          <button type="submit" className="secondary">Save</button>
-                        </div>
-                      </form>
-                    </details>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <ul className="dev-feed">{shown.slice(0, NOTES_VISIBLE).map((r) => <NoteItem key={String(r.values.id)} r={r} user={user} />)}</ul>
+          {shown.length > NOTES_VISIBLE && (
+            <details className="dev-older">
+              <summary>Show {shown.length - NOTES_VISIBLE} older note{shown.length - NOTES_VISIBLE === 1 ? "" : "s"}</summary>
+              <ul className="dev-feed">{shown.slice(NOTES_VISIBLE).map((r) => <NoteItem key={String(r.values.id)} r={r} user={user} />)}</ul>
+            </details>
+          )}
+        </>
       ) : (
         <p className="muted small">{rows.length ? "No notes with this topic." : "No notes yet."}</p>
       )}
     </article>
+  );
+}
+
+function NoteItem({ r, user }: { r: SheetRecord; user: { email: string; isAdmin: boolean; canEdit: boolean } }) {
+  const v = r.values;
+  const who = String(v.by || v.byEmail || "Someone");
+  const mine = user.canEdit && canChangeNote(v, user.email, user.isAdmin);
+  const text = String(v.text ?? "");
+  const preview = notePreview(text);
+  const photos = notePhotos(v);
+  return (
+    <li>
+      <span className="avatar" style={{ background: hue(who) }} aria-hidden>{initials(who)}</span>
+      <div className="dev-note">
+        <div className="who">
+          <strong>{who}</strong> · {fmtWhen(String(v.at))}
+          {v.editedAt ? <span title={`Edited ${fmtWhen(String(v.editedAt))}`}> · edited</span> : null}
+          <span className={`topic topic-${String(v.topic || "Note").toLowerCase()}`}>{String(v.topic || "Note")}</span>
+        </div>
+        {preview ? (
+          <details className="note-more">
+            <summary>
+              <span className="preview"><NoteBody text={preview} /></span>
+              <span className="plain-link small more-label">Show more</span>
+            </summary>
+            <NoteBody text={text} />
+          </details>
+        ) : (
+          <NoteBody text={text} />
+        )}
+        {photos.length > 0 && (
+          <div className="note-photos">
+            {photos.map((p) => (
+              <a key={p} href={`/files/${p.split("/").map(encodeURIComponent).join("/")}`} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/files/${p.split("/").map(encodeURIComponent).join("/")}`} alt={p.split("/").pop()} loading="lazy" />
+              </a>
+            ))}
+          </div>
+        )}
+        {mine && (
+          <details className="dev-edit">
+            <summary className="plain-link small">Edit</summary>
+            <EditNoteForm id={String(v.id)} text={text} topic={String(v.topic || "Note")} photos={photos} />
+          </details>
+        )}
+      </div>
+    </li>
   );
 }

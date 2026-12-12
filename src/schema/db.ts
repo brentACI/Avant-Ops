@@ -496,6 +496,8 @@ export const productNotes: TableSchema = {
     { key: "byEmail", header: "Who (email)", type: "string" },
     { key: "text", header: "Note", type: "string", required: true },
     { key: "editedAt", header: "Edited", type: "string" },
+    // Photo paths in file storage (notes/<note id>/<file>), one per line.
+    { key: "photos", header: "Photos", type: "string", addedLater: true },
   ],
 };
 

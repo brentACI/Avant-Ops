@@ -56,22 +56,73 @@ function newId(at: string): string {
   return `PN-${at.replace(/\D/g, "").slice(0, 14)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+export const newNoteId = () => newId(new Date().toISOString());
+
 export async function addProductNote(
   db: SheetsDb,
-  note: { family: string; topic: unknown; by: string; byEmail: string; text: string },
-): Promise<void> {
+  note: { id?: string; family: string; topic: unknown; by: string; byEmail: string; text: string; photos?: string[] },
+): Promise<string> {
   const at = new Date().toISOString();
+  const id = note.id ?? newId(at);
   await db.ensureTables([productNotes]);
   await db.appendRows(productNotes, [{
-    id: newId(at),
+    id,
     family: note.family,
     topic: asTopic(note.topic),
     at,
     by: note.by,
     byEmail: note.byEmail,
     text: note.text.slice(0, 20000),
+    photos: (note.photos ?? []).join("\n") || null,
   }]);
+  return id;
 }
+
+/** A note's photo paths (notes/<id>/<file>). */
+export const notePhotos = (v: Row): string[] => String(v.photos ?? "").split("\n").map((p) => p.trim()).filter(Boolean);
+
+/** Notes show the newest this many; older ones fold away. */
+export const NOTES_VISIBLE = 8;
+/** A note longer than this (characters or lines) shows a preview with "Show more". */
+export const LONG_NOTE_CHARS = 600;
+export const LONG_NOTE_LINES = 8;
+
+export function notePreview(text: string): string | null {
+  const lines = text.split("\n");
+  if (text.length <= LONG_NOTE_CHARS && lines.length <= LONG_NOTE_LINES) return null;
+  let out = lines.slice(0, LONG_NOTE_LINES).join("\n");
+  if (out.length > LONG_NOTE_CHARS) out = out.slice(0, LONG_NOTE_CHARS).replace(/\s+\S*$/, "");
+  return `${out.trimEnd()}…`;
+}
+
+/**
+ * A family's notes as one Markdown file, oldest first, for pasting into Claude or keeping. Photos are
+ * listed by file name (the zip export puts them in photos/ next to it).
+ */
+export function notesMarkdown(family: string, products: string[], rows: Row[], now = new Date()): string {
+  const sorted = [...rows].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const head = [
+    `# Product notes: ${family}${products.length ? ` (${products.join(", ")})` : ""}`,
+    "",
+    `Exported from Avant HQ on ${now.toISOString().slice(0, 10)}. ${sorted.length} note${sorted.length === 1 ? "" : "s"}, oldest first.`,
+    "",
+  ];
+  const body = sorted.flatMap((v) => {
+    const photos = notePhotos(v);
+    return [
+      `## ${String(v.at).slice(0, 16).replace("T", " ")} · ${asTopic(v.topic)} · ${String(v.by || v.byEmail || "Someone")}`,
+      "",
+      String(v.text ?? "").trim(),
+      ...(photos.length ? ["", ...photos.map((p) => `![${p.split("/").pop()}](photos/${photoFileName(p)})`)] : []),
+      "",
+    ];
+  });
+  return [...head, ...body].join("\n");
+}
+
+/** notes/PN-123/IMG_1.jpg → PN-123-IMG_1.jpg (unique inside the export's photos/ folder). */
+export const photoFileName = (path: string) => path.split("/").slice(-2).join("-");
+
 
 /** Who may change a note: its author, or an admin. */
 export function canChangeNote(values: Row, email: string, isAdmin: boolean): boolean {
@@ -82,14 +133,16 @@ export async function editProductNote(
   db: SheetsDb,
   user: { email: string; isAdmin: boolean },
   id: string,
-  changes: { text: string; topic: unknown },
+  changes: { text: string; topic: unknown; removePhotos?: string[]; addPhotos?: string[] },
 ): Promise<string | null> {
   const record = (await db.readTableIfExists(productNotes)).find((r) => r.values.id === id);
   if (!record) return "That note isn't there any more.";
   if (!canChangeNote(record.values, user.email, user.isAdmin)) return "Only the note's author can change it.";
   const text = changes.text.trim().slice(0, 20000);
   if (!text) return "A note can't be empty.";
-  await saveRecord(db, user.email, productNotes, record, { text, topic: asTopic(changes.topic), editedAt: new Date().toISOString() });
+  const drop = new Set(changes.removePhotos ?? []);
+  const photos = [...notePhotos(record.values).filter((p) => !drop.has(p)), ...(changes.addPhotos ?? [])];
+  await saveRecord(db, user.email, productNotes, record, { text, topic: asTopic(changes.topic), photos: photos.join("\n") || null, editedAt: new Date().toISOString() });
   return null;
 }
 

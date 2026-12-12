@@ -10,6 +10,7 @@
  *   brand/bw/<file>      black and white logos (one-color printing, engraving, stamps)
  *   cs/<ticket>/<file>   files attached to a desk reply
  *   feedback/<id>/<file> screenshots on a bug report or feature idea
+ *   notes/<id>/<file>    photos on a product developer note
  */
 import { GoogleAuth } from "google-auth-library";
 
@@ -45,7 +46,7 @@ export const fileName = (path: string) => path.split("/").pop() ?? path;
 
 /** Only paths the app itself writes: no "..", no leading slash, known top folders. */
 export function validPath(path: string): boolean {
-  return /^(brand\/(web|print|bw)|cs\/[\w-]+|feedback\/[\w-]+)\/[\w.\- ]+$/.test(path) && !path.includes("..");
+  return /^(brand\/(web|print|bw)|cs\/[\w-]+|feedback\/[\w-]+|notes\/[\w-]+)\/[\w.\- ]+$/.test(path) && !path.includes("..");
 }
 
 export class MemoryFiles implements FileStore {
