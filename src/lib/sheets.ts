@@ -587,7 +587,17 @@ async function readyPool() {
 export const tableSources = new TableSources(async () => {
   // Kept in Postgres (pg-routing.ts). The old Sheet setting is read once, the first time.
   const [{ readRouting }, { readSettings }] = await Promise.all([import("./pg-routing"), import("./records")]);
-  const names = await readRouting(await readyPool(), async () => (await readSettings(getSheetsOnlyDb())).values["db.tables"] ?? "");
+  const legacy = async () => (await readSettings(getSheetsOnlyDb())).values["db.tables"] ?? "";
+  const pool = await readyPool();
+  let names = await readRouting(pool, legacy);
+  // Anything not in the database yet (a new table from this deploy, or one left in the Sheet) moves now,
+  // once per server start, so nobody has to click anything (pg-automove.ts).
+  const { DB_TABLES } = await import("@/schema/db");
+  if (DB_TABLES.some((t) => !names.has(t.name))) {
+    const { autoMoveOnce } = await import("./pg-automove");
+    const r = await autoMoveOnce(pool, getSheetsOnlyDb(), legacy);
+    if (r.moved.length) names = await readRouting(pool, legacy);
+  }
   return tabsOf(names);
 });
 
