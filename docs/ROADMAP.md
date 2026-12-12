@@ -410,6 +410,11 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 - Remind me later (1 day, 1 week, 1 month): archives the thread in Gmail with the label "HQ snoozed" and puts it back in the inbox at 7 AM Pacific that day (the 15-minute check). A Later tab lists snoozed mail with Bring back now. New mail in the thread, or moving it back by hand in Gmail, ends the snooze early.
 - Sorting follows Brent's inbox playbook (src/lib/my-gmail-playbook.ts, 2026-12-11), built from a year of his non customer service mail: wholesale shop steps and terms, in-kind donations, athletes and pro deals, newsletter replies he answers himself, vendors and 3PL invoices, and which cold pitches he leaves unanswered.
 
+### PO shipping per PO (shipped 2026-12-11)
+
+- Shipping is entered once per PO (PO page, next to shipping method) and split across its lines by goods subtotal, so each line's landed cost still works. Lines no longer have their own shipping field. Changing a line's quantity or unit cost, or adding lines, re-splits the same total.
+- Later: a weighted split (by weight or volume) instead of by subtotal.
+
 ### Later
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags

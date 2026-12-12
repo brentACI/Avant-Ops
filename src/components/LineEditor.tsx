@@ -12,7 +12,6 @@ const NUMBER_FIELDS: { key: string; label: string; step?: string }[] = [
   { key: "nlQty", label: "NL qty" },
   { key: "officeQty", label: "Office qty" },
   { key: "unitCost", label: "Unit cost ($)", step: "0.01" },
-  { key: "shippingCost", label: "Shipping ($)", step: "0.01" },
 ];
 
 function str(v: CellValue | undefined): string {
@@ -46,7 +45,7 @@ export function LineEditor({
           <strong>{str(values.sku)}</strong> <span className="muted">{str(values.productName)}</span>
         </div>
         <div className="muted">
-          Order qty {totals.orderQty} · Subtotal {fmtMoney(totals.subtotal)} · Landed {fmtMoney(totals.landed)} ·
+          Order qty {totals.orderQty} · Subtotal {fmtMoney(totals.subtotal)} · Shipping share {fmtMoney(typeof values.shippingCost === "number" ? values.shippingCost : 0)} · Landed {fmtMoney(totals.landed)} ·
           Expected {expectedLabel(totals)}
           {totals.overridden && totals.calculatedArrival && <> · calculated {totals.calculatedArrival}</>}
           {receivedQty(values) > 0 && <> · Received {receivedQty(values)} of {totals.orderQty}{outstanding(values).total > 0 ? `, ${outstanding(values).total} to come` : ""}</>}

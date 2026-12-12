@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { poLines, products, PO_STATUSES, PO_EDITABLE_FIELDS } from "@/schema/db";
-import { buildPoLines, nextPoNumber, outstanding, poShared, receiveAllChanges, type NewLineInput } from "@/lib/po";
+import { buildPoLines, nextPoNumber, outstanding, poShared, poShipping, receiveAllChanges, splitShipping, type NewLineInput } from "@/lib/po";
 import { syncLeadTimes } from "@/lib/po-sync";
 import { createRecords, saveRecordEdits } from "@/lib/records";
 import { getDb } from "@/lib/sheets";
@@ -70,6 +70,30 @@ async function saveLines(email: string, edits: { record: SheetRecord; changes: R
   return warning;
 }
 
+/**
+ * Shipping is one cost for the whole PO (Brent, 2026-12-11). Each line keeps its share (split by goods
+ * subtotal) so landed cost per line still works. Returns the line edits that bring every share in line
+ * with `total`; canceled lines get no share.
+ */
+function shippingShares(lines: SheetRecord[], total: number): { record: SheetRecord; changes: Record<string, CellValue> }[] {
+  const live = lines.filter((l) => l.values.status !== "Canceled");
+  const shares = splitShipping(total, live.map((l) => l.values));
+  const want = new Map(live.map((l, i) => [l, shares[i]]));
+  const edits: { record: SheetRecord; changes: Record<string, CellValue> }[] = [];
+  for (const l of lines) {
+    const share = want.get(l) ?? 0;
+    const now = typeof l.values.shippingCost === "number" ? l.values.shippingCost : 0;
+    if (Math.abs(now - share) >= 0.005) edits.push({ record: l, changes: { shippingCost: share || null } });
+  }
+  return edits;
+}
+
+/** Re-splits the PO's current shipping total after its lines changed (quantities, costs, new lines). */
+async function resplitShipping(email: string, poNumber: string): Promise<string | null> {
+  const lines = (await getDb().readTable(poLines)).filter((r) => r.values.poNumber === poNumber);
+  return saveLines(email, shippingShares(lines, poShipping(lines.map((l) => l.values))));
+}
+
 /** Saves the changed fields of one PO line. */
 export async function updatePoLine(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   const user = await getCurrentUser("po.edit");
@@ -88,6 +112,9 @@ export async function updatePoLine(_prev: ActionResult | null, form: FormData): 
     warning = await saveLine(user.email, record, diff.changes, diff.expected);
     const poNumber = String(form.get("poNumber") ?? "");
     if (poNumber) await syncLeadTimes(getDb(), user.email, { poNumber }).catch(() => 0);
+    if (poNumber && ("usQty" in diff.changes || "nlQty" in diff.changes || "officeQty" in diff.changes || "unitCost" in diff.changes)) {
+      warning = warning ?? (await resplitShipping(user.email, poNumber));
+    }
   } catch (e) {
     return { ok: false, message: errorMessage(e) };
   }
@@ -327,6 +354,8 @@ export async function createPoLinesAction(_prev: CreateResult | null, form: Form
       created.push({ po: poNumber, vendor, lines: built.length });
     }
     await createRecords(db, user.email, poLines, rows);
+    // New lines start with their products' shipping estimates; then the PO total is split by subtotal.
+    for (const c of created) await resplitShipping(user.email, c.po).catch(() => null);
   } catch (e) {
     return { ok: false, message: errorMessage(e) };
   }
@@ -386,6 +415,10 @@ export async function setPoDetails(_prev: ActionResult | null, form: FormData): 
   const method = String(form.get("shippingMethod") ?? "").trim() || null;
   const override = String(form.get("expectedOverride") ?? "").trim() || null;
   if (override && !/^\d{4}-\d{2}-\d{2}$/.test(override)) return { ok: false, message: "Expected arrival must be a date." };
+  const shipRaw = String(form.get("shippingTotal") ?? "").trim();
+  const shipTotal = shipRaw === "" ? 0 : Number(shipRaw);
+  if (!Number.isFinite(shipTotal) || shipTotal < 0) return { ok: false, message: "Shipping must be a number (0 or more)." };
+  const shipGiven = form.has("shippingTotal");
   let lines: SheetRecord[];
   try {
     lines = (await getDb().readTable(poLines)).filter((r) => r.values.poNumber === poNumber);
@@ -410,6 +443,16 @@ export async function setPoDetails(_prev: ActionResult | null, form: FormData): 
     if (!Object.keys(changes).length) continue;
     batch.push({ record: line, changes: changes });
       changed++;
+  }
+  if (shipGiven) {
+    for (const e of shippingShares(lines, shipTotal)) {
+      const same = batch.find((b) => b.record === e.record);
+      if (same) Object.assign(same.changes, e.changes);
+      else {
+        batch.push(e);
+        changed++;
+      }
+    }
   }
   try {
     const warning = await saveLines(user.email, batch);

@@ -10,7 +10,8 @@ const days = (from: string | null, to: string | null) => {
 const leadText = (n: number | null) => (n == null ? "" : `${n} day${n === 1 ? "" : "s"} from the PO date`);
 
 /**
- * PO-level fields: one shipping method and one expected arrival for the whole PO (Brent, 2026-12-11).
+ * PO-level fields: one shipping method, one shipping cost and one expected arrival for the whole PO
+ * (Brent, 2026-12-11). Shipping is split across the lines by goods subtotal for landed cost.
  * The arrival shows the date calculated from lead time; Override sets a manual date (shown yellow) and
  * the lead time it implies.
  */
@@ -22,6 +23,7 @@ export function PoDetailsForm({
   calculated,
   created,
   choices,
+  shipping,
 }: {
   poNumber: string;
   method: string;
@@ -33,17 +35,24 @@ export function PoDetailsForm({
   /** The PO's Date Created, for the lead time an override implies. */
   created: string | null;
   choices: string[];
+  /** The PO's shipping cost (sum of the lines' shares). */
+  shipping: number;
 }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(setPoDetails, null);
   const [editing, setEditing] = useState(!!override);
   const [date, setDate] = useState(override);
   const overridden = editing && !!date;
   return (
-    <form action={action} className="po-status po-details" key={`${method}|${override}`}>
+    <form action={action} className="po-status po-details" key={`${method}|${override}|${shipping}`}>
       <input type="hidden" name="poNumber" value={poNumber} />
       <label>
         Shipping method
         <input name="shippingMethod" list="po-shipping-methods" defaultValue={method} placeholder="e.g. Sea, Air, DHL" />
+      </label>
+      <label>
+        Shipping ($, whole PO)
+        <input name="shippingTotal" type="number" step="0.01" min="0" defaultValue={shipping ? String(shipping) : ""} placeholder="0.00" />
+        <span className="muted small">Split across lines by subtotal</span>
       </label>
       <datalist id="po-shipping-methods">
         {choices.map((m) => (
