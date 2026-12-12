@@ -978,3 +978,6 @@ html[data-busy] .busy-bar { opacity: 1; }
 .capture-box { position: absolute; background-repeat: no-repeat; outline: 2px solid #fff; box-shadow: 0 0 0 3px var(--red-2); pointer-events: none; }
 .capture-hint { position: absolute; z-index: 1; top: 14px; left: 50%; transform: translateX(-50%); background: var(--charcoal); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); pointer-events: none; max-width: calc(100vw - 40px); text-align: center; }
 .capture-cancel { position: absolute; z-index: 1; top: 12px; right: 14px; }
+
+/* A clear break between Home sections (Brent: divider before the daily sales report). */
+.section-divider { border: 0; border-top: 2px solid var(--line); margin: 28px 0 18px; }
