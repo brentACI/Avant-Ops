@@ -776,6 +776,7 @@ no menu item. Delete the file and its registry line once it has run. First use: 
 
 ### Later
 - Live PO tracking (Brent, 2026-12-11: consider later, not now): a tracking API such as 17TRACK auto-detects the carrier from the PO's tracking number, pushes status changes (In transit, Customs, Delivered) and the carrier ETA onto the PO, and moves the expected arrival with it. Ocean freight (container or bill of lading numbers) likely stays a manual ETA.
+- Separate, limited Claude connector (Brent, 2026-12-12): today's connector runs with the app's full service account, which is fine while only Brent uses it. If anyone else ever connects Claude, give them their own connector service with a narrower service account first.
 - Concept products without a SKU: placeholder IDs, "No SKU yet", and an "Assign SKU" button that renames the product and carries its notes and issues (only while it has no POs).
 
 - Handoff-friendly mailbox (put off, 2026-12-11): a Claude smart filter on Brent's mailbox that tags

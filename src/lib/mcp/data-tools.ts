@@ -7,7 +7,7 @@
  * labels, payments) stay in the app for now; their tables are readable here.
  */
 import type { Permission } from "@/lib/access";
-import { ASK_SOURCES, type Asker } from "@/lib/ask";
+import { ASK_SOURCES, visibleTo, type Asker } from "@/lib/ask";
 import { EDITABLE_TABLES, type EditableTableKey } from "@/lib/editable";
 import { INVALID, parseInput, todayIso } from "@/lib/forms";
 import { addComment } from "@/lib/issues";
@@ -34,6 +34,7 @@ export interface Section {
   view: Permission;
   about: string;
   rows?: (user: Asker, values: Values) => boolean;
+  mask?: (user: Asker, values: Values) => Values;
   writer?: Writer;
 }
 
@@ -93,8 +94,7 @@ const cellText = (v: CellValue | undefined, max = 600) => {
 const recordId = (t: TableSchema, v: Values) => t.identity.map((k) => String(v[k] ?? "")).join(" / ");
 
 async function visibleRows(db: SheetsDb, s: Section, u: Asker): Promise<SheetRecord[]> {
-  const rows = await db.readTableIfExists(s.table);
-  return s.rows ? rows.filter((r) => s.rows!(u, r.values)) : rows;
+  return visibleTo(s, u, await db.readTableIfExists(s.table));
 }
 
 function findOne(rows: SheetRecord[], t: TableSchema, id: string): SheetRecord {
