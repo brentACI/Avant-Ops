@@ -18,10 +18,11 @@ export type PoStatus = (typeof PO_STATUSES)[number];
 export const OPEN_PO_STATUSES: readonly string[] = ["Draft", "Quote Requested", "Ordered"];
 
 /**
+ * "Idea": before Draft, a product still being thought about (Brent, 2026-12-11); no checks or launch checklist yet.
  * "Internal": warehouse-only SKUs such as the wholesale invite insert (Brent, 2026-12-11). Kept for
  * POs, warehouse uploads and stock, but left out of every gap, missing-data and Shopify check.
  */
-export const PRODUCT_STATUSES = ["Active", "Draft", "Internal", "Discontinued"] as const;
+export const PRODUCT_STATUSES = ["Idea", "Draft", "Active", "Internal", "Discontinued"] as const;
 
 export const products: TableSchema = {
   name: "Products",
