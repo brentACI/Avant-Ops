@@ -53,6 +53,15 @@ export const KEYS = {
     hint: "From ShipHero, sent with the access token. It doesn't expire on its own; it stops working only if ShipHero revokes it or the API user's password changes.",
     pattern: /^\S{20,}$/,
   },
+  // Instant PO receipts: saved by "Turn on instant receipts" (ShipHero shows it once, when the webhook is registered), not pasted.
+  shipheroWebhook: {
+    secret: "shiphero-webhook-secret",
+    env: "SHIPHERO_WEBHOOK_SECRET",
+    label: "ShipHero webhook signing secret",
+    hint: "Saved by Turn on instant receipts.",
+    pattern: /^\S{8,}$/,
+    hidden: true,
+  },
   // Finance → Invoices & payments: drafts Wise transfers. A personal API token (Wise → Settings → Integrations and tools → API tokens).
   wise: {
     secret: "wise-api-token",

@@ -57,5 +57,8 @@ describe("ShipHero PO", () => {
     const shipheroFiles = files.filter((f) => /shiphero/i.test(readFileSync(f, "utf8")));
     const mutations = shipheroFiles.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/\b(product|inventory|vendor|kit|warehouse_product|order)_[a-z_]+(?=\s*\()/g)].map((m) => `${f}: ${m[0]}`));
     expect(mutations.filter((m) => !m.endsWith("purchase_order_create") && /_(create|update|delete|add|remove|replace|subtract|sync)/.test(m))).toEqual([]);
+    // Every ShipHero mutation in the code: creating POs, and registering the PO Update webhook (instant receipts).
+    const all = shipheroFiles.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/`mutation\s+\w+[^{]*\{\s*(\w+)\(/g)].map((m) => m[1]));
+    expect([...new Set(all)].sort()).toEqual(["purchase_order_create", "webhook_create", "webhook_delete"]);
   });
 });

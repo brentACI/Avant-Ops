@@ -47,3 +47,26 @@ export async function saveKeyAction(_prev: KeyResult | null, form: FormData): Pr
   refresh();
   return { ok: true, message: "Saved and tested. The app uses it within 5 minutes." };
 }
+
+/** Instant PO receipts: registers (or re-registers) ShipHero's PO Update webhook and saves its signing secret. */
+export async function shipheroWebhookAction(_prev: KeyResult | null, form: FormData): Promise<KeyResult> {
+  const user = await getCurrentUser("settings.edit");
+  if (!user) return { ok: false, message: "Only admins can change connections." };
+  if (isDemo()) return { ok: false, message: "Not in demo mode." };
+  const turnOn = String(form.get("mode") ?? "on") !== "off";
+  try {
+    const [{ registerPoWebhook, unregisterPoWebhook }, { shipheroGraphql, shipheroConfigured }, { shipheroWebhookUrl }] = await Promise.all([
+      import("@/lib/shiphero-webhook"),
+      import("@/lib/shiphero"),
+      import("@/lib/config"),
+    ]);
+    if (!(await shipheroConfigured())) return { ok: false, message: "Paste the ShipHero tokens below first." };
+    const gql = <T,>(q: string, v?: Record<string, unknown>) => shipheroGraphql<T>(q, v);
+    const message = turnOn ? await registerPoWebhook(gql, shipheroWebhookUrl(), (s) => setSecret("shipheroWebhook", s)) : await unregisterPoWebhook(gql);
+    await logChanges(getDb(), user.email, settings, "connection:shipheroWebhook", { "ShipHero instant receipts": turnOn ? "(before)" : "on" }, { "ShipHero instant receipts": turnOn ? "on (new signing secret saved)" : "off" }).catch(() => undefined);
+    refresh();
+    return { ok: true, message };
+  } catch (e) {
+    return { ok: false, message: (e instanceof Error ? e.message : String(e)).slice(0, 300) };
+  }
+}

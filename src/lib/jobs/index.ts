@@ -117,7 +117,7 @@ export const JOBS = {
   "shiphero-po-sync": {
     title: "ShipHero PO sync",
     schedule: "Daily, 4:00 AM",
-    text: "Reads each open PO sent to ShipHero and records US units received, Received lines, and the tracking number on the PO timeline. Read only in ShipHero.",
+    text: "Reads each open PO sent to ShipHero and records US units received, Received lines, and the tracking number on the PO timeline. Read only in ShipHero. With instant receipts on (Settings → Connections), ShipHero also triggers this for one PO the moment it changes; the daily run catches anything missed.",
   },
   backup: {
     title: "Off-site backup",
