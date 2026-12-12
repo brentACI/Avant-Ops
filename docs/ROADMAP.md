@@ -440,6 +440,7 @@ Brent's own inbox as a to-do list, owner only (sidebar "My Gmail").
 
 - Finance → P&L: QuickBooks Online profit and loss, last 12 full months by month plus a Total, accrual basis.
 - Finance → Balance sheet: QuickBooks balance sheet at each month end for the last 12 months, last column today.
+- Home (shipped 2026-12-12): a Finance row at the top of "At a glance", Finance access only: Product sales (gross receipts, QuickBooks Total Income) and net margin (Net Income / sales), for last month and the last 12 months, from the same cached P&L.
 - Read only, kept 10 minutes per server. While the Intuit app has development keys, the numbers come from a sandbox company and the page says so.
 - Later: label (categorize) bank and card transactions in HQ instead of in QuickBooks.
 

@@ -42,3 +42,22 @@ describe("QuickBooks reports", () => {
     expect(asked).toContain("summarize_column_by=Month");
   });
 });
+
+describe("Home finance tiles", () => {
+  it("reads last month and the 12-month total from the P&L", async () => {
+    const { financeKpis, demoReport } = await import("@/lib/qb-reports");
+    const r = {
+      name: "Profit and Loss", period: "", columns: ["Oct 2026", "Nov 2026", "Total"],
+      rows: [
+        { label: "Total Income", depth: 0, kind: "total" as const, amounts: [1000, 2000, 30000], key: true },
+        { label: "Net Income", depth: 0, kind: "total" as const, amounts: [-100, 300, 3000], key: true },
+      ],
+    };
+    const k = financeKpis(r)!;
+    expect(k.lastMonth).toEqual({ label: "Nov 2026", sales: 2000, netIncome: 300, margin: 0.15 });
+    expect(k.last12).toEqual({ label: "Total", sales: 30000, netIncome: 3000, margin: 0.1 });
+    expect(financeKpis({ ...r, rows: [] })).toBeNull();
+    expect(financeKpis({ ...r, rows: [{ ...r.rows[0], amounts: [0, 0, 0] }, r.rows[1]] })!.lastMonth.margin).toBeNull();
+    expect(financeKpis(demoReport("pl", "2026-12-12"))!.lastMonth.label).toBe("Nov 2026");
+  });
+});

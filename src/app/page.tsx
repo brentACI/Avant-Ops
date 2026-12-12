@@ -22,6 +22,8 @@ import { shops } from "@/schema/db";
 import { loadMarketing } from "@/lib/marketing-data";
 import { isOverdue, mdWeeklyCost } from "@/lib/marketing";
 import { reportTimeZone as tzOf } from "@/lib/reports";
+import { cachedReport, dayIn, demoReport, financeKpis, monthStart } from "@/lib/qb-reports";
+import { qbStatus } from "@/lib/quickbooks";
 import { deskTiles, marketingTiles, wholesaleTiles, type Tile } from "@/lib/role-kpis";
 
 const orders = (n: number) => `${n} order${n === 1 ? "" : "s"}`;
@@ -57,9 +59,14 @@ async function HomeFor() {
           <Link className="po-link" href="/admin/users">Add yourself as Admin</Link> to switch them on.
         </p>
       )}
-      {[...KPI_PERMS, ...ROLE_PERMS].some((perm) => user.can(perm)) && (
+      {["finance.view" as Permission, ...KPI_PERMS, ...ROLE_PERMS].some((perm) => user.can(perm)) && (
         <>
           <h2 className="home-h">At a glance</h2>
+          {user.can("finance.view") && (
+            <Suspense fallback={<><h3 className="home-sub">Finance</h3><div className="kpis"><div className="kpi"><span className="kpi-label">Reading QuickBooks…</span></div></div></>}>
+              <FinanceTiles />
+            </Suspense>
+          )}
           <Suspense fallback={<div className="kpis"><div className="kpi"><span className="kpi-label">Loading KPIs…</span></div></div>}>
             <RoleTiles />
             <HomeKpis />
@@ -112,6 +119,50 @@ async function DueChecklists() {
       </div>
     </>
   );
+}
+
+const dollars = (x: number) => x.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const pct = (m: number | null) => (m === null ? "–" : `${(m * 100).toFixed(1)}%`);
+const monthRange = (today: string) => {
+  const name = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  return `${name(monthStart(today, 12))} – ${name(monthStart(today, 1))}`;
+};
+
+/**
+ * Product sales (QuickBooks Total Income, i.e. gross receipts) and bottom-line margin (Net Income /
+ * sales) for last month and the last 12 months. Finance access only; same cached P&L as Finance → P&L.
+ */
+async function FinanceTiles() {
+  const user = await getCurrentUser("finance.view");
+  if (!user) return null;
+  await io(); // today's date
+  const today = dayIn(new Date(), reportTimeZone());
+  let report;
+  if (process.env.DEMO_DATA === "1" && process.env.NODE_ENV !== "production") report = demoReport("pl", today);
+  else {
+    const status = await qbStatus().catch(() => "not-connected" as const);
+    if (status !== "connected") return null; // Settings → Connections shows the broken connection
+    try {
+      report = await cachedReport("pl", today);
+    } catch {
+      return (
+        <>
+          <h3 className="home-sub">Finance</h3>
+          <p className="muted small">Couldn&apos;t read QuickBooks just now. <Link className="po-link" href="/finance/pl">Open the P&amp;L</Link></p>
+        </>
+      );
+    }
+  }
+  const k = financeKpis(report);
+  if (!k) return null;
+  const range = monthRange(today);
+  const tiles: Tile[] = [
+    { label: "Product sales · last month", value: dollars(k.lastMonth.sales), note: `${k.lastMonth.label} · gross receipts, QuickBooks`, href: "/finance/pl" },
+    { label: "Net margin · last month", value: pct(k.lastMonth.margin), note: `${k.lastMonth.label} · net income ${dollars(k.lastMonth.netIncome)}`, href: "/finance/pl", tone: k.lastMonth.netIncome < 0 ? "alert" : "good" },
+    { label: "Product sales · last 12 months", value: dollars(k.last12.sales), note: `${range} · gross receipts`, href: "/finance/pl" },
+    { label: "Net margin · last 12 months", value: pct(k.last12.margin), note: `${range} · net income ${dollars(k.last12.netIncome)}`, href: "/finance/pl", tone: k.last12.netIncome < 0 ? "alert" : "good" },
+  ];
+  return <TileGrid title="Finance" tiles={tiles} />;
 }
 
 /** Desk, Marketing and Wholesale tiles: each group needs that tab's View access. */
