@@ -63,6 +63,10 @@ async function ImportTools() {
         Customs Description, Weight (lb), Height, Width and Length columns it has; other columns are ignored. Fills only blank fields, lists
         differences, safe to run twice.
       </p>
+      <p className="small">
+        <a className="button secondary" href="/admin/import/shiphero-products" download>Download product data from ShipHero</a>{" "}
+        <span className="muted">Read only: ShipHero is never changed. Then choose that file below.</span>
+      </p>
       <TicketImportForm kind="productData" />
     </>
   );
