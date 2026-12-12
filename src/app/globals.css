@@ -446,8 +446,7 @@ form:not([data-selected="0"]) .sel-hint { display: none; }
 .dev-tools .filters { margin: 0; align-items: center; }
 .dev-progress { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
 .dev-bar { flex: 1; height: 8px; border-radius: 4px; background: #e6e3df; overflow: hidden; }
-.dev-bar span { display: block; height: 100%; background: var(--red); border-radius: 4px; }
-.dev-bar span.full { background: #2e7d4f; }
+.dev-bar span { display: block; height: 100%; background: #2e7d4f; border-radius: 4px; }
 .target-launch { margin: 0 0 6px; }
 .target-launch.late strong { color: var(--red); }
 .pill-concept { background: #ece8f5; color: #4b3b78; }

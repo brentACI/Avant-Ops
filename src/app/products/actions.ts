@@ -1,5 +1,6 @@
 "use server";
 
+import { caseBarcodeFor } from "@/lib/po";
 import { clearGapCount } from "@/lib/gap-count";
 import { canSeeNote } from "@/lib/note-access";
 import { refresh } from "next/cache";
@@ -75,7 +76,14 @@ export async function saveRecordAction(_prev: ActionResult | null, form: FormDat
     }
     // Issues: closing stamps the date; reopening clears it.
     const closing: Record<string, CellValue> = key === "issues" && "status" in diff.changes ? { closedAt: diff.changes.status === "Done" ? todayIso() : null } : {};
-    warning = await saveRecord(db, user.email, table, record, { ...diff.changes, ...closing, ...stamps(table, user.email) }, diff.expected);
+    // Products: a blank case barcode fills in from the case qty, like the old Product Master ("C-<SKU>-<qty>").
+    const caseFill: Record<string, CellValue> = {};
+    if (key === "products") {
+      const merged = { ...record.values, ...diff.changes };
+      const code = caseBarcodeFor(String(record.values[idKey]), merged.caseQty);
+      if (code && !String(merged.caseIdBarcode ?? "").trim()) caseFill.caseIdBarcode = code;
+    }
+    warning = await saveRecord(db, user.email, table, record, { ...diff.changes, ...caseFill, ...closing, ...stamps(table, user.email) }, { ...diff.expected, ...("caseIdBarcode" in caseFill ? { caseIdBarcode: record.values.caseIdBarcode ?? null } : {}) });
     // Open PO lines take their lead time from the product.
     if (key === "products") clearGapCount();
     if (key === "products" && "leadTimeDays" in diff.changes) await syncLeadTimes(db, user.email, { skus: [String(record.values[idKey])] }).catch(() => 0);
@@ -132,6 +140,10 @@ export async function createRecordAction(_prev: ActionResult | null, form: FormD
       values.id = nextIssueId(existing.map((r) => String(r.values.id)));
       values.status ??= "Open";
       Object.assign(values, { createdAt: todayIso(), createdBy: user.email, ...(values.status === "Done" ? { closedAt: todayIso() } : {}) });
+    }
+    if (key === "products" && !String(values.caseIdBarcode ?? "").trim()) {
+      const code = caseBarcodeFor(String(values.sku ?? ""), values.caseQty);
+      if (code) values.caseIdBarcode = code;
     }
     Object.assign(values, stamps(table, user.email));
     id = String(values[table.identity[0]] ?? "");

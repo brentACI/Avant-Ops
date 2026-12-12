@@ -335,6 +335,9 @@ export async function createPoLinesAction(_prev: CreateResult | null, form: Form
     const vendorOf = (sku: string) =>
       fixedVendor || String(productValues.find((p) => p.sku === sku)?.primaryVendor ?? "");
 
+    // Every PO line needs case info (Brent, 2026-12-11): the case label and warehouse receiving depend on it.
+    const noCase = items.filter((i) => !(Number(productValues.find((p) => p.sku === i.sku)?.caseQty) > 0)).map((i) => i.sku);
+    if (noCase.length) return { ok: false, message: `Add Case Qty on the product page first: ${noCase.join(", ")}. The case barcode fills in from it.` };
     const groups = new Map<string, NewLineInput[]>();
     for (const i of items) {
       const v = vendorOf(i.sku);

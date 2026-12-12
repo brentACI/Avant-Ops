@@ -6,6 +6,7 @@
  * the old script). Labels are printed from the browser at their real size:
  * case label 4 × 6 in, unit barcode 60 × 25 mm, matching the old Slides templates.
  */
+import { caseBarcodeFor } from "./po";
 import bwipjs from "bwip-js/node";
 import type { CellValue } from "@/schema/types";
 
@@ -103,7 +104,7 @@ export function buildLabels(type: LabelType, products: Values[]): { labels: Labe
     const sku = str(p.sku);
     const name = str(p.name);
     if (type === "case") {
-      const code = str(p.caseIdBarcode);
+      const code = str(p.caseIdBarcode) || caseBarcodeFor(sku, p.caseQty);
       if (blank(code)) {
         skipped.push(`${sku}: no Case ID Barcode`);
         continue;

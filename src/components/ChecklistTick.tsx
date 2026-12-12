@@ -27,7 +27,10 @@ export function ChecklistTick({
 }) {
   const [shown, setShown] = useOptimistic(done);
   const [pending, start] = useTransition();
+  // Ticked by HQ from its own data ("✓ auto"): shown done, not clickable.
+  const auto = done && /^auto\b/.test(doneNote ?? "");
   const toggle = () => {
+    if (auto) return;
     const next = !shown;
     start(async () => {
       setShown(next);
@@ -41,11 +44,11 @@ export function ChecklistTick({
   };
   return (
     <li className={shown ? "done" : ""} style={style} aria-busy={pending || undefined}>
-      <button type="button" className="tick" aria-pressed={shown} aria-label={`${shown ? "Untick" : "Tick"} ${text}`} onClick={toggle}>
+      <button type="button" className="tick" aria-pressed={shown} aria-label={auto ? `${text} (done automatically)` : `${shown ? "Untick" : "Tick"} ${text}`} onClick={toggle} disabled={auto} title={auto ? "Ticked automatically from HQ's data" : undefined}>
         {shown ? "✓" : ""}
       </button>
       <span className="item-text">{children}</span>
-      {shown && done && doneNote ? <span className="small muted"> {doneNote}</span> : null}
+      {shown && done && doneNote ? <span className="small muted"> {auto ? "✓ auto" : doneNote}</span> : null}
     </li>
   );
 }
