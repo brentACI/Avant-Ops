@@ -27,6 +27,7 @@ The core plan is done and live. Data lives in Cloud SQL (Postgres); the Google S
 | 19. Monthly VAT export | NL-fulfilled orders with Shopify VAT invoice numbers, same columns as the old sheet, CSV emailed (Settings → Monthly VAT export, CC for the broker), download any month at /admin/vat. Matches November 2026's sheet (156 orders) plus one edge order | VAT Order Export script | Live |
 | Feedback button | Floating + on every page: "Add feature" or "Report bug", saved with the page and who sent it, plus screenshots (pick, paste, or "Capture screen" to drag a box over part of the page) to the Feedback tab; admins triage at /feedback (New, Planned, Done, Won't do). Claude reads the tab when planning the next build | Ideas lost in texts and chat | Live |
 | Everyday polish | Column ordering on every list, select-all, settings grouped by category, stockout risk counting units in transit (Settings threshold), vendor website links, SKU links from Home, Sheets read cache + retries | – | Live |
+| 28. iPhone app | Native SwiftUI app via TestFlight (built by GitHub Actions): HQ pages in tabs, offline Quick note with camera, share sheet, PDFs in Quick Look, digest notifications at your times, app icon badge; phone sign-in without IAP | Safari home-screen link | Built; needs the Apple account (SETUP §18) |
 
 ### Switch-over checklist (Brent)
 
@@ -41,6 +42,7 @@ The core plan is done and live. Data lives in Cloud SQL (Postgres); the Google S
 - [ ] Add "V1" after "Production Specifications" on the covers that have no number (Tech-Tether, Shoe Tethers, Gear Roll tech pack) before publishing them
 - [ ] Marketing (2026-12-12): share the "Avant Marketing Team Meeting Notes" doc with the app's service account as Viewer (for To-dos → Pull from meeting notes), then retire the Trello boards "Content Creation Flow" and "Avant Projects"
 - [ ] QuickBooks transactions (2026-12-12): in QuickBooks, Banking → Rules, add two catch-all rules at the bottom (Money out → Uncategorized Expense, Money in → Uncategorized Income, Amount greater than 0, all accounts, "Automatically confirm" on), then Finance → Transactions → "Write rules from history" once and read the rules
+- [ ] iPhone app (2026-12-12, docs/SETUP.md §18): Apple Developer Program as Avant Climbing (D-U-N-S), App ID `com.avantclimbing.hq` with Push, the app in App Store Connect, an App Store Connect API key + four GitHub secrets, Run workflow "iOS app", TestFlight internal group, Apple push key in Connections + Key ID/Team ID in Settings, paste `setup-iphone-app.sh` in Cloud Shell
 - [ ] Master Production Specifications: confirm the sticker and thank-you card vendor (template uses Anhui Zehong from Flip-Stop V4; five older decks say Jiangsu Huijinxuan)
 
 ## Next
@@ -556,12 +558,45 @@ Code: src/lib/launch-sales.ts; Shopify Inventory tab gains Sales Start and Sales
 **Contract files (2026-12-12):** each deal holds its signed contract and related papers (upload in
 the deal row; Finance only). Later, only if more deals come: contract templates generated in HQ.
 
-### 28. iPhone app (added 2026-12-11)
+### 28. iPhone app (added 2026-12-11; built 2026-12-12, waiting on the Apple account)
 
-Brent definitely wants an iPhone app: **all of HQ** on the phone, not just notes. What makes it worth
-doing is product notes on the go while prototyping (quick notes and camera photos straight into a
-product's log). Start as an installable web app (HQ is already phone-friendly, phase 16) and grow it
-into a native app (camera, push notifications for red badges, share sheet into notes) if it earns it.
+Brent definitely wants an iPhone app: **all of HQ** on the phone, in the Apple ecosystem properly (not a
+Safari home-screen link), and "crucial to my personal workflow". Notes on the go while prototyping make it
+worth it; notifications matter, as a **digest at set times, not a ping per event** (Brent, 2026-12-12).
+
+**Approach (decided 2026-12-11): one codebase.** A native SwiftUI app (`ios/`) whose tabs show the same HQ
+pages as a computer, so every HQ feature reaches the phone the day it ships with no app update, plus native
+parts where a web page falls short. Built and uploaded to TestFlight by GitHub Actions (no Mac needed);
+internal TestFlight only, never the public App Store (no App Review). Setup: docs/SETUP.md §18.
+
+Built 2026-12-12 (first pass):
+- **Sign-in without IAP:** the app talks to the connector service (no IAP) and signs in with Google through
+  Apple's sign-in sheet (PKCE, one-time code, then a per-phone session token). Every page there needs a signed
+  session and then checks roles as usual. Settings → iPhone app lists phones with Sign out (takes effect
+  within a minute). Sessions renew monthly while the app is used, so no re-sign-in.
+- **Tabs:** Home, To do (new `/today` page: every badge by section, red first), Note, Desk, Settings.
+  Pull to refresh, swipe back, links to other sites open in Safari, `confirm()`/`alert()` as iOS alerts.
+- **Quick note (native):** product family picker (works offline, cached), topic, text, camera and photo
+  library, shrunk to 2048 px like the web form. Saved on the phone first and sent when online (retries are
+  safe: HQ adds a note once). Also "Avant HQ note" in the share sheet from Photos, Safari or any app.
+- **Digest notifications (Apple push):** each person picks hours (5 AM–10 PM, Pacific), every day or
+  weekdays, yesterday's sales in the first one (Sales report access), skip when nothing's red. Sent by the
+  hourly connection check (no new schedule). Title "3 to do today", body "Customer service 2 · POs 1", tap
+  opens To do; the app icon's red number follows the menu's red count. Apple push key on Connections with a
+  green-light check; "Send my digest now" on Settings → iPhone app and in the app.
+- **PDFs:** "Print / Save as PDF" in the app lays the page out on Letter paper and opens it in Quick Look
+  (zoom out, share, print), which fixes the "PDF renders weird on mobile" feedback inside the app. Label
+  PDFs, statements and CSV downloads open in Quick Look too.
+- **Home-screen quick actions:** New note, To do, Customer service.
+- From tonight's mobile feedback: native tab bar instead of the web menu for the main places, nothing to
+  zoom or pan by accident on the native screens, big tap targets, keyboard Done button, no auto-focus.
+
+Next (after Brent has used it):
+- Native "capture screen" for the feedback form (whole screen on phones, per feedback BUG-202612120614-isi).
+- Speedrun mode (feedback, 2026-12-12) as the To do tab's main view, once built on the web.
+- Instant push only for things that can't wait (e.g. a PO email needing a reply), if digests aren't enough.
+- A home-screen widget with the red count and today's sales; offline reading of recent pages.
+- A nicer address for the app's service (e.g. app.avantclimbing.com) once the custom domain work happens.
 
 ### 29. SaaS and Shopify app audit (added 2026-12-11)
 

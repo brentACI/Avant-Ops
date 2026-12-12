@@ -821,4 +821,28 @@ create table if not exists "qb_category_history" (
 create index if not exists "qb_category_history_identity" on "qb_category_history" ("id");
 `,
   },
+  {
+    id: "0025_phone_devices",
+    // iPhone app sign-ins and push addresses (roadmap 28), from createTableSql.
+    sql: `
+create table if not exists "phone_devices" (
+  "_sheet_row" integer,
+  "id" text,
+  "email" text,
+  "name" text,
+  "model" text,
+  "app_version" text,
+  "push_token" text,
+  "push_env" text,
+  "created_at" text,
+  "last_seen_at" text,
+  "last_digest" text,
+  "push_error" text,
+  "signed_out_at" text,
+  "signed_out_by" text,
+  "_copied_at" timestamptz not null default now()
+);
+create index if not exists "phone_devices_identity" on "phone_devices" ("id");
+`,
+  },
 ];

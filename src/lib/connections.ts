@@ -69,6 +69,8 @@ export interface CheckDeps {
   wise?: { configured: () => Promise<boolean>; ping: () => Promise<string> };
   /** 17TRACK (live package tracking): whether the key is saved, and the plan's quota (read only). */
   track17?: { configured: () => Promise<boolean>; quota: () => Promise<{ total: number | null; used: number | null; remain: number | null }> };
+  /** Apple push for the iPhone app's digests: the setup (or what's missing) and a check with Apple. */
+  apns?: { config: () => Promise<string | null>; ping: () => Promise<{ ok: boolean; detail: string }> };
   now?: Date;
 }
 
@@ -237,6 +239,18 @@ export async function runChecks(d: CheckDeps): Promise<CheckResult[]> {
         if (st === "no-keys") return { state: "off", detail: "No QuickBooks app keys yet.", fix: "Paste the Client ID and Secret from developer.intuit.com below." };
         if (st === "not-connected") return { state: "warn", detail: "App keys saved, but not connected to your QuickBooks company yet.", fix: "Click Connect QuickBooks below and sign in to Intuit." };
         return { state: "ok", detail: `Connected to ${await qb.ping()}. Reads reports and transactions; writes only categories you approve on Finance → Transactions.` };
+      }),
+    );
+  }
+
+  if (d.apns) {
+    const a = d.apns;
+    out.push(
+      await check("apns", "Apple push (iPhone app digests)", async () => {
+        const missing = await a.config();
+        if (missing) return { state: "off", detail: missing, fix: "docs/SETUP.md §18: create an Apple push key, paste it below, and fill in Settings → General, iPhone app." };
+        const r = await a.ping();
+        return r.ok ? { state: "ok", detail: r.detail } : { state: "fail", detail: r.detail, fix: "Check the Key ID and Team ID in Settings → General, iPhone app, or paste the .p8 key again." };
       }),
     );
   }

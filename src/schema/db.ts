@@ -202,6 +202,7 @@ export const SETTING_GROUPS = [
   { id: "myGmail", title: "My Gmail", text: "The inbox-zero desk for the desk mailbox owner's own inbox (only they see it)." },
   { id: "quickbooks", title: "QuickBooks transactions", text: "Finance → Transactions: which QuickBooks accounts mean \"not categorized yet\", and the rules Claude follows when it suggests a category." },
   { id: "wise", title: "Wise payments", text: "Finance → Invoices & payments: the app drafts Wise transfers for invoices and PO payments. You approve and pay each one in Wise; the app never funds a transfer." },
+  { id: "phone", title: "iPhone app", text: "Apple push notifications for the iPhone app's digest. Each person picks their own times in the app (Settings tab)." },
   { id: "marketing", title: "Marketing", text: "The Marketing tab: quick links, the weekly metrics summary email, the Marketing Director cost per week, and the meeting notes doc the To-dos tab reads." },
 ] as const;
 
@@ -278,6 +279,9 @@ export const SETTING_DEFS = [
   { key: "vat.timeZone", group: "vat", label: "Months and invoice dates in this time zone", default: "Europe/Amsterdam" },
   // Old home of the routing list (now in Postgres, src/lib/pg-routing.ts). Read once to copy it over; not on the Settings page.
   { key: "db.tables", group: "system", label: "Tables that live in the database (Postgres) instead of the Sheet", default: "" },
+  { key: "phone.apnsKeyId", group: "phone", label: "Apple push key ID (10 characters, from the key's file name AuthKey_XXXXXXXXXX.p8). Paste the key itself under Settings → Connections.", default: "" },
+  { key: "phone.apnsTeamId", group: "phone", label: "Apple Team ID (10 characters, developer.apple.com → Membership details)", default: "" },
+  { key: "phone.bundleId", group: "phone", label: "iPhone app bundle ID", default: "com.avantclimbing.hq" },
   { key: "shopify.wholesaleTag", group: "shopify", label: "Customer tags that mark wholesale (B2B) orders (comma-separated; a customer with any of them counts)", default: "wholesale" },
 ] as const;
 export type SettingKey = (typeof SETTING_DEFS)[number]["key"];
@@ -1200,6 +1204,35 @@ export const qbHistory: TableSchema = {
   ],
 };
 
+/**
+ * iPhone app sign-ins (roadmap 28): one row per phone. The app's session token names its row, so
+ * "Sign out" here (or on the phone) cuts that phone off on its next request. Push Token is the Apple
+ * push address for the digest notifications; Last Digest is the last hour slot sent, so an hour
+ * never sends twice.
+ */
+export const phoneDevices: TableSchema = {
+  name: "Phone Devices",
+  spreadsheet: "db",
+  tab: "Phone Devices",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Device ID", type: "string", required: true },
+    { key: "email", header: "Email", type: "string", required: true },
+    { key: "name", header: "Device Name", type: "string" },
+    { key: "model", header: "Model", type: "string" },
+    { key: "appVersion", header: "App Version", type: "string" },
+    { key: "pushToken", header: "Push Token", type: "string" },
+    { key: "pushEnv", header: "Push Environment", type: "enum", options: ["production", "sandbox"] },
+    { key: "createdAt", header: "Signed In At", type: "string" },
+    { key: "lastSeenAt", header: "Last Seen At", type: "string" },
+    { key: "lastDigest", header: "Last Digest", type: "string" },
+    { key: "pushError", header: "Push Error", type: "string" },
+    { key: "signedOutAt", header: "Signed Out At", type: "string" },
+    { key: "signedOutBy", header: "Signed Out By", type: "string" },
+  ],
+};
+
 export const DB_TABLES = [
   users,
   userPrefs,
@@ -1217,6 +1250,7 @@ export const DB_TABLES = [
   qbTransactions,
   qbHistory,
   shipmentTracking,
+  phoneDevices,
   inventoryInputs,
   shopifyInventory,
   reports,

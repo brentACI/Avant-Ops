@@ -78,6 +78,14 @@ export const KEYS = {
     hint: "17TRACK API dashboard (api.17track.net) → Settings → Security → Access key. Then paste the webhook address shown on the 17TRACK card above into 17TRACK's Webhook URL box.",
     pattern: /^[A-Za-z0-9]{16,64}$/,
   },
+  // iPhone app digest notifications (roadmap 28): Apple's push key (.p8). Key ID and Team ID are in Settings → General, iPhone app.
+  apns: {
+    secret: "apns-auth-key",
+    env: "APNS_AUTH_KEY",
+    label: "Apple push key (iPhone app notifications)",
+    hint: "developer.apple.com → Certificates, IDs & Profiles → Keys → + → Apple Push Notifications service (APNs) → download the .p8 file, open it in TextEdit and paste everything, including the BEGIN and END lines. Then put its Key ID and your Team ID in Settings → General, iPhone app.",
+    pattern: /PRIVATE KEY|^[A-Za-z0-9+/=\s]{150,}$/,
+  },
   // Stored now, used by roadmap 24 (Finance → P&L). After both are saved, a "Connect QuickBooks" button will do the Intuit sign-in.
   quickbooksClientId: {
     secret: "quickbooks-client-id",

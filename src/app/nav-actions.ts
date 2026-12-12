@@ -1,7 +1,8 @@
 "use server";
 
 import { getAppUser } from "@/lib/user";
-import { navData, type NavData } from "@/components/Nav";
+import { pageNavData } from "@/components/Nav";
+import type { NavData } from "@/lib/nav-data";
 
 /**
  * Fresh menu badges (Brent, 2026-12-11: the Customer service badge kept a closed ticket's 1). The menu
@@ -10,5 +11,5 @@ import { navData, type NavData } from "@/components/Nav";
  */
 export async function refreshNav(): Promise<NavData | null> {
   const user = await getAppUser().catch(() => null);
-  return user ? navData(user) : null;
+  return user ? pageNavData(user) : null;
 }

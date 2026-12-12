@@ -4,16 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { refreshNav } from "@/app/nav-actions";
+import { notifications, type NavEntry } from "@/lib/nav-notifications";
 
-export type NavEntry = {
-  href: string;
-  label: string;
-  count?: number;
-  countTitle?: string;
-  subs: { href: string; label: string; count?: number; countTitle?: string; gray?: boolean }[];
-  /** The section's own badge, apart from its submenus' (for the notifications drawer). */
-  own?: { count: number; title: string; gray?: boolean };
-};
+export type { NavEntry };
 
 const under = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
@@ -39,22 +32,6 @@ function activeSub(path: string, subs: NavEntry["subs"]) {
 }
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-
-type NotifRow = { href: string; title: string; count: number; gray?: boolean };
-
-/** Every badge, grouped by menu section, red first: what the notifications drawer lists. */
-export function notifications(items: NavEntry[]): { section: string; rows: NotifRow[] }[] {
-  const groups = items
-    .map((it) => {
-      const rows: NotifRow[] = [];
-      if (it.own) rows.push({ href: it.href, title: it.own.title, count: it.own.count, gray: it.own.gray });
-      for (const s of it.subs) if (s.count) rows.push({ href: s.href, title: s.countTitle ?? `${s.count} in ${s.label}`, count: s.count, gray: s.gray });
-      rows.sort((a, b) => Number(!!a.gray) - Number(!!b.gray));
-      return { section: it.label, rows };
-    })
-    .filter((g) => g.rows.length);
-  return groups.sort((a, b) => Number(a.rows.every((r) => r.gray)) - Number(b.rows.every((r) => r.gray)));
-}
 
 /**
  * Main menu. On a computer it's a sidebar down the left, with the open section's pages listed under it.
@@ -97,6 +74,11 @@ export function NavMenu({ total: total0, items: items0 }: { total: number; items
       clearInterval(t);
     };
   }, [path]);
+  // In the iPhone app, the app icon's red badge follows the menu's red count (roadmap 28).
+  useEffect(() => {
+    const app = (window as unknown as { webkit?: { messageHandlers?: { hq?: { postMessage: (m: unknown) => void } } } }).webkit?.messageHandlers?.hq;
+    app?.postMessage({ type: "badge", count: total });
+  }, [total]);
   const [bell, setBell] = useState(false);
   const [lastPath, setLastPath] = useState(path);
   if (path !== lastPath) {

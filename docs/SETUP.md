@@ -374,3 +374,63 @@ Desk tickets and POs show where a package is, from the carrier, once this is don
 
 The webhook goes to the Claude connector service (§12), which has no IAP in front, so it has to exist
 (it does). Without the webhook, tracking still updates every morning and when someone presses Refresh.
+
+## 18. iPhone app (Avant HQ for iPhone, roadmap 28)
+
+A native iPhone app (SwiftUI, in `ios/`), installed through TestFlight. It shows the same HQ pages as a
+computer (so every new HQ feature is in the app the day it ships), plus native parts: a tab bar (Home,
+To do, Note, Desk, Settings), Quick note with the camera that works offline, "Avant HQ note" in the share
+sheet, PDFs and downloads in Quick Look, home-screen quick actions, the red count on the app icon, and
+digest notifications at the times each person picks.
+
+**How it signs in.** Google won't sign in inside an app's web view, and IAP only knows web sign-in, so the
+app talks to the Claude connector service from §12 (no IAP) and signs in with the same Google client:
+Apple's sign-in sheet → Google (Avant accounts only) → a one-time code back to the app (PKCE) → a session
+token for that phone. Every page there answers only to a signed session, then checks the Users tab exactly
+as behind IAP. Settings → iPhone app lists the signed-in phones; **Sign out** cuts one off within a minute.
+Paste a new connector signing key (Connections) to sign every phone out. `PHONE_APP=off` on the connector
+service turns phone sign-in off.
+
+**How it's built.** Nobody needs a Mac: GitHub Actions (`.github/workflows/ios.yml`) compiles the app on
+every change under `ios/`, and on merges to main (plus once a month, since TestFlight builds expire after
+90 days) signs it and uploads it to TestFlight. Change the app in `ios/`, merge, and the new build shows up
+in TestFlight within about 30 minutes. People who installed it get it automatically.
+
+One time (Brent):
+
+1. **Apple Developer Program, as Avant Climbing** ($99/year): [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll)
+   (or the Apple Developer app on your iPhone, which is quicker). Enroll as an *organization*: it needs
+   Avant's legal name, a D-U-N-S number (free; Apple's form looks it up or requests one, which can take a few
+   days), the avantclimbing.com website, and an Apple Account with an @avantclimbing.com email.
+2. **App ID.** developer.apple.com → Certificates, IDs & Profiles → Identifiers → + → App IDs → App →
+   description "Avant HQ", Bundle ID (explicit) `com.avantclimbing.hq`, tick **Push Notifications** → Register.
+3. **The app in App Store Connect.** [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → Apps →
+   + → New App: iOS, name "Avant HQ" (if taken, "Avant HQ Team"), English, bundle ID `com.avantclimbing.hq`,
+   SKU `avant-hq`, Full access. Nothing else on that page is needed: the app stays in TestFlight, never on
+   the public App Store.
+4. **Key for the GitHub builds.** App Store Connect → Users and Access → Integrations → App Store Connect API
+   → Team Keys → + : name "GitHub builds", access **Admin** (it creates the signing certificate in Apple's
+   cloud). Download the .p8 (only once), and note the Key ID and the Issuer ID shown above the list.
+5. **Four GitHub secrets.** github.com/brentACI/avant-ops → Settings → Secrets and variables → Actions →
+   New repository secret, four times:
+   `APPSTORE_KEY_ID` (Key ID), `APPSTORE_ISSUER_ID` (Issuer ID), `APPSTORE_KEY_P8` (open the .p8 in
+   TextEdit and paste all of it), `APPLE_TEAM_ID` (developer.apple.com → Account → Membership details → Team ID).
+6. **First build.** github.com/brentACI/avant-ops → Actions → "iOS app" → Run workflow (branch main). About
+   15 minutes, then Apple processes it (10–30 minutes; you get an email).
+7. **TestFlight.** App Store Connect → Avant HQ → TestFlight → Internal Testing → + → group "Avant team",
+   add yourself (and later anyone on the team: they need an App Store Connect user, role Developer or
+   Marketing is enough), turn on automatic distribution. On the iPhone, install **TestFlight** from the
+   App Store, open the invite email, install Avant HQ. Internal testers need no App Review.
+8. **Notifications key.** developer.apple.com → Keys → + → name "Avant HQ push", tick **Apple Push
+   Notifications service (APNs)** (Sandbox & Production) → Download the .p8. In HQ: Settings → Connections →
+   *Apple push key (iPhone app notifications)*: paste all of it. Then Settings → General → *iPhone app*: the
+   Key ID (from the file name `AuthKey_XXXXXXXXXX.p8`) and your Team ID. The *Apple push* card on Connections
+   turns green when Apple accepts it.
+9. **Room for the app.** Paste `setup-iphone-app.sh` (project files, iphone-app folder) into Cloud Shell. It
+   gives the connector service the main app's memory and CPU (it was sized for Claude's connector alone).
+10. **On the phone.** Open Avant HQ → Sign in with your Avant Google account → Allow notifications. Settings
+   tab → Notifications: pick your times (default 7 AM, every day, with yesterday's sales), then
+   **Send my digest now** to try it.
+
+Digests are sent by the hourly connection check at :05, so no new schedule is needed. Each phone gets each
+hour once; a phone whose address Apple reports dead stops getting them until the app opens again.
