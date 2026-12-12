@@ -7,7 +7,6 @@ import { getCurrentUser } from "@/lib/user";
 import { SheetError } from "@/components/SheetError";
 import { SortTh } from "@/components/SortTh";
 import { ExternalLink } from "@/components/ExternalLink";
-import { FillWebsitesButton } from "@/components/FillWebsitesButton";
 import { parseSort, sortBy } from "@/lib/sort";
 import { ProductsNav } from "@/components/ProductsNav";
 
@@ -42,14 +41,26 @@ async function VendorList({ searchParams }: { searchParams: PageProps<"/vendors"
   const count = (name: unknown) => prods.filter((p) => p.values.primaryVendor === name).length;
   const cols = { name: "name", capabilities: "capabilities", contact: "contactName", email: "email", phone: "phone", terms: "paymentTerms", website: "website" } as const;
   const sort = parseSort(params, ["name", "capabilities", "website", "contact", "email", "phone", "terms", "products"] as const, "name");
-  const ordered = sortBy(rows, (r) => (sort.key === "products" ? count(r.values.name) : String(r.values[cols[sort.key]] ?? "")), sort.dir);
+  // Search (Brent, 2026-12-11): any vendor field, plus the SKUs and names of the products they supply.
+  const q = String(params.q ?? "").trim().toLowerCase();
+  const hay = (r: (typeof rows)[number]) =>
+    [...Object.values(r.values), ...prods.filter((p) => p.values.primaryVendor === r.values.name || String(p.values.subvendors ?? "").includes(String(r.values.name))).flatMap((p) => [p.values.sku, p.values.name])]
+      .map((v) => String(v ?? ""))
+      .join(" ")
+      .toLowerCase();
+  const shown = q ? rows.filter((r) => q.split(/\s+/).every((w) => hay(r).includes(w))) : rows;
+  const ordered = sortBy(shown, (r) => (sort.key === "products" ? count(r.values.name) : String(r.values[cols[sort.key]] ?? "")), sort.dir);
   const th = (label: string, col: typeof sort.key, num?: boolean) => (
     <SortTh label={label} col={col} path="/vendors" params={params} sort={sort} num={num} />
   );
-  const blankSites = rows.filter((r) => !String(r.values.website ?? "").trim()).length;
   return (
     <>
-    {user.can("vendors.edit") && <FillWebsitesButton blank={blankSites} />}
+    <form className="search-row" action="/vendors" role="search">
+      <input type="search" name="q" defaultValue={String(params.q ?? "")} placeholder="Search vendors: name, capability, contact, email, product or SKU…" aria-label="Search vendors" />
+      <button type="submit" className="secondary">Search</button>
+      {q && <Link className="plain-link small" href="/vendors">Clear</Link>}
+      <span className="muted small">{q ? `${shown.length} of ${rows.length} vendors` : `${rows.length} vendors`}</span>
+    </form>
     <div className="table-wrap">
       <table className="grid">
         <thead>

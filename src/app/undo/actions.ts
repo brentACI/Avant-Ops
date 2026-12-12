@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { getDb } from "@/lib/sheets";
 import { getAppUser } from "@/lib/user";
 import { saveRecordEdits } from "@/lib/records";
-import { planUndo } from "@/lib/undo";
+import { planUndo, undoAllowedOn, whereSaved } from "@/lib/undo";
 import { UNDO_COOKIE } from "@/lib/undo-cookie";
 import { changeLog, DB_TABLES } from "@/schema/db";
 import type { SheetRecord, TableSchema } from "@/schema/types";
@@ -15,8 +15,15 @@ export interface UndoResult {
   message: string;
 }
 
-/** Ctrl+Z: puts back the old values of this person's last save (within the hour), with what it changed along the way. Pressing again redoes it. */
-export async function undoLastSave(): Promise<UndoResult> {
+/** Big undos ask for a second press (Brent, 2026-12-11), so a stray Ctrl+Z can't revert a bulk edit. */
+const CONFIRM_FIELDS = 10;
+
+/**
+ * Ctrl+Z: puts back the old values of this person's last save (within the hour), with what it changed along
+ * the way. Only on a page where that save could have been made; more than 10 fields needs a second press
+ * (`confirm`). Pressing again after an undo redoes it.
+ */
+export async function undoLastSave(path = "", confirm = false): Promise<UndoResult & { confirm?: boolean }> {
   const user = await getAppUser();
   if (!user) return { ok: false, message: "Sign in first." };
   const ts = (await cookies()).get(UNDO_COOKIE)?.value;
@@ -33,6 +40,10 @@ export async function undoLastSave(): Promise<UndoResult> {
         return String(r.user).toLowerCase() === user.email.toLowerCase() && t <= end && t >= end - 5000;
       });
     if (!log.length) return { ok: false, message: "Nothing to undo." };
+    const names = [...new Set(log.map((l) => String(l.table)))];
+    if (path && !undoAllowedOn(path, names)) {
+      return { ok: false, message: `Nothing undone. Your last save was on ${whereSaved(names)}; open it there and press Ctrl+Z to undo it.` };
+    }
     const tables = new Map<TableSchema, SheetRecord[]>();
     for (const name of new Set(log.map((l) => String(l.table)))) {
       const t = DB_TABLES.find((x) => x.name === name);
@@ -40,6 +51,10 @@ export async function undoLastSave(): Promise<UndoResult> {
     }
     const plan = planUndo(log, (t) => tables.get(t) ?? []);
     if (!plan.edits.length) return { ok: false, message: `Couldn't undo: ${plan.skipped.join("; ") || "nothing left to put back"}.` };
+    const planned = plan.edits.reduce((n, e) => n + Object.keys(e.changes).length, 0);
+    if (planned > CONFIRM_FIELDS && !confirm) {
+      return { ok: true, confirm: true, message: `Undo ${planned} fields on ${whereSaved(names)}? Press Ctrl+Z again within 5 seconds to undo them.` };
+    }
     let fields = 0;
     for (const t of new Set(plan.edits.map((e) => e.table))) {
       const mine = plan.edits.filter((e) => e.table === t);

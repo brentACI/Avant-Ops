@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { undoLastSave, type UndoResult } from "@/app/undo/actions";
 
 /**
@@ -10,6 +11,9 @@ import { undoLastSave, type UndoResult } from "@/app/undo/actions";
 export function UndoListener() {
   const [msg, setMsg] = useState<UndoResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const path = usePathname();
+  // A big undo asks first: a second Ctrl+Z within 5 seconds confirms it.
+  const armed = useRef(0);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
@@ -18,14 +22,22 @@ export function UndoListener() {
       e.preventDefault();
       if (busy) return;
       setBusy(true);
-      setMsg({ ok: true, message: "Undoing your last save…" });
-      undoLastSave()
-        .then(setMsg, (err: unknown) => setMsg({ ok: false, message: err instanceof Error ? err.message : String(err) }))
+      const confirm = Date.now() - armed.current < 5000;
+      armed.current = 0;
+      setMsg({ ok: true, message: confirm ? "Undoing…" : "Checking your last save…" });
+      undoLastSave(path, confirm)
+        .then(
+          (r) => {
+            if (r.confirm) armed.current = Date.now();
+            setMsg(r);
+          },
+          (err: unknown) => setMsg({ ok: false, message: err instanceof Error ? err.message : String(err) }),
+        )
         .finally(() => setBusy(false));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy]);
+  }, [busy, path]);
   useEffect(() => {
     if (!msg || busy) return;
     const id = setTimeout(() => setMsg(null), 6000);
