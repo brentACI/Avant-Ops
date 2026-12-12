@@ -211,6 +211,28 @@ export function demoShopify(store: DemoStore = demoStore(), desk: DeskDemoState 
               }),
           ),
         };
+      } else if (q.includes("orders(") && q.includes("originalTotalSet")) {
+        // Licensing: order lines with discounts and refunds.
+        const m = String(variables.query ?? "").match(/created_at:>=(\S+) created_at:<=(\S+)/);
+        const inRange = (o: ShopifyOrder) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) <= m[2]);
+        data = {
+          orders: page(
+            [...store.orders, ...(store.history ?? [])].filter(inRange).map((o, i) => ({
+              name: `#${19000 + i}`,
+              createdAt: o.createdAt,
+              cancelledAt: null,
+              test: false,
+              lineItems: {
+                nodes: o.lineItems.nodes.map((li, j) => {
+                  const paid = Number(li.discountedTotalSet.shopMoney.amount);
+                  const gross = (i + j) % 4 === 0 ? Math.round(paid / 0.9 * 100) / 100 : paid;
+                  return { sku: li.variant?.sku ?? null, quantity: li.quantity, originalTotalSet: { shopMoney: { amount: String(gross) } }, discountedTotalSet: li.discountedTotalSet };
+                }),
+              },
+              refunds: [],
+            })),
+          ),
+        };
       } else if (q.includes("orders(") && q.includes("subtotalPriceSet")) {
         const m = String(variables.query ?? "").match(/created_at:>=(\S+) created_at:<=(\S+)/);
         const inRange = (o: ShopifyOrder) => !m || (o.createdAt.slice(0, 10) >= m[1] && o.createdAt.slice(0, 10) <= m[2]);

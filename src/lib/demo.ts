@@ -2,7 +2,7 @@
  * Demo data for local development and screenshots: `npm run dev:demo`.
  * Never used in production (see getDb in sheets.ts).
  */
-import { DB_TABLES, poSuggestions, csTickets, fulfillmentCharges, fulfillmentInvoiceLines, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, shops, vendors } from "@/schema/db";
+import { DB_TABLES, poSuggestions, csTickets, fulfillmentCharges, fulfillmentInvoiceLines, notes, poLines, productIssues, marketingWeekly, productNotes, products, settings, licenseDeals, shops, vendors } from "@/schema/db";
 import { previousWeeks, shiftDate } from "./reports";
 import { todayIso } from "./forms";
 import { inventorySync } from "@/schema/legacy";
@@ -110,6 +110,9 @@ export function demoSheet(): MemorySheet {
     { id: "crag-supply", name: "Crag Supply", region: "US", destination: "Red River Gorge", focus: "Climber-run gear shop", tier: "1", status: "Cold Email Sent", lastTouch: shiftDate(today, -16), nextAction: "Send sample box", followUp: shiftDate(today, -2), buyer: "Jamie Lee", email: "jamie@cragsupply.example", phone: "+1-606-555-0100", street: "1960 Natural Bridge Rd", city: "Slade", state: "KY", postalCode: "40376", country: "United States" },
     { id: "bergsport-hall", name: "Bergsport Hall", region: "EU", destination: "Frankenjura", focus: "Sport climbing", tier: "2", status: "Not Contacted", nextAction: "Send cold email + EU sample box", street: "Hauptstraße 5", city: "Pottenstein", postalCode: "91278", country: "Germany" },
     { id: "granite-sports", name: "Granite Sports", region: "US", destination: "Black Hills", tier: "2", status: "Sample Box Sent", lastTouch: shiftDate(today, -5), sampleSent: shiftDate(today, -5), sampleOrder: "#20315", nextAction: "Follow up on the sample box", followUp: shiftDate(today, 9), email: "granite@example.org", country: "United States" },
+  ]);
+  tabs[licenseDeals.tab] = tab(licenseDeals, [
+    { id: "LIC-DEMO-1", licensor: "Harbor Buckle Ltd.", sku: "1016", ratePct: 12, startDate: "2026-01-01", note: "Demo deal: 12% of net sales on the Rip Strip." },
   ]);
   tabs[productNotes.tab] = tab(productNotes, [
     { id: "PN-1", family: "1026", topic: "Quote", at: "2026-07-27", by: "Brent", text: "Jason: custom hex drive screws, 20,000 pcs at $0.035, $200 mold fee." },

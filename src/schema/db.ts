@@ -808,7 +808,7 @@ export const poSuggestions: TableSchema = {
  * Status: To pay → Wise draft (waiting for Brent in Wise) → Paid; Ignored for ones paid elsewhere.
  */
 export const BILL_STATUSES = ["To pay", "Wise draft", "Paid", "Ignored"] as const;
-export const BILL_KINDS = ["3PL invoice", "PO deposit", "PO balance", "Other"] as const;
+export const BILL_KINDS = ["3PL invoice", "PO deposit", "PO balance", "Royalty", "Other"] as const;
 export const bills: TableSchema = {
   name: "Bills",
   spreadsheet: "db",
@@ -840,6 +840,30 @@ export const bills: TableSchema = {
     { key: "draftedAt", header: "Drafted At", type: "string" },
     { key: "draftedBy", header: "Drafted By", type: "string" },
     { key: "paidAt", header: "Paid At", type: "string" },
+  ],
+};
+
+/**
+ * License deals (Brent, 2026-12-11): an inventor (a vendor row, so Wise pays them like any payee) earns a
+ * percentage of net sales on a SKU or a whole SKU family. Net sales = collected − discounts − refunds − COGS,
+ * from each Shopify order line, so retail and wholesale work out on their own (Finance → Licensing).
+ */
+export const licenseDeals: TableSchema = {
+  name: "License Deals",
+  spreadsheet: "db",
+  tab: "License Deals",
+  headerRow: 1,
+  identity: ["id"],
+  columns: [
+    { key: "id", header: "Deal ID", type: "string", required: true },
+    { key: "licensor", header: "Licensor (Vendor)", type: "string", required: true },
+    { key: "sku", header: "SKU or Family", type: "string", required: true },
+    { key: "ratePct", header: "Royalty % of Net Sales", type: "number", required: true },
+    { key: "startDate", header: "Start Date", type: "date" },
+    { key: "endDate", header: "End Date", type: "date" },
+    { key: "note", header: "Note", type: "string" },
+    { key: "createdAt", header: "Created At", type: "string" },
+    { key: "createdBy", header: "Created By", type: "string" },
   ],
 };
 
@@ -938,6 +962,7 @@ export const DB_TABLES = [
   fulfillmentInvoiceLines,
   fulfillmentCharges,
   bills,
+  licenseDeals,
   inventoryInputs,
   shopifyInventory,
   reports,
