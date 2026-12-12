@@ -5,7 +5,8 @@
  */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export type TokenType = "client" | "state" | "code" | "access" | "refresh";
+/** "pstate", "pcode" and "phone" are the iPhone app's sign-in (src/lib/phone/auth.ts). */
+export type TokenType = "client" | "state" | "code" | "access" | "refresh" | "pstate" | "pcode" | "phone";
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 

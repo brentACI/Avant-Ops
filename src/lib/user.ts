@@ -42,9 +42,13 @@ export function isAllowed(email: string, domain = allowedDomain()): boolean {
 
 /** The signed-in Avant email, or null. */
 export async function getSignedInEmail(): Promise<string | null> {
-  // The Claude connector service runs WITHOUT IAP, so anyone could send IAP's header there: never trust it.
-  if (process.env.MCP_ONLY === "1") return null;
   const h = await headers();
+  // The Claude connector service runs WITHOUT IAP, so anyone could send IAP's header there: never trust it.
+  // There, only the iPhone app's signed session (roadmap 28, src/lib/phone) signs someone in.
+  if (process.env.MCP_ONLY === "1") {
+    const { phoneCaller } = await import("./phone/session");
+    return (await phoneCaller(h).catch(() => null))?.email ?? null;
+  }
   const headerEmail = parseIapEmail(h.get("x-goog-authenticated-user-email"));
   if (iapJwtRequired()) {
     // Production: IAP's signed token decides; the plain header must agree with it.

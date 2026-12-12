@@ -1207,3 +1207,11 @@ a.card:hover::after { color: var(--red-2); }
   .quick-add > * { flex: 1 1 100%; }
   .shoot-tick { font-size: 16px; }
 }
+
+/* To do page (/today): the notifications drawer as a page; the iPhone app's To do tab (roadmap 28). */
+.today .notif-group h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 14px 0 4px; }
+.today .notif-group a { padding: 12px 6px; font-size: 16px; }
+.today-clear { font-size: 18px; margin: 18vh 0; text-align: center; color: var(--muted); }
+
+/* Inside the iPhone app (the app adds .native-app): the app has its own tab bar and status bar. */
+.native-app .topbar { padding-top: 8px; }

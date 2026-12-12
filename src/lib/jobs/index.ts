@@ -58,7 +58,10 @@ async function connectionCheck(deps: JobDeps): Promise<string> {
   } catch (e) {
     note = ` Couldn't email the alert: ${e instanceof Error ? e.message : String(e)}`;
   }
-  return summarize(results) + note;
+  // iPhone app digests (roadmap 28) ride on this hourly run, so they need no schedule of their own.
+  const { runDigests } = await import("../phone/digest");
+  const digest = await runDigests(deps.db).catch((e) => `Phone digests failed: ${e instanceof Error ? e.message : String(e)}`);
+  return `${summarize(results)}${note} ${digest}`;
 }
 
 export const JOBS = {
@@ -91,6 +94,11 @@ export const JOBS = {
     title: "Connection check",
     schedule: "Hourly, at :05",
     text: "Tests every connection (Sheets, Shopify, Claude, Gmail, jobs) and emails the alert address once when one stops working.",
+  },
+  "phone-digest": {
+    title: "iPhone digest notifications",
+    schedule: "Hourly, at :05 (with the connection check)",
+    text: "Sends each signed-in iPhone its digest at the times its owner picked in the app: what's red in the menu and, first thing, yesterday's sales. Run now sends one to every phone right away, as a test.",
   },
   "sync-wholesale": {
     title: "Wholesale ↔ Shopify customers",
@@ -208,6 +216,11 @@ async function runOnce(name: Exclude<JobName, "morning">, deps: JobDeps, inMorni
       return weeklyReportJob(deps.db, deps.shopify(), deps.mailer);
     case "connection-check":
       return connectionCheck(deps);
+    case "phone-digest": {
+      const [{ runDigests }, { readDevices }] = await Promise.all([import("../phone/digest"), import("../phone/devices")]);
+      const ids = (await readDevices(deps.db)).filter((r) => !r.values.signedOutAt && r.values.pushToken).map((r) => String(r.values.id));
+      return runDigests(deps.db, { force: { deviceIds: ids } });
+    }
     case "sync-wholesale":
       return syncWholesale(deps.db, deps.shopify());
     case "sales-samples":

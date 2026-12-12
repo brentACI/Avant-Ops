@@ -156,6 +156,7 @@ export function checkDeps(): CheckDeps {
       quickbooks: { status: async () => "connected", ping: async () => "Avant Climbing Innovations (demo)" },
       wise: { configured: async () => true, ping: async () => "Connected to Avant Climbing Innovations (demo), Wise sandbox." },
       track17: { configured: async () => true, quota: async () => ({ total: 200, used: 12, remain: 188 }) },
+      apns: { config: async () => null, ping: async () => ({ ok: true, detail: "Apple accepts the key (demo)." }) },
     };
   }
   return {
@@ -215,6 +216,19 @@ export function checkDeps(): CheckDeps {
         const c = await getTrack17();
         if (!c) throw new Error("No 17TRACK key.");
         return c.quota();
+      },
+    },
+    apns: {
+      config: async () => {
+        const [{ apnsConfig }, { readSettings }] = await Promise.all([import("./phone/apns"), import("./records")]);
+        const c = await apnsConfig((await readSettings(getDb())).values);
+        return typeof c === "string" ? c : null;
+      },
+      ping: async () => {
+        const [{ apnsConfig, apnsPing }, { readSettings }] = await Promise.all([import("./phone/apns"), import("./records")]);
+        const c = await apnsConfig((await readSettings(getDb())).values);
+        if (typeof c === "string") throw new Error(c);
+        return apnsPing(c);
       },
     },
   };
