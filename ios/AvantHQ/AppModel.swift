@@ -128,6 +128,7 @@ enum WebCookies {
             .secure: "TRUE",
             .expires: Date().addingTimeInterval(365 * 24 * 3600),
             HTTPCookiePropertyKey("HttpOnly"): "TRUE",
+            .sameSitePolicy: HTTPCookieStringPolicy.sameSiteLax,
         ]
         guard let cookie = HTTPCookie(properties: props) else { return }
         await WKWebsiteDataStore.default().httpCookieStore.setCookie(cookie)

@@ -43,17 +43,17 @@ describe("phone sign-in", () => {
   });
 
   it("trades the one-time code for the email only with the app's secret", () => {
-    const back = new URL(phoneReturnUrl("brent@avantclimbing.com", challenge, KEY));
+    const back = new URL(phoneReturnUrl("pat@avantclimbing.com", challenge, KEY));
     expect(back.protocol).toBe("avanthq:");
     const code = back.searchParams.get("code");
-    expect(redeemPhoneCode(code, verifier, KEY)).toBe("brent@avantclimbing.com");
+    expect(redeemPhoneCode(code, verifier, KEY)).toBe("pat@avantclimbing.com");
     expect(() => redeemPhoneCode(code, "w".repeat(50), KEY)).toThrow(/check failed/);
     expect(() => redeemPhoneCode("nope", verifier, KEY)).toThrow(/expired/);
   });
 
   it("reads the session from the Bearer header or the web view's cookie", () => {
-    const t = sessionToken("brent@avantclimbing.com", "PH-1", KEY);
-    expect(readSession(t, KEY)).toMatchObject({ e: "brent@avantclimbing.com", d: "PH-1" });
+    const t = sessionToken("pat@avantclimbing.com", "PH-1", KEY);
+    expect(readSession(t, KEY)).toMatchObject({ e: "pat@avantclimbing.com", d: "PH-1" });
     expect(readSession(t, "another-key-that-is-also-long-enough-000000000")).toBeNull();
     expect(tokenFrom(new Headers({ authorization: `Bearer ${t}` }))).toBe(t);
     expect(tokenFrom(new Headers({ cookie: `a=1; hq_app=${encodeURIComponent(t)}; b=2` }))).toBe(t);
@@ -68,12 +68,12 @@ describe("phone devices", () => {
   it("adds, stores a push address, and signs out", async () => {
     const db = new SheetsDb(new FakeSheet({}));
     await db.ensureTables(DB_TABLES);
-    const id = await addDevice(db, "Brent@avantclimbing.com", { name: "Brent's iPhone", model: "iPhone16,2", appVersion: "1.0 (3)" });
-    expect(await activeDeviceEmail(db, id)).toBe("brent@avantclimbing.com");
+    const id = await addDevice(db, "Pat@avantclimbing.com", { name: "Pat's iPhone", model: "iPhone16,2", appVersion: "1.0 (3)" });
+    expect(await activeDeviceEmail(db, id)).toBe("pat@avantclimbing.com");
     await setPushToken(db, id, "ab".repeat(32), "production");
     expect((await readDevices(db))[0].values.pushToken).toBe("ab".repeat(32));
     await expect(setPushToken(db, id, "not hex", "production")).rejects.toThrow();
-    expect(await signOutDevice(db, id, "brent@avantclimbing.com")).toBe(true);
+    expect(await signOutDevice(db, id, "pat@avantclimbing.com")).toBe(true);
     expect(await activeDeviceEmail(db, id)).toBeNull();
     expect((await readDevices(db))[0].values.pushToken).toBeFalsy();
   });
@@ -113,12 +113,12 @@ describe("digest", () => {
   it("sends each due phone once per slot, and forgets dead addresses", async () => {
     const db = new SheetsDb(new FakeSheet({}));
     await db.ensureTables(DB_TABLES);
-    const a = await addDevice(db, "brent@avantclimbing.com", { name: "A" });
-    const b = await addDevice(db, "brent@avantclimbing.com", { name: "B" });
+    const a = await addDevice(db, "pat@avantclimbing.com", { name: "A" });
+    const b = await addDevice(db, "pat@avantclimbing.com", { name: "B" });
     await setPushToken(db, a, "aa".repeat(32), "production");
     await setPushToken(db, b, "bb".repeat(32), "sandbox");
     const sent: { env: string; token: string; m: PushMessage }[] = [];
-    const user = { email: "brent@avantclimbing.com", can: () => true } as unknown as AppUser;
+    const user = { email: "pat@avantclimbing.com", can: () => true } as unknown as AppUser;
     const deps = {
       db,
       now: new Date("2026-12-12T15:05:00Z"),
@@ -175,5 +175,44 @@ describe("Apple push", () => {
     const cfg = { key: pem, keyId: "ABC123DEFG", teamId: "TEAM123456", topic: "com.avantclimbing.hq" };
     expect((await apnsPing(cfg, async () => ({ ok: false, status: 400, reason: "BadDeviceToken", gone: true }))).ok).toBe(true);
     expect((await apnsPing(cfg, async () => ({ ok: false, status: 403, reason: "InvalidProviderToken", gone: false }))).ok).toBe(false);
+  });
+});
+
+describe("phone API", () => {
+  it("answers only to the app's Bearer header, never to the web view's cookie alone", async () => {
+    const { withPhone } = await import("@/lib/phone/api");
+    const req = new Request("https://hq.example/api/phone/hello", { headers: { cookie: "hq_app=abc" } });
+    const r = await withPhone(req, async () => new Response("ran"));
+    expect(r.status).toBe(401);
+  });
+});
+
+describe("connector service gate (proxy.ts)", () => {
+  it("lets only signed phone sessions through to HQ's pages", async () => {
+    const { NextRequest } = await import("next/server");
+    const { proxy } = await import("@/proxy");
+    const { clearSecretCache } = await import("@/lib/secrets");
+    const good = () => `hq_app=${sessionToken("pat@avantclimbing.com", "PH-1", KEY)}`;
+    process.env.MCP_ONLY = "1";
+    process.env.MCP_SIGNING_KEY = KEY;
+    clearSecretCache();
+    try {
+      const page = (headers: Record<string, string> = {}) => proxy(new NextRequest("https://hq.example/po", { headers }));
+      expect((await page()).status).toBe(404);
+      const app = await page({ "user-agent": "Mozilla/5.0 Mobile/15E148 AvantHQ-iOS/1.0.1" });
+      expect(app.status).toBe(302);
+      expect(app.headers.get("location")).toContain("/phone/signed-out");
+      expect((await page({ cookie: good() })).headers.get("x-middleware-next")).toBe("1");
+      expect((await page({ cookie: "hq_app=forged.token" })).status).toBe(404);
+      const signin = await proxy(new NextRequest("https://hq.example/phone/signin?challenge=x"));
+      expect(signin.headers.get("x-middleware-next")).toBe("1");
+      process.env.PHONE_APP = "off";
+      expect((await page({ cookie: good() })).status).toBe(404);
+    } finally {
+      delete process.env.MCP_ONLY;
+      delete process.env.MCP_SIGNING_KEY;
+      delete process.env.PHONE_APP;
+      clearSecretCache();
+    }
   });
 });
