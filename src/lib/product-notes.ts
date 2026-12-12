@@ -137,3 +137,34 @@ export function groupChecklist(rows: Row[], sku: string, defaultBody: string): {
   const saved = [own, ...kin].map((r) => String(r?.launchChecklist ?? "")).find(Boolean);
   return { body: saved || defaultBody, siblings: kin.map((r) => String(r.sku)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) };
 }
+
+export interface DraftGroup {
+  /** The Launch Group name, or blank when the product launches on its own. */
+  group: string;
+  products: { sku: string; name: string }[];
+  /** The shared launch checklist (saved ticks, or the steps from Settings). */
+  body: string;
+}
+
+/**
+ * Draft products paired by Launch Group, each with its shared launch checklist (Brent, 2026-12-11:
+ * the Product Developer Notes tab lists every draft above the notes). Products with no group stand alone.
+ * Named groups come first, A–Z, then lone products by SKU.
+ */
+export function draftLaunchGroups(rows: Row[], defaultBody: string): DraftGroup[] {
+  const byKey = new Map<string, DraftGroup>();
+  const sorted = rows
+    .filter((r) => r.status === "Draft" && String(r.sku ?? "").trim())
+    .sort((a, b) => String(a.sku).localeCompare(String(b.sku), "en", { numeric: true }));
+  for (const r of sorted) {
+    const sku = String(r.sku).trim();
+    const group = String(r.launchGroup ?? "").trim();
+    const key = group ? `g:${group.toLowerCase()}` : `s:${sku}`;
+    const g = byKey.get(key) ?? { group, products: [], body: groupChecklist(rows, sku, defaultBody).body };
+    g.products.push({ sku, name: String(r.name ?? "") });
+    byKey.set(key, g);
+  }
+  return [...byKey.values()].sort(
+    (a, b) => Number(!a.group) - Number(!b.group) || (a.group || a.products[0].sku).localeCompare(b.group || b.products[0].sku, "en", { numeric: true }),
+  );
+}
